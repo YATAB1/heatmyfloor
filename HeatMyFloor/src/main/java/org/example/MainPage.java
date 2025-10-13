@@ -1,4 +1,4 @@
 package org.example;
 
-public class MainForm {
+public class MainPage {
 }
