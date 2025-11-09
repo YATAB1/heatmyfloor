@@ -455,6 +455,7 @@ class ToolPanel extends JPanel {
 class EditorPanel extends JPanel {
     private static final int GRID_SIZE = 20;
     private static final double POUCES_PAR_PIXEL = 1.0;
+    private static final double SNAP_SIZE_POUCES = 1.0;
     private Color gridColor = new Color(220, 220, 220);
     private double zoomLevel = 1.0;
     private String currentMode = "Édition";
@@ -462,11 +463,20 @@ class EditorPanel extends JPanel {
     private org.example.domain.models.meubles.Meuble meubleEnDeplacement;
     private int offsetX, offsetY;
     private boolean enModeDrag;
+    private int viewOffsetX = 0;
+    private int viewOffsetY = 0;
+    private int lastPanX, lastPanY;
+    private boolean enModePan;
+    
+    private double snapToGrid(double valeur) {
+        return Math.round(valeur / SNAP_SIZE_POUCES) * SNAP_SIZE_POUCES;
+    }
 
     public EditorPanel() {
         setBackground(Color.WHITE);
         meubles = new java.util.ArrayList<>();
         enModeDrag = false;
+        enModePan = false;
 
         addMouseWheelListener(e -> {
             if (e.isControlDown()) {
@@ -483,28 +493,38 @@ class EditorPanel extends JPanel {
         addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mousePressed(java.awt.event.MouseEvent e) {
-                double pixelsParPouce = zoomLevel * GRID_SIZE / POUCES_PAR_PIXEL;
-                double xPouces = e.getX() / pixelsParPouce;
-                double yPouces = e.getY() / pixelsParPouce;
-                
-                for (org.example.domain.models.meubles.Meuble m : meubles) {
-                    if (m.contientPoint(xPouces, yPouces)) {
-                        meubleEnDeplacement = m;
-                        offsetX = (int) (xPouces - m.getX());
-                        offsetY = (int) (yPouces - m.getY());
-                        enModeDrag = true;
-                        repaint();
-                        break;
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    enModePan = true;
+                    lastPanX = e.getX();
+                    lastPanY = e.getY();
+                } else if (SwingUtilities.isLeftMouseButton(e)) {
+                    double pixelsParPouce = zoomLevel * GRID_SIZE / POUCES_PAR_PIXEL;
+                    double xPouces = (e.getX() - viewOffsetX) / pixelsParPouce;
+                    double yPouces = (e.getY() - viewOffsetY) / pixelsParPouce;
+                    
+                    for (org.example.domain.models.meubles.Meuble m : meubles) {
+                        if (m.contientPoint(xPouces, yPouces)) {
+                            meubleEnDeplacement = m;
+                            offsetX = (int) (xPouces - m.getX());
+                            offsetY = (int) (yPouces - m.getY());
+                            enModeDrag = true;
+                            repaint();
+                            break;
+                        }
                     }
                 }
             }
             
             @Override
             public void mouseReleased(java.awt.event.MouseEvent e) {
-                if (meubleEnDeplacement != null && enModeDrag) {
-                    enModeDrag = false;
-                    meubleEnDeplacement = null;
-                    repaint();
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    enModePan = false;
+                } else if (SwingUtilities.isLeftMouseButton(e)) {
+                    if (meubleEnDeplacement != null && enModeDrag) {
+                        enModeDrag = false;
+                        meubleEnDeplacement = null;
+                        repaint();
+                    }
                 }
             }
         });
@@ -512,12 +532,22 @@ class EditorPanel extends JPanel {
         addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
             @Override
             public void mouseDragged(java.awt.event.MouseEvent e) {
-                if (meubleEnDeplacement != null && enModeDrag) {
+                if (SwingUtilities.isRightMouseButton(e) && enModePan) {
+                    int dx = e.getX() - lastPanX;
+                    int dy = e.getY() - lastPanY;
+                    viewOffsetX += dx;
+                    viewOffsetY += dy;
+                    lastPanX = e.getX();
+                    lastPanY = e.getY();
+                    repaint();
+                } else if (SwingUtilities.isLeftMouseButton(e) && meubleEnDeplacement != null && enModeDrag) {
                     double pixelsParPouce = zoomLevel * GRID_SIZE / POUCES_PAR_PIXEL;
-                    double xPouces = e.getX() / pixelsParPouce;
-                    double yPouces = e.getY() / pixelsParPouce;
-                    meubleEnDeplacement.setX(xPouces - offsetX);
-                    meubleEnDeplacement.setY(yPouces - offsetY);
+                    double xPouces = (e.getX() - viewOffsetX) / pixelsParPouce;
+                    double yPouces = (e.getY() - viewOffsetY) / pixelsParPouce;
+                    double newX = snapToGrid(xPouces - offsetX);
+                    double newY = snapToGrid(yPouces - offsetY);
+                    meubleEnDeplacement.setX(newX);
+                    meubleEnDeplacement.setY(newY);
                     repaint();
                 }
             }
@@ -534,6 +564,9 @@ class EditorPanel extends JPanel {
         double pixelsParPouce = zoomLevel * GRID_SIZE / POUCES_PAR_PIXEL;
         double x = (getWidth() / 2.0) / pixelsParPouce - largeur / 2;
         double y = (getHeight() / 2.0) / pixelsParPouce - longueur / 2;
+        
+        x = snapToGrid(x);
+        y = snapToGrid(y);
         
         org.example.domain.models.meubles.Meuble meuble = createMeuble(type, x, y, largeur, longueur, 
             org.example.domain.models.meubles.Direction.Haut);
@@ -578,8 +611,8 @@ class EditorPanel extends JPanel {
         double pixelsParPouce = zoomLevel * GRID_SIZE / POUCES_PAR_PIXEL;
         
         for (org.example.domain.models.meubles.Meuble meuble : meubles) {
-            int x = (int) (meuble.getX() * pixelsParPouce);
-            int y = (int) (meuble.getY() * pixelsParPouce);
+            int x = (int) (meuble.getX() * pixelsParPouce) + viewOffsetX;
+            int y = (int) (meuble.getY() * pixelsParPouce) + viewOffsetY;
             int largeur = (int) (meuble.getLargeur() * pixelsParPouce);
             int longueur = (int) (meuble.getLongueur() * pixelsParPouce);
             
@@ -615,11 +648,14 @@ class EditorPanel extends JPanel {
         g2d.setColor(gridColor);
         g2d.setStroke(new BasicStroke(1));
 
-        for (int x = 0; x < width; x += gridSize) {
+        int startX = (viewOffsetX % gridSize + gridSize) % gridSize;
+        int startY = (viewOffsetY % gridSize + gridSize) % gridSize;
+
+        for (int x = startX; x < width; x += gridSize) {
             g2d.drawLine(x, 0, x, height);
         }
 
-        for (int y = 0; y < height; y += gridSize) {
+        for (int y = startY; y < height; y += gridSize) {
             g2d.drawLine(0, y, width, y);
         }
     }
