@@ -1,6 +1,10 @@
 package org.example.domain.models.meubles;
 
-public abstract class Meuble {
+import org.example.domain.vue.IVueMeuble;
+import java.util.Collections;
+import java.util.List;
+
+public abstract class Meuble implements IVueMeuble {
     private double x;
     private double y;
     private double largeur;
@@ -62,6 +66,21 @@ public abstract class Meuble {
     public boolean chevauche(Meuble autre) {
         return !(x + largeur < autre.x || autre.x + autre.largeur < x ||
                  y + longueur < autre.y || autre.y + autre.longueur < y);
+    }
+
+    @Override
+    public String getType() {
+        return this.getClass().getSimpleName();
+    }
+
+    @Override
+    public boolean aDesDrains() {
+        return false;
+    }
+
+    @Override
+    public List<org.example.domain.models.meubles.Drain> getDrains() {
+        return Collections.emptyList();
     }
 }
 
