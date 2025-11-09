@@ -1,5 +1,99 @@
 package org.example.domain.models.piece;
+  
+import java.util.ArrayList;
+import java.util.List;
 
 public class Piece {
+    private FormePiece forme;
+    private List<Point> sommets;
+    private List<Mur> murs;
+    private Thermostat thermostat;
+
+    // construire une pièce rectangulaire 
+    public Piece(double longueur, double largeur) {
+        this.forme = FormePiece.RECTANGULAIRE;
+        this.sommets = new ArrayList<>();
+        sommets.add(new Point(0, 0));
+        sommets.add(new Point(longueur, 0));
+        sommets.add(new Point(longueur, largeur));
+        sommets.add(new Point(0, largeur));
+        genererMurs();
+    }
+
+    // construire une pièce irrégulière 
+    public Piece(List<Point> sommets) {
+        this.forme = FormePiece.IRREGULIERE;
+        this.sommets = new ArrayList<>();
+        for (Point p : sommets) {
+            this.sommets.add(new Point(p));
+        }
+        genererMurs();
+    }
+
+    // Génération automatique des murs
+    private void genererMurs() {
+        murs = new ArrayList<>();
+        for (int i = 0; i < sommets.size(); i++) {
+            Point a = sommets.get(i);
+            Point b = sommets.get((i + 1) % sommets.size());
+            murs.add(new Mur(a, b));
+        }
+    }
+
+    // getters avec copies déf
+    public FormePiece getForme() { return forme; }
+
+    public List<Point> getSommets() {
+        List<Point> copie = new ArrayList<>();
+        for (Point p : sommets) copie.add(new Point(p));
+        return copie;
+    }
+
+    public List<Mur> getMurs() {
+        List<Mur> copie = new ArrayList<>();
+        for (Mur m : murs) copie.add(new Mur(m));
+        return copie;
+    }
+
+    public Thermostat getThermostat() {
+        return thermostat != null ? new Thermostat(thermostat.getMurAssocie(), thermostat.getMurAssocie().longueur() / 2) : null;
+    }
+
+    // pour Dimensions 
+    public double getLargeur() {
+        return sommets.get(2).getY() - sommets.get(0).getY();
+    }
+
+    public double getLongueur() {
+        return sommets.get(1).getX() - sommets.get(0).getX();
+    }
+
+    // Redimensionner prete pour le tp4
+    public void redimensionner(double nouvelleLongueur, double nouvelleLargeur) {
+        sommets.clear();
+        sommets.add(new Point(0, 0));
+        sommets.add(new Point(nouvelleLongueur, 0));
+        sommets.add(new Point(nouvelleLongueur, nouvelleLargeur));
+        sommets.add(new Point(0, nouvelleLargeur));
+        genererMurs();
+    }
+
+    // pour Placer le thermostat sur un mur
+    public void placerThermostatSurMur(Mur mur, double distance) {
+        if (mur == null) throw new IllegalArgumentException("Mur invalide");
+        this.thermostat = new Thermostat(mur, distance);
+    }
+
+    // Vérifie si un point est à l’intérieur
+    public boolean contient(Point p) {
+        double x = p.getX(), y = p.getY();
+        return x >= 0 && x <= getLongueur() && y >= 0 && y <= getLargeur();
+    }
+
+    // Conversion d’unités (j ai ajouter plusieurs) TBD
+    public static double piedsVersPouces(double pieds) { return pieds * 12.0; }
+    public static double poucesVersPieds(double pouces) { return pouces / 12.0; }
+    public static double poucesVersCm(double pouces) { return pouces * 2.54; }
+    public static double cmVersPouces(double cm) { return cm / 2.54; }
 }
 
