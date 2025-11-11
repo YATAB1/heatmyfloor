@@ -1,7 +1,6 @@
 package org.example;
 
 import org.example.domain.controleur.ControleurHeatMyFloor;
-import org.example.domain.models.meubles.Meuble;
 import org.example.domain.vue.IVueMeuble;
 import org.example.GUI.FormulaireModificationMeuble;
 
@@ -15,7 +14,6 @@ public class EditorPanel extends JPanel {
     private static final int GRID_SIZE_PX = 20;          // 1 case = 20 px
     private static final double POUCES_PAR_CASE = 1.0;   // 1 case = 1 pouce
 
-    // Optionnel: accès au contrôleur si tu veux l'utiliser plus tard
     private final ControleurHeatMyFloor controleur;
 
     // Vue / navigation
@@ -31,10 +29,8 @@ public class EditorPanel extends JPanel {
     private double pieceLargeurPouces  = 96;   // 8 ft
     private double pieceLongueurPouces = 144;  // 12 ft
 
-    // Meubles (stockés côté vue pour l'instant)
-    private java.util.List<org.example.domain.models.meubles.Meuble> meubles =
-            new java.util.ArrayList<>();
-    private org.example.domain.models.meubles.Meuble meubleEnDeplacement;
+    // Interaction avec meubles
+    private int meubleEnDeplacementIndex = -1;
     private double dragOffsetX, dragOffsetY;
     private boolean enModeDrag;
     private String outilActif = "move";
@@ -69,39 +65,23 @@ public class EditorPanel extends JPanel {
                     double xPouces = screenToWorldX(e.getX());
                     double yPouces = screenToWorldY(e.getY());
                     
-                    // Vérifier si on clique sur un meuble
-                    Meuble meubleClique = meubles.stream().filter(m -> m.contientPoint(xPouces, yPouces)).findFirst().orElse(null);
-
-                    if (meubleClique != null) {
-                        // Ouvrir le formulaire de modification
-                        IVueMeuble vueMeuble = new IVueMeuble() {
-                            @Override public double getX() { return meubleClique.getX(); }
-                            @Override public double getY() { return meubleClique.getY(); }
-                            @Override public double getLargeur() { return meubleClique.getLargeur(); }
-                            @Override public double getLongueur() { return meubleClique.getLongueur(); }
-                            @Override public org.example.domain.models.meubles.Direction getDirection() { return meubleClique.getDirection(); }
-                            @Override public String getType() { return meubleClique.getType(); }
-                            @Override public boolean aDesDrains() { return meubleClique.aDesDrains(); }
-                            @Override public java.util.List<org.example.domain.models.meubles.Drain> getDrains() { return meubleClique.getDrains(); }
-                        };
-                        
-                        FormulaireModificationMeuble form = new FormulaireModificationMeuble(
-                            (Frame) SwingUtilities.getWindowAncestor(EditorPanel.this), vueMeuble);
-                        if (form.showDialog()) {
-                            double nouvelleLargeur = form.getNouvelleLargeur();
-                            double nouvelleLongueur = form.getNouvelleLongueur();
+                    if (controleur != null) {
+                        int index = controleur.trouverMeubleAu(xPouces, yPouces);
+                        if (index >= 0) {
+                            IVueMeuble vueMeuble = controleur.obtenirVueMeuble(index);
                             
-                            meubleClique.setLargeur(nouvelleLargeur);
-                            meubleClique.setLongueur(nouvelleLongueur);
-                            
-                            if (controleur != null) {
-                                int index = controleur.trouverMeubleAu(xPouces, yPouces);
-                                if (index >= 0) {
-                                    controleur.redimensionnerMeuble(index, nouvelleLargeur, nouvelleLongueur);
-                                }
+                            FormulaireModificationMeuble form = new FormulaireModificationMeuble(
+                                (Frame) SwingUtilities.getWindowAncestor(EditorPanel.this), vueMeuble);
+                            if (form.showDialog()) {
+                                controleur.redimensionnerMeuble(index, 
+                                    form.getNouvelleLargeur(), form.getNouvelleLongueur());
+                                repaint();
                             }
-                            
-                            repaint();
+                        } else {
+                            // Clic droit sur vide = pan
+                            enModePan = true;
+                            lastPanX = e.getX();
+                            lastPanY = e.getY();
                         }
                     } else {
                         // Clic droit sur vide = pan
@@ -109,38 +89,23 @@ public class EditorPanel extends JPanel {
                         lastPanX = e.getX();
                         lastPanY = e.getY();
                     }
-                } else if (SwingUtilities.isLeftMouseButton(e)) {
+                } else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
                     double xPouces = screenToWorldX(e.getX());
                     double yPouces = screenToWorldY(e.getY());
                     
-                    if ("delete".equals(outilActif)) {
-                        org.example.domain.models.meubles.Meuble meubleASupprimer = null;
-                        for (org.example.domain.models.meubles.Meuble m : meubles) {
-                            if (m.contientPoint(xPouces, yPouces)) {
-                                meubleASupprimer = m;
-                                break;
-                            }
-                        }
-                        if (meubleASupprimer != null) {
-                            meubles.remove(meubleASupprimer);
-                            if (controleur != null) {
-                                int index = controleur.trouverMeubleAu(xPouces, yPouces);
-                                if (index >= 0) {
-                                    controleur.supprimerMeuble(index);
-                                }
-                            }
+                    int index = controleur.trouverMeubleAu(xPouces, yPouces);
+                    
+                    if (index >= 0) {
+                        if ("delete".equals(outilActif)) {
+                            controleur.supprimerMeuble(index);
                             repaint();
-                        }
-                    } else {
-                        for (org.example.domain.models.meubles.Meuble m : meubles) {
-                            if (m.contientPoint(xPouces, yPouces)) {
-                                meubleEnDeplacement = m;
-                                dragOffsetX = xPouces - m.getX();
-                                dragOffsetY = yPouces - m.getY();
-                                enModeDrag = true;
-                                repaint();
-                                break;
-                            }
+                        } else {
+                            IVueMeuble m = controleur.obtenirVueMeuble(index);
+                            meubleEnDeplacementIndex = index;
+                            dragOffsetX = xPouces - m.getX();
+                            dragOffsetY = yPouces - m.getY();
+                            enModeDrag = true;
+                            repaint();
                         }
                     }
                 }
@@ -151,7 +116,7 @@ public class EditorPanel extends JPanel {
                     enModePan = false;
                 } else if (SwingUtilities.isLeftMouseButton(e)) {
                     enModeDrag = false;
-                    meubleEnDeplacement = null;
+                    meubleEnDeplacementIndex = -1;
                     repaint();
                 }
             }
@@ -167,14 +132,11 @@ public class EditorPanel extends JPanel {
                     lastPanX = e.getX();
                     lastPanY = e.getY();
                     repaint();
-                } else if (SwingUtilities.isLeftMouseButton(e) && enModeDrag && meubleEnDeplacement != null) {
+                } else if (SwingUtilities.isLeftMouseButton(e) && enModeDrag && 
+                          meubleEnDeplacementIndex >= 0 && controleur != null) {
                     double newX = screenToWorldX(e.getX()) - dragOffsetX;
                     double newY = screenToWorldY(e.getY()) - dragOffsetY;
-                    // contraindre aux bornes de la pièce
-                    newX = clamp(newX, 0, pieceLongueurPouces - meubleEnDeplacement.getLargeur());
-                    newY = clamp(newY, 0, pieceLargeurPouces  - meubleEnDeplacement.getLongueur());
-                    meubleEnDeplacement.setX(newX);
-                    meubleEnDeplacement.setY(newY);
+                    controleur.deplacerMeuble(meubleEnDeplacementIndex, newX, newY);
                     repaint();
                 }
             }
@@ -187,55 +149,26 @@ public class EditorPanel extends JPanel {
     public double getPieceLongueurPouces() { return pieceLongueurPouces; }
 
     public void setPieceDimensionsPouces(double largeur, double longueur) {
-        if (largeur <= 0 || longueur <= 0) return;
-        this.pieceLargeurPouces  = largeur;
-        this.pieceLongueurPouces = longueur;
-        // garder les meubles à l’intérieur
-        for (org.example.domain.models.meubles.Meuble m : meubles) {
-            m.setX(clamp(m.getX(), 0, Math.max(0, pieceLongueurPouces - m.getLargeur())));
-            m.setY(clamp(m.getY(), 0, Math.max(0, pieceLargeurPouces  - m.getLongueur())));
+        if (largeur <= 0 || longueur <= 0 || controleur == null) return;
+        controleur.definirPiece(longueur, largeur);
+        var vuePiece = controleur.getPiece();
+        if (vuePiece != null) {
+            this.pieceLargeurPouces = vuePiece.getLargeur();
+            this.pieceLongueurPouces = vuePiece.getLongueur();
         }
         repaint();
     }
 
-    /** Ajoute un meuble centré dans la pièce */
     public void ajouterMeuble(String type) {
-        if (type == null) return;
-        double[] dims = org.example.GUI.FormulaireAjoutMeuble.getDimensionsParDefaut(type);
-        double largeur  = dims[0];
-        double longueur = dims[1];
-
-        double x = clamp((pieceLongueurPouces - largeur) / 2.0, 0, Math.max(0, pieceLongueurPouces - largeur));
-        double y = clamp((pieceLargeurPouces  - longueur) / 2.0, 0, Math.max(0, pieceLargeurPouces  - longueur));
-
-        org.example.domain.models.meubles.Meuble m = createMeuble(
-                type, x, y, largeur, longueur, org.example.domain.models.meubles.Direction.Haut);
-        if (m != null) {
-            meubles.add(m);
-            repaint();
-        }
+        if (type == null || controleur == null) return;
+        controleur.ajouterMeubleCentré(type);
+        repaint();
     }
 
     public void setOutilActif(String outil) {
         this.outilActif = outil;
     }
     /* ========================================================= */
-
-    private org.example.domain.models.meubles.Meuble createMeuble(
-            String type, double x, double y, double largeur, double longueur,
-            org.example.domain.models.meubles.Direction direction) {
-        if ("Armoire".equals(type))
-            return new org.example.domain.models.meubles.Armoire(x, y, largeur, longueur, direction);
-        if ("Douche".equals(type))
-            return new org.example.domain.models.meubles.Douche(x, y, largeur, longueur, direction);
-        if ("Toilette".equals(type))
-            return new org.example.domain.models.meubles.Toilette(x, y, largeur, longueur, direction);
-        if ("Bain".equals(type))
-            return new org.example.domain.models.meubles.Bain(x, y, largeur, longueur, direction);
-        if ("Vanite".equals(type))
-            return new org.example.domain.models.meubles.Vanite(x, y, largeur, longueur, direction);
-        return null;
-    }
 
     /* ======================== Rendu ======================== */
     @Override
@@ -289,14 +222,19 @@ public class EditorPanel extends JPanel {
     }
 
     private void drawMeubles(Graphics2D g2) {
+        if (controleur == null) return;
+        
         double ppi = pixelsParPouce();
-        for (org.example.domain.models.meubles.Meuble m : meubles) {
+        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+        
+        for (int i = 0; i < meubles.size(); i++) {
+            IVueMeuble m = meubles.get(i);
             int x = (int) Math.round(viewOffsetX + m.getX() * ppi);
             int y = (int) Math.round(viewOffsetY + m.getY() * ppi);
             int w = (int) Math.round(m.getLargeur()  * ppi);
             int h = (int) Math.round(m.getLongueur() * ppi);
 
-            boolean selected = (m == meubleEnDeplacement);
+            boolean selected = (i == meubleEnDeplacementIndex);
 
             g2.setColor(selected ? new Color(150, 200, 255) : new Color(100, 150, 200));
             g2.fillRect(x, y, w, h);
@@ -332,9 +270,5 @@ public class EditorPanel extends JPanel {
         int w = (int) Math.round(pieceLongueurPouces * pixelsParPouce());
         int h = (int) Math.round(pieceLargeurPouces  * pixelsParPouce());
         return new Rectangle(viewOffsetX, viewOffsetY, w, h);
-    }
-
-    private static double clamp(double v, double min, double max) {
-        return Math.max(min, Math.min(max, v));
     }
 }

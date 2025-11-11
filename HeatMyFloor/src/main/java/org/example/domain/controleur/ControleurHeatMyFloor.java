@@ -8,6 +8,10 @@ import org.example.domain.models.projet.Projet;
 import org.example.domain.vue.IVueMeuble;
 import org.example.domain.vue.IVuePiece;
 import org.example.domain.models.meubles.Armoire;
+import org.example.domain.models.meubles.Douche;
+import org.example.domain.models.meubles.Toilette;
+import org.example.domain.models.meubles.Bain;
+import org.example.domain.models.meubles.Vanite;
 
 
 import java.util.ArrayList;
@@ -49,13 +53,42 @@ public class ControleurHeatMyFloor {
         if (largeur <= 0 || longueur <= 0)
             throw new IllegalArgumentException("Dimensions de meuble invalides.");
 
-        // Clamp de la position pour rester dans la pièce
         double nx = clamp(x, 0, Math.max(0, p.getLongueur() - largeur));
         double ny = clamp(y, 0, Math.max(0, p.getLargeur() - longueur));
 
         Meuble m = new Armoire(nx, ny, largeur, longueur, direction);
         projet.addMeuble(m);
         return toVue(m);
+    }
+
+    public IVueMeuble ajouterMeubleParType(String type, double x, double y,
+                                           double largeur, double longueur,
+                                           Direction direction) {
+        Piece p = requirePiece();
+        if (largeur <= 0 || longueur <= 0)
+            throw new IllegalArgumentException("Dimensions de meuble invalides.");
+
+        double nx = clamp(x, 0, Math.max(0, p.getLongueur() - largeur));
+        double ny = clamp(y, 0, Math.max(0, p.getLargeur() - longueur));
+
+        Meuble m = creerMeubleParType(type, nx, ny, largeur, longueur, direction);
+        if (m == null)
+            throw new IllegalArgumentException("Type de meuble invalide: " + type);
+
+        projet.addMeuble(m);
+        return toVue(m);
+    }
+
+    public IVueMeuble ajouterMeubleCentré(String type) {
+        Piece p = requirePiece();
+        double[] dims = org.example.GUI.FormulaireAjoutMeuble.getDimensionsParDefaut(type);
+        double largeur = dims[0];
+        double longueur = dims[1];
+
+        double x = clamp((p.getLongueur() - largeur) / 2.0, 0, Math.max(0, p.getLongueur() - largeur));
+        double y = clamp((p.getLargeur() - longueur) / 2.0, 0, Math.max(0, p.getLargeur() - longueur));
+
+        return ajouterMeubleParType(type, x, y, largeur, longueur, Direction.Haut);
     }
 
     public List<IVueMeuble> listerMeubles() {
@@ -99,6 +132,11 @@ public class ControleurHeatMyFloor {
         return projet.indexOfMeubleAu(xPouces, yPouces);
     }
 
+    public IVueMeuble obtenirVueMeuble(int index) {
+        Meuble m = requireMeuble(index);
+        return toVue(m);
+    }
+
     // -------------------------- Helpers privés -------------------------------
 
     private Piece requirePiece() {
@@ -126,6 +164,25 @@ public class ControleurHeatMyFloor {
 
     private static double clamp(double v, double min, double max) {
         return Math.max(min, Math.min(max, v));
+    }
+
+    private static Meuble creerMeubleParType(String type, double x, double y,
+                                             double largeur, double longueur,
+                                             Direction direction) {
+        switch (type) {
+            case "Armoire":
+                return new Armoire(x, y, largeur, longueur, direction);
+            case "Douche":
+                return new Douche(x, y, largeur, longueur, direction);
+            case "Toilette":
+                return new Toilette(x, y, largeur, longueur, direction);
+            case "Bain":
+                return new Bain(x, y, largeur, longueur, direction);
+            case "Vanite":
+                return new Vanite(x, y, largeur, longueur, direction);
+            default:
+                return null;
+        }
     }
 
     // ----- Adapters de lecture compatibles Java 11 (pas de "record") -----
