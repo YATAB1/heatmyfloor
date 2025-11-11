@@ -2,7 +2,6 @@ package org.example.domain.controleur;
 
 import org.example.domain.models.meubles.Direction;
 import org.example.domain.models.meubles.Meuble;
-import org.example.domain.models.meubles.MeubleSansDrain;
 import org.example.domain.models.piece.Piece;
 import org.example.domain.models.projet.Projet;
 import org.example.domain.vue.IVueMeuble;
@@ -79,7 +78,7 @@ public class ControleurHeatMyFloor {
         return toVue(m);
     }
 
-    public IVueMeuble ajouterMeubleCentré(String type) {
+    public IVueMeuble ajouterMeubleCentre(String type) {
         Piece p = requirePiece();
         double[] dims = org.example.GUI.FormulaireAjoutMeuble.getDimensionsParDefaut(type);
         double largeur = dims[0];

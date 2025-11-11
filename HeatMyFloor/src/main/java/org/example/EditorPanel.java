@@ -17,7 +17,7 @@ public class EditorPanel extends JPanel {
     private final ControleurHeatMyFloor controleur;
 
     // Vue / navigation
-    private Color gridColor = new Color(205, 205, 205);
+    private final Color gridColor = new Color(205, 205, 205);
     private double zoomLevel = 1.0;
     private String currentMode = "Édition";
     private int viewOffsetX = 40;
@@ -170,7 +170,7 @@ public class EditorPanel extends JPanel {
 
     public void ajouterMeuble(String type) {
         if (type == null || controleur == null) return;
-        controleur.ajouterMeubleCentré(type);
+        controleur.ajouterMeubleCentre(type);
         repaint();
     }
 
