@@ -232,11 +232,35 @@ public class App {
         }
     }
 
-    private static void handleDrawTool() {}
-    private static void handleMoveTool() {}
-    private static void handleEraseTool() {}
-    private static void handleBufferZone() {}
-    private static void handleForbiddenZone() {}
+    private static void handleDrawTool() {
+        if (editorPanel != null) {
+            editorPanel.setOutilActif("draw");
+        }
+    }
+
+    private static void handleMoveTool() {
+        if (editorPanel != null) {
+            editorPanel.setOutilActif("move");
+        }
+    }
+
+    private static void handleEraseTool() {
+        if (editorPanel != null) {
+            editorPanel.setOutilActif("delete");
+        }
+    }
+
+    private static void handleBufferZone() {
+        if (editorPanel != null) {
+            editorPanel.setOutilActif("buffer");
+        }
+    }
+
+    private static void handleForbiddenZone() {
+        if (editorPanel != null) {
+            editorPanel.setOutilActif("forbidden");
+        }
+    }
 
     private static void switchToEditionMode() {
         editorPanel.setMode("Édition");

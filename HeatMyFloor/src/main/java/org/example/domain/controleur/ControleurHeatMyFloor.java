@@ -53,9 +53,8 @@ public class ControleurHeatMyFloor {
         double nx = clamp(x, 0, Math.max(0, p.getLongueur() - largeur));
         double ny = clamp(y, 0, Math.max(0, p.getLargeur() - longueur));
 
-        // Meuble m = new MeubleSansDrain(nx, ny, largeur, longueur, direction);
         Meuble m = new Armoire(nx, ny, largeur, longueur, direction);
-        projet.getMeubles().add(m);
+        projet.addMeuble(m);
         return toVue(m);
     }
 
@@ -92,8 +91,12 @@ public class ControleurHeatMyFloor {
     }
 
     public void supprimerMeuble(int index) {
-        requireMeuble(index); // pour valider l’index
-        projet.getMeubles().remove(index);
+        requireMeuble(index); // pour valider l'index
+        projet.removeMeuble(index);
+    }
+
+    public int trouverMeubleAu(double xPouces, double yPouces) {
+        return projet.indexOfMeubleAu(xPouces, yPouces);
     }
 
     // -------------------------- Helpers privés -------------------------------

@@ -1,6 +1,9 @@
 package org.example;
 
 import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.models.meubles.Meuble;
+import org.example.domain.vue.IVueMeuble;
+import org.example.GUI.FormulaireModificationMeuble;
 
 import javax.swing.*;
 import java.awt.*;
@@ -28,12 +31,13 @@ public class EditorPanel extends JPanel {
     private double pieceLargeurPouces  = 96;   // 8 ft
     private double pieceLongueurPouces = 144;  // 12 ft
 
-    // Meubles (stockés côté vue pour l’instant)
+    // Meubles (stockés côté vue pour l'instant)
     private java.util.List<org.example.domain.models.meubles.Meuble> meubles =
             new java.util.ArrayList<>();
     private org.example.domain.models.meubles.Meuble meubleEnDeplacement;
     private double dragOffsetX, dragOffsetY;
     private boolean enModeDrag;
+    private String outilActif = "move";
 
     /* ---------- Constructeurs ---------- */
     public EditorPanel() { this(null); }
@@ -58,28 +62,90 @@ public class EditorPanel extends JPanel {
             }
         });
 
-        // Pan (clic droit) ou drag d’un meuble (clic gauche)
+        // Pan (clic droit sur vide) ou drag d'un meuble (clic gauche)
         addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
                 if (SwingUtilities.isRightMouseButton(e)) {
-                    enModePan = true;
-                    lastPanX = e.getX();
-                    lastPanY = e.getY();
+                    double xPouces = screenToWorldX(e.getX());
+                    double yPouces = screenToWorldY(e.getY());
+                    
+                    // Vérifier si on clique sur un meuble
+                    Meuble meubleClique = meubles.stream().filter(m -> m.contientPoint(xPouces, yPouces)).findFirst().orElse(null);
+
+                    if (meubleClique != null) {
+                        // Ouvrir le formulaire de modification
+                        IVueMeuble vueMeuble = new IVueMeuble() {
+                            @Override public double getX() { return meubleClique.getX(); }
+                            @Override public double getY() { return meubleClique.getY(); }
+                            @Override public double getLargeur() { return meubleClique.getLargeur(); }
+                            @Override public double getLongueur() { return meubleClique.getLongueur(); }
+                            @Override public org.example.domain.models.meubles.Direction getDirection() { return meubleClique.getDirection(); }
+                            @Override public String getType() { return meubleClique.getType(); }
+                            @Override public boolean aDesDrains() { return meubleClique.aDesDrains(); }
+                            @Override public java.util.List<org.example.domain.models.meubles.Drain> getDrains() { return meubleClique.getDrains(); }
+                        };
+                        
+                        FormulaireModificationMeuble form = new FormulaireModificationMeuble(
+                            (Frame) SwingUtilities.getWindowAncestor(EditorPanel.this), vueMeuble);
+                        if (form.showDialog()) {
+                            double nouvelleLargeur = form.getNouvelleLargeur();
+                            double nouvelleLongueur = form.getNouvelleLongueur();
+                            
+                            meubleClique.setLargeur(nouvelleLargeur);
+                            meubleClique.setLongueur(nouvelleLongueur);
+                            
+                            if (controleur != null) {
+                                int index = controleur.trouverMeubleAu(xPouces, yPouces);
+                                if (index >= 0) {
+                                    controleur.redimensionnerMeuble(index, nouvelleLargeur, nouvelleLongueur);
+                                }
+                            }
+                            
+                            repaint();
+                        }
+                    } else {
+                        // Clic droit sur vide = pan
+                        enModePan = true;
+                        lastPanX = e.getX();
+                        lastPanY = e.getY();
+                    }
                 } else if (SwingUtilities.isLeftMouseButton(e)) {
                     double xPouces = screenToWorldX(e.getX());
                     double yPouces = screenToWorldY(e.getY());
-                    for (org.example.domain.models.meubles.Meuble m : meubles) {
-                        if (m.contientPoint(xPouces, yPouces)) {
-                            meubleEnDeplacement = m;
-                            dragOffsetX = xPouces - m.getX();
-                            dragOffsetY = yPouces - m.getY();
-                            enModeDrag = true;
+                    
+                    if ("delete".equals(outilActif)) {
+                        org.example.domain.models.meubles.Meuble meubleASupprimer = null;
+                        for (org.example.domain.models.meubles.Meuble m : meubles) {
+                            if (m.contientPoint(xPouces, yPouces)) {
+                                meubleASupprimer = m;
+                                break;
+                            }
+                        }
+                        if (meubleASupprimer != null) {
+                            meubles.remove(meubleASupprimer);
+                            if (controleur != null) {
+                                int index = controleur.trouverMeubleAu(xPouces, yPouces);
+                                if (index >= 0) {
+                                    controleur.supprimerMeuble(index);
+                                }
+                            }
                             repaint();
-                            break;
+                        }
+                    } else {
+                        for (org.example.domain.models.meubles.Meuble m : meubles) {
+                            if (m.contientPoint(xPouces, yPouces)) {
+                                meubleEnDeplacement = m;
+                                dragOffsetX = xPouces - m.getX();
+                                dragOffsetY = yPouces - m.getY();
+                                enModeDrag = true;
+                                repaint();
+                                break;
+                            }
                         }
                     }
                 }
             }
+            
             @Override public void mouseReleased(MouseEvent e) {
                 if (SwingUtilities.isRightMouseButton(e)) {
                     enModePan = false;
@@ -148,6 +214,10 @@ public class EditorPanel extends JPanel {
             meubles.add(m);
             repaint();
         }
+    }
+
+    public void setOutilActif(String outil) {
+        this.outilActif = outil;
     }
     /* ========================================================= */
 
