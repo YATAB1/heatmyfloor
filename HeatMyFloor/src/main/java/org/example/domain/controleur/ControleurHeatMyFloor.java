@@ -23,8 +23,8 @@ public class ControleurHeatMyFloor {
     private final Projet projet;
 
     public ControleurHeatMyFloor() {
-        // Pièce par défaut à l’ouverture (ex.: 800 x 600)
-        this.projet = new Projet(new Piece(800, 600));
+        // Pièce par défaut : 12 ft x 8 ft = 144 x 96 pouces
+        this.projet = new Projet(new Piece(144, 96));
     }
 
     // --------- PIÈCE (lecture/écriture via interfaces ou primitives) ---------

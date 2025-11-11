@@ -41,6 +41,15 @@ public class EditorPanel extends JPanel {
     public EditorPanel(ControleurHeatMyFloor controleur) {
         this.controleur = controleur;
         setBackground(new Color(250, 247, 242));
+        
+        // Synchroniser les dimensions avec le contrôleur au démarrage
+        if (controleur != null) {
+            var vuePiece = controleur.getPiece();
+            if (vuePiece != null) {
+                this.pieceLargeurPouces = vuePiece.getLargeur();
+                this.pieceLongueurPouces = vuePiece.getLongueur();
+            }
+        }
 
         // Zoom (Ctrl + molette)
         addMouseWheelListener(e -> {
