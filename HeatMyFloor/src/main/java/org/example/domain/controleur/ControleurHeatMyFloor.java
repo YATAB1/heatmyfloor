@@ -100,11 +100,40 @@ public class ControleurHeatMyFloor {
         Piece p = requirePiece();
         Meuble m = requireMeuble(index);
 
+        double ancienX = m.getX();
+        double ancienY = m.getY();
+
         double maxX = Math.max(0, p.getLongueur() - m.getLargeur());
         double maxY = Math.max(0, p.getLargeur() - m.getLongueur());
 
-        m.setX(clamp(nouveauX, 0, maxX));
-        m.setY(clamp(nouveauY, 0, maxY));
+        double xFinal = clamp(nouveauX, 0, maxX);
+        double yFinal = clamp(nouveauY, 0, maxY);
+
+        m.setX(xFinal);
+        m.setY(yFinal);
+
+        // Déplacer les drains avec le meuble
+        if (m instanceof org.example.domain.models.meubles.MeubleAvecDrain) {
+            org.example.domain.models.meubles.MeubleAvecDrain mDrain = 
+                (org.example.domain.models.meubles.MeubleAvecDrain) m;
+            double deltaX = xFinal - ancienX;
+            double deltaY = yFinal - ancienY;
+            
+            if ((deltaX != 0 || deltaY != 0) && mDrain.aDesDrains()) {
+                List<org.example.domain.models.meubles.Drain> drains = mDrain.getDrains();
+                int nbDrains = drains.size();
+                for (int i = 0; i < nbDrains; i++) {
+                    org.example.domain.models.meubles.Drain d = mDrain.obtenirDrainParIndex(i);
+                    double nouveauXDrain = d.getX() + deltaX;
+                    double nouveauYDrain = d.getY() + deltaY;
+                    // Vérifier que le drain reste dans les limites du meuble
+                    if (m.contientPoint(nouveauXDrain, nouveauYDrain)) {
+                        mDrain.modifierDrainParIndex(i, 
+                            new org.example.domain.models.meubles.Drain(nouveauXDrain, nouveauYDrain));
+                    }
+                }
+            }
+        }
     }
 
     public void redimensionnerMeuble(int index, double nouvelleLargeur, double nouvelleLongueur) {
@@ -123,7 +152,11 @@ public class ControleurHeatMyFloor {
     }
 
     public void supprimerMeuble(int index) {
-        requireMeuble(index); // pour valider l'index
+        Meuble m = requireMeuble(index);
+        // Vérifier si le meuble a des drains - si oui, on ne peut pas le supprimer
+        if (m.aDesDrains()) {
+            throw new IllegalStateException("Impossible de supprimer un meuble qui possède des drains.");
+        }
         projet.removeMeuble(index);
     }
 
@@ -134,6 +167,136 @@ public class ControleurHeatMyFloor {
     public IVueMeuble obtenirVueMeuble(int index) {
         Meuble m = requireMeuble(index);
         return toVue(m);
+    }
+
+    // --------- DRAINS (gestion des drains des meubles) ---------
+
+    /**
+     * Retourne la liste des drains d'un meuble.
+     * @param indexMeuble index du meuble
+     * @return liste des drains (copie défensive)
+     */
+    public List<org.example.domain.models.meubles.Drain> obtenirDrainsMeuble(int indexMeuble) {
+        Meuble m = requireMeuble(indexMeuble);
+        if (!m.aDesDrains()) {
+            return Collections.emptyList();
+        }
+        List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
+        // Retourner une copie défensive
+        List<org.example.domain.models.meubles.Drain> copie = new ArrayList<>();
+        for (org.example.domain.models.meubles.Drain d : drains) {
+            copie.add(new org.example.domain.models.meubles.Drain(d));
+        }
+        return copie;
+    }
+
+    /**
+     * Ajoute un drain à un meuble.
+     * Le drain doit être dans les limites du meuble.
+     * @param indexMeuble index du meuble
+     * @param x coordonnée x en pouces (absolue dans la pièce)
+     * @param y coordonnée y en pouces (absolue dans la pièce)
+     */
+    public void ajouterDrainMeuble(int indexMeuble, double x, double y) {
+        Meuble m = requireMeuble(indexMeuble);
+        if (!(m instanceof org.example.domain.models.meubles.MeubleAvecDrain)) {
+            throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
+        }
+        
+        // Vérifier que le drain est dans les limites du meuble
+        if (!m.contientPoint(x, y)) {
+            throw new IllegalArgumentException("Le drain doit être dans les limites du meuble.");
+        }
+        
+        org.example.domain.models.meubles.MeubleAvecDrain mDrain = 
+            (org.example.domain.models.meubles.MeubleAvecDrain) m;
+        mDrain.ajouterDrain(new org.example.domain.models.meubles.Drain(x, y));
+    }
+
+    /**
+     * Supprime un drain d'un meuble.
+     * @param indexMeuble index du meuble
+     * @param indexDrain index du drain dans la liste des drains du meuble
+     */
+    public void supprimerDrainMeuble(int indexMeuble, int indexDrain) {
+        Meuble m = requireMeuble(indexMeuble);
+        if (!(m instanceof org.example.domain.models.meubles.MeubleAvecDrain)) {
+            throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
+        }
+        
+        org.example.domain.models.meubles.MeubleAvecDrain mDrain = 
+            (org.example.domain.models.meubles.MeubleAvecDrain) m;
+        List<org.example.domain.models.meubles.Drain> drains = mDrain.getDrains();
+        
+        if (indexDrain < 0 || indexDrain >= drains.size()) {
+            throw new IndexOutOfBoundsException("Index de drain invalide: " + indexDrain);
+        }
+        
+        mDrain.retirerDrainParIndex(indexDrain);
+    }
+
+    /**
+     * Déplace un drain d'un meuble.
+     * Le drain doit rester dans les limites du meuble.
+     * @param indexMeuble index du meuble
+     * @param indexDrain index du drain
+     * @param nouveauX nouvelle coordonnée x en pouces (absolue)
+     * @param nouveauY nouvelle coordonnée y en pouces (absolue)
+     */
+    public void deplacerDrainMeuble(int indexMeuble, int indexDrain, double nouveauX, double nouveauY) {
+        Meuble m = requireMeuble(indexMeuble);
+        if (!(m instanceof org.example.domain.models.meubles.MeubleAvecDrain)) {
+            throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
+        }
+        
+        // Vérifier que le drain reste dans les limites du meuble
+        if (!m.contientPoint(nouveauX, nouveauY)) {
+            throw new IllegalArgumentException("Le drain doit rester dans les limites du meuble.");
+        }
+        
+        org.example.domain.models.meubles.MeubleAvecDrain mDrain = 
+            (org.example.domain.models.meubles.MeubleAvecDrain) m;
+        
+        // Utiliser la nouvelle méthode pour modifier directement
+        mDrain.modifierDrainParIndex(indexDrain, 
+            new org.example.domain.models.meubles.Drain(nouveauX, nouveauY));
+    }
+
+    /**
+     * Trouve le drain à une position donnée.
+     * @param xPouces coordonnée x en pouces
+     * @param yPouces coordonnée y en pouces
+     * @param rayon rayon de sélection en pouces
+     * @return un objet contenant l'index du meuble et l'index du drain, ou null si aucun drain trouvé
+     */
+    public ResultatRechercheDrain trouverDrainAu(double xPouces, double yPouces, double rayon) {
+        List<Meuble> meubles = projet.getMeubles();
+        for (int i = 0; i < meubles.size(); i++) {
+            Meuble m = meubles.get(i);
+            if (m.aDesDrains()) {
+                List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
+                for (int j = 0; j < drains.size(); j++) {
+                    org.example.domain.models.meubles.Drain d = drains.get(j);
+                    if (d.contientPoint(xPouces, yPouces, rayon)) {
+                        return new ResultatRechercheDrain(i, j);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Classe interne pour retourner le résultat de la recherche d'un drain.
+     */
+    public static class ResultatRechercheDrain {
+        public final int indexMeuble;
+        public final int indexDrain;
+        
+        public ResultatRechercheDrain(int indexMeuble, int indexDrain) {
+            this.indexMeuble = indexMeuble;
+            this.indexDrain = indexDrain;
+        }
     }
 
     // -------------------------- Helpers privés -------------------------------
@@ -207,9 +370,9 @@ public class ControleurHeatMyFloor {
             @Override public double getLongueur() { return m.getLongueur(); }
             @Override public Direction getDirection() { return m.getDirection(); }
             @Override public String getType()     { return m.getType(); }
-            @Override public boolean aDesDrains() { return false; }
+            @Override public boolean aDesDrains() { return m.aDesDrains(); }
             @Override public List<org.example.domain.models.meubles.Drain> getDrains() {
-                return Collections.emptyList(); // sans drain
+                return m.getDrains(); // Retourne les drains réels du meuble
             }
         };
     }
