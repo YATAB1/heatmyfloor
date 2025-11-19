@@ -19,11 +19,30 @@ import java.util.List;
 
 public class ControleurHeatMyFloor {
 
-    private final Projet projet;
+    private Projet projet;
 
     public ControleurHeatMyFloor() {
         // Pièce par défaut : 12 ft x 8 ft = 144 x 96 pouces
         this.projet = new Projet(new Piece(144, 96));
+    }
+
+    /**
+     * Charge un projet dans le contrôleur.
+     * @param projet le projet à charger
+     */
+    public void chargerProjet(Projet projet) {
+        if (projet == null) {
+            throw new IllegalArgumentException("Le projet ne peut pas être null.");
+        }
+        this.projet = projet;
+    }
+
+    /**
+     * Retourne le projet actuel (pour la sauvegarde).
+     * @return le projet actuel
+     */
+    public Projet obtenirProjet() {
+        return projet;
     }
 
     // --------- PIÈCE (lecture/écriture via interfaces ou primitives) ---------
