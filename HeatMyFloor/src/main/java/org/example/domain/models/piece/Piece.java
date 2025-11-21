@@ -41,7 +41,9 @@ public class Piece {
     }
 
     // getters avec copies déf
-    public FormePiece getForme() { return forme; }
+    public FormePiece getForme() {
+        return forme;
+    }
 
     public List<Point> getSommets() {
         List<Point> copie = new ArrayList<>();
@@ -90,4 +92,4 @@ public class Piece {
         return x >= 0 && x <= getLongueur() && y >= 0 && y <= getLargeur();
     }
 
-
+}

@@ -1,6 +1,5 @@
 package org.example;
 
-import com.formdev.flatlaf.FlatLightLaf;
 import org.example.GUI.FormulaireAjoutMeuble;
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.models.meubles.Direction;
@@ -21,7 +20,6 @@ public class App {
     private static JToggleButton visualisationModeButton;
 
     public static void main(String[] args) {
-        FlatLightLaf.setup();
         SwingUtilities.invokeLater(App::startup);
     }
 

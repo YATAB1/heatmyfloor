@@ -82,11 +82,11 @@ public class FormulaireModificationMeuble extends JDialog {
 
         okButton.addActionListener(e -> {
             try {
-                int ftLargeur = Integer.parseInt(txtLargeurFt.getText().trim());
-                double inLargeur = Double.parseDouble(txtLargeurIn.getText().trim());
+                int ftLargeur = Integer.parseInt(txtLargeurFt.getText().replace(',','.').trim());
+                double inLargeur = Double.parseDouble(txtLargeurIn.getText().replace(',','.').trim());
 
-                int ftLongueur = Integer.parseInt(txtLongueurFt.getText().trim());
-                double inLongueur = Double.parseDouble(txtLongueurIn.getText().trim());
+                int ftLongueur = Integer.parseInt(txtLongueurFt.getText().replace(',','.').trim());
+                double inLongueur = Double.parseDouble(txtLongueurIn.getText().replace(',','.').trim());
 
                 nouvelleLargeur = ConvertisseurImperial.feetInchesToInches(ftLargeur, inLargeur);
                 nouvelleLongueur = ConvertisseurImperial.feetInchesToInches(ftLongueur, inLongueur);
