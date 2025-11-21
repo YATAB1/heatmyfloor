@@ -1,10 +1,16 @@
 package org.example.GUI;
 
-import org.example.domain.models.meubles.*;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+
+public class FormulaireAjoutMeuble extends JDialog {
+
+    private String typeSelectionne;
+    private JComboBox<String> typeCombo;
+
+    private JTextField txtLongueurFt, txtLongueurIn;
+    private JTextField txtLargeurFt, txtLargeurIn;
 
     public FormulaireAjoutMeuble(Frame parent) {
         super(parent, "Choisir un meuble", true);
@@ -14,7 +20,8 @@ import java.awt.*;
 
         JPanel formPanel = createFormPanel();
 
-        // IMPORTANT : Remplir les champs ft/in dès le départ
+        // 🔥 Important : forcer la sélection du premier type AVANT le chargement
+        typeCombo.setSelectedIndex(0);
         chargerDimensionsParDefaut();
 
         JPanel buttonPanel = createButtonPanel();
@@ -34,17 +41,17 @@ import java.awt.*;
         String[] typesMeubles = {"Armoire", "Douche", "Toilette", "Bain", "Vanite"};
         typeCombo = new JComboBox<>(typesMeubles);
 
-        // ---- LIGNE 1 : Type ----
+        // ---- Type ----
         gbc.gridx = 0; gbc.gridy = 0;
         formPanel.add(new JLabel("Type de meuble:"), gbc);
         gbc.gridx = 1;
         formPanel.add(typeCombo, gbc);
 
-        // ---- LIGNE 2 : Longueur ----
+        // ---- Longueur ----
         gbc.gridx = 0; gbc.gridy = 1;
         formPanel.add(new JLabel("Longueur (ft / in):"), gbc);
-
         gbc.gridx = 1;
+
         txtLongueurFt = new JTextField(3);
         txtLongueurIn = new JTextField(3);
         JPanel panelLongueur = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
@@ -54,11 +61,11 @@ import java.awt.*;
         panelLongueur.add(new JLabel("in"));
         formPanel.add(panelLongueur, gbc);
 
-        // ---- LIGNE 3 : Largeur ----
+        // ---- Largeur ----
         gbc.gridx = 0; gbc.gridy = 2;
         formPanel.add(new JLabel("Largeur (ft / in):"), gbc);
-
         gbc.gridx = 1;
+
         txtLargeurFt = new JTextField(3);
         txtLargeurIn = new JTextField(3);
         JPanel panelLargeur = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
@@ -68,11 +75,8 @@ import java.awt.*;
         panelLargeur.add(new JLabel("in"));
         formPanel.add(panelLargeur, gbc);
 
-        // ---- MAINTENANT : Ajouter l’action listener (APRÈS l’init des champs) ----
+        // ---- Mise à jour automatique si l’utilisateur change le type ----
         typeCombo.addActionListener(e -> chargerDimensionsParDefaut());
-
-        // Charger immédiatement le premier type
-        chargerDimensionsParDefaut();
 
         return formPanel;
     }
@@ -108,10 +112,13 @@ import java.awt.*;
                 int largeurFt = Integer.parseInt(txtLargeurFt.getText().trim());
                 double largeurIn = Double.parseDouble(txtLargeurIn.getText().trim());
 
-                double longueurTotale = org.example.domain.utils.ConvertisseurImperial.feetInchesToInches(longueurFt, longueurIn);
-                double largeurTotale = org.example.domain.utils.ConvertisseurImperial.feetInchesToInches(largeurFt, largeurIn);
+                double longueurTotale = org.example.domain.utils.ConvertisseurImperial
+                        .feetInchesToInches(longueurFt, longueurIn);
 
-                // DEBUG temporaire
+                double largeurTotale = org.example.domain.utils.ConvertisseurImperial
+                        .feetInchesToInches(largeurFt, largeurIn);
+
+                // Debug temporaire
                 System.out.println("Type: " + typeSelectionne);
                 System.out.println("Dimensions: " + longueurTotale + " x " + largeurTotale + " pouces");
 
