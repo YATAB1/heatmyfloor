@@ -14,7 +14,7 @@ import java.awt.*;
 
         JPanel formPanel = createFormPanel();
 
-        // 🔥 IMPORTANT : Remplir les champs ft/in dès le départ
+        // IMPORTANT : Remplir les champs ft/in dès le départ
         chargerDimensionsParDefaut();
 
         JPanel buttonPanel = createButtonPanel();
