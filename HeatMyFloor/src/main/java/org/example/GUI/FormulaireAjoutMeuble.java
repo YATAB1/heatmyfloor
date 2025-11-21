@@ -6,14 +6,6 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
-public class FormulaireAjoutMeuble extends JDialog {
-    private String typeSelectionne;
-    private JComboBox<String> typeCombo;
-
-    // Champs ajoutés
-    private JTextField txtLongueurFt, txtLongueurIn;
-    private JTextField txtLargeurFt, txtLargeurIn;
-
     public FormulaireAjoutMeuble(Frame parent) {
         super(parent, "Choisir un meuble", true);
         setSize(300, 180);
@@ -21,6 +13,10 @@ public class FormulaireAjoutMeuble extends JDialog {
         setLayout(new BorderLayout());
 
         JPanel formPanel = createFormPanel();
+
+        // 🔥 IMPORTANT : Remplir les champs ft/in dès le départ
+        chargerDimensionsParDefaut();
+
         JPanel buttonPanel = createButtonPanel();
 
         add(formPanel, BorderLayout.CENTER);
