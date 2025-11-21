@@ -9,30 +9,28 @@ public class FormulaireAjoutMeuble extends JDialog {
     private String typeSelectionne;
     private JComboBox<String> typeCombo;
 
-    private JTextField txtLongueurFt, txtLongueurIn;
-    private JTextField txtLargeurFt, txtLargeurIn;
+    // 👉 Deux champs SEULEMENT
+    private JTextField txtLongueurPouces;
+    private JTextField txtLargeurPouces;
 
     public FormulaireAjoutMeuble(Frame parent) {
         super(parent, "Choisir un meuble", true);
-        setSize(300, 180);
+        setSize(300, 160);
         setLocationRelativeTo(parent);
         setLayout(new BorderLayout());
 
         JPanel formPanel = createFormPanel();
-
-        // 🔥 Important : forcer la sélection du premier type AVANT le chargement
-        typeCombo.setSelectedIndex(0);
-        chargerDimensionsParDefaut();
-
         JPanel buttonPanel = createButtonPanel();
 
         add(formPanel, BorderLayout.CENTER);
         add(buttonPanel, BorderLayout.SOUTH);
+
+        // Charger les valeurs par défaut immédiatement
+        chargerDimensionsParDefaut();
     }
 
     private JPanel createFormPanel() {
-        JPanel formPanel = new JPanel();
-        formPanel.setLayout(new GridBagLayout());
+        JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setBorder(new EmptyBorder(15, 15, 15, 15));
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(5, 5, 5, 5);
@@ -41,41 +39,29 @@ public class FormulaireAjoutMeuble extends JDialog {
         String[] typesMeubles = {"Armoire", "Douche", "Toilette", "Bain", "Vanite"};
         typeCombo = new JComboBox<>(typesMeubles);
 
-        // ---- Type ----
+        // Ligne 1 : Type
         gbc.gridx = 0; gbc.gridy = 0;
-        formPanel.add(new JLabel("Type de meuble:"), gbc);
+        formPanel.add(new JLabel("Type:"), gbc);
         gbc.gridx = 1;
         formPanel.add(typeCombo, gbc);
 
-        // ---- Longueur ----
+        // Ligne 2 : Longueur (pouces)
         gbc.gridx = 0; gbc.gridy = 1;
-        formPanel.add(new JLabel("Longueur (ft / in):"), gbc);
+        formPanel.add(new JLabel("Longueur (pouces):"), gbc);
+
         gbc.gridx = 1;
+        txtLongueurPouces = new JTextField(5);
+        formPanel.add(txtLongueurPouces, gbc);
 
-        txtLongueurFt = new JTextField(3);
-        txtLongueurIn = new JTextField(3);
-        JPanel panelLongueur = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
-        panelLongueur.add(txtLongueurFt);
-        panelLongueur.add(new JLabel("ft"));
-        panelLongueur.add(txtLongueurIn);
-        panelLongueur.add(new JLabel("in"));
-        formPanel.add(panelLongueur, gbc);
-
-        // ---- Largeur ----
+        // Ligne 3 : Largeur (pouces)
         gbc.gridx = 0; gbc.gridy = 2;
-        formPanel.add(new JLabel("Largeur (ft / in):"), gbc);
+        formPanel.add(new JLabel("Largeur (pouces):"), gbc);
+
         gbc.gridx = 1;
+        txtLargeurPouces = new JTextField(5);
+        formPanel.add(txtLargeurPouces, gbc);
 
-        txtLargeurFt = new JTextField(3);
-        txtLargeurIn = new JTextField(3);
-        JPanel panelLargeur = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
-        panelLargeur.add(txtLargeurFt);
-        panelLargeur.add(new JLabel("ft"));
-        panelLargeur.add(txtLargeurIn);
-        panelLargeur.add(new JLabel("in"));
-        formPanel.add(panelLargeur, gbc);
-
-        // ---- Mise à jour automatique si l’utilisateur change le type ----
+        // Action sur changement du type
         typeCombo.addActionListener(e -> chargerDimensionsParDefaut());
 
         return formPanel;
@@ -85,17 +71,8 @@ public class FormulaireAjoutMeuble extends JDialog {
         String type = (String) typeCombo.getSelectedItem();
         double[] defaut = getDimensionsParDefaut(type);
 
-        int ftLong = (int) (defaut[0] / 12);
-        double inLong = defaut[0] % 12;
-
-        int ftLarg = (int) (defaut[1] / 12);
-        double inLarg = defaut[1] % 12;
-
-        txtLongueurFt.setText(String.valueOf(ftLong));
-        txtLongueurIn.setText(String.format("%.1f", inLong));
-
-        txtLargeurFt.setText(String.valueOf(ftLarg));
-        txtLargeurIn.setText(String.format("%.1f", inLarg));
+        txtLongueurPouces.setText(String.valueOf(defaut[0]));
+        txtLargeurPouces.setText(String.valueOf(defaut[1]));
     }
 
     private JPanel createButtonPanel() {
@@ -107,35 +84,23 @@ public class FormulaireAjoutMeuble extends JDialog {
             try {
                 typeSelectionne = (String) typeCombo.getSelectedItem();
 
-                int longueurFt = Integer.parseInt(txtLongueurFt.getText().trim());
-                double longueurIn = Double.parseDouble(txtLongueurIn.getText().trim());
-                int largeurFt = Integer.parseInt(txtLargeurFt.getText().trim());
-                double largeurIn = Double.parseDouble(txtLargeurIn.getText().trim());
+                double longueur = Double.parseDouble(txtLongueurPouces.getText().trim());
+                double largeur  = Double.parseDouble(txtLargeurPouces.getText().trim());
 
-                double longueurTotale = org.example.domain.utils.ConvertisseurImperial
-                        .feetInchesToInches(longueurFt, longueurIn);
-
-                double largeurTotale = org.example.domain.utils.ConvertisseurImperial
-                        .feetInchesToInches(largeurFt, largeurIn);
-
-                // Debug temporaire
                 System.out.println("Type: " + typeSelectionne);
-                System.out.println("Dimensions: " + longueurTotale + " x " + largeurTotale + " pouces");
+                System.out.println("Dimensions: " + longueur + " x " + largeur + " pouces");
 
                 dispose();
 
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(this,
-                        "Veuillez entrer des dimensions valides (pieds et pouces).",
+                        "Veuillez entrer des chiffres valides.",
                         "Erreur de saisie",
                         JOptionPane.ERROR_MESSAGE);
             }
         });
 
-        cancelButton.addActionListener(e -> {
-            typeSelectionne = null;
-            dispose();
-        });
+        cancelButton.addActionListener(e -> dispose());
 
         buttonPanel.add(okButton);
         buttonPanel.add(cancelButton);
