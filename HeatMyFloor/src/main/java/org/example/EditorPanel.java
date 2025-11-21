@@ -2,6 +2,8 @@ package org.example;
 
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.vue.IVueMeuble;
+import org.example.domain.vue.IVuePiece;
+import org.example.domain.services.SelectionService;
 import org.example.GUI.FormulaireModificationMeuble;
 
 import javax.swing.*;
@@ -15,6 +17,9 @@ public class EditorPanel extends JPanel {
     private static final double POUCES_PAR_CASE = 1.0;   // 1 case = 1 pouce
 
     private final ControleurHeatMyFloor controleur;
+
+    private final SelectionService selectionService;
+
 
     // Vue / navigation
     private final Color gridColor = new Color(205, 205, 205);
@@ -36,10 +41,11 @@ public class EditorPanel extends JPanel {
     private String outilActif = "move";
 
     /* ---------- Constructeurs ---------- */
-    public EditorPanel() { this(null); }
+    public EditorPanel(SelectionService selectionService) { this(null,null); }
 
-    public EditorPanel(ControleurHeatMyFloor controleur) {
+    public EditorPanel(ControleurHeatMyFloor controleur, SelectionService selectionService1) {
         this.controleur = controleur;
+        this.selectionService = selectionService1;
         setBackground(new Color(250, 247, 242));
         
         // Synchroniser les dimensions avec le contrôleur au démarrage
@@ -103,18 +109,39 @@ public class EditorPanel extends JPanel {
                     double yPouces = screenToWorldY(e.getY());
                     
                     int index = controleur.trouverMeubleAu(xPouces, yPouces);
-                    
+
                     if (index >= 0) {
+
+                        IVueMeuble m = controleur.obtenirVueMeuble(index);
+
+                        // 🔥 Sélection du meuble
+                        if (selectionService != null) {
+                            selectionService.setSelectionCourante(m);
+                        }
+
                         if ("delete".equals(outilActif)) {
                             controleur.supprimerMeuble(index);
                             repaint();
                         } else {
-                            IVueMeuble m = controleur.obtenirVueMeuble(index);
                             meubleEnDeplacementIndex = index;
                             dragOffsetX = xPouces - m.getX();
                             dragOffsetY = yPouces - m.getY();
                             enModeDrag = true;
                             repaint();
+                        }
+                    } else {
+                        // Aucun meuble → vérifier si on est dans la pièce
+                        Rectangle rectPiece = pieceRectPixels();
+                        if (rectPiece.contains(e.getPoint())) {
+                            if (selectionService != null && controleur != null) {
+                                IVuePiece vuePiece = controleur.getPiece();
+                                selectionService.setSelectionCourante(vuePiece);
+                            }
+                        } else {
+                            // Clic vraiment sur le vide → aucune sélection
+                            if (selectionService != null) {
+                                selectionService.clearSelection();
+                            }
                         }
                     }
                 }

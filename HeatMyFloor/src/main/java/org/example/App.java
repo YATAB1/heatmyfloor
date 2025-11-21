@@ -5,6 +5,8 @@ import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.models.meubles.Direction;
 import org.example.domain.vue.IVueMeuble;
 import org.example.domain.vue.IVuePiece;
+import org.example.domain.services.SelectionService;
+
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -36,16 +38,27 @@ public class App {
         JToolBar toolbar = createToolBar();
         contentPanel.add(toolbar, BorderLayout.NORTH);
 
-        JPanel mainPanel = new JPanel(new BorderLayout());
 
         // === Contrôleur de domaine ===
         ControleurHeatMyFloor controleur = new ControleurHeatMyFloor();
-        editorPanel = new EditorPanel(controleur); // OK avec le constructeur ci-dessus
 
+        // Service de sélection (une seule instance)
+        SelectionService selectionService = new SelectionService();
+
+        // Panneau d’édition (centre)
+        editorPanel = new EditorPanel(controleur, selectionService);
+
+        // Panneau d’outils (gauche)
         toolPanel = new ToolPanel(editorPanel);
+
+        // Panneau de droite (infos de sélection)
+        PanneauEdition panneauEdition = new PanneauEdition(selectionService, controleur);
+
+        JPanel mainPanel = new JPanel(new BorderLayout());
 
         mainPanel.add(toolPanel, BorderLayout.WEST);
         mainPanel.add(editorPanel, BorderLayout.CENTER);
+        mainPanel.add(panneauEdition, BorderLayout.EAST);
         contentPanel.add(mainPanel, BorderLayout.CENTER);
 
         frame.add(contentPanel);
