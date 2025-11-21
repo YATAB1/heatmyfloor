@@ -90,14 +90,13 @@ public class PanneauEdition extends JPanel implements SelectionListener {
         }
 
         // 3) Pièce (VuePiece venant du contrôleur)
-        IVuePiece vuePiece = controleur.getPiece();
-        if (vuePiece != null && nouvelleSelection == vuePiece) {
+        if (nouvelleSelection instanceof IVuePiece p) {
             titreSelectionLabel.setText("Sélection : pièce");
             typeLabel.setText("Type : pièce rectangulaire");
             posLabel.setText("Position : origine (0,0)");
             dimLabel.setText(String.format(
                     "Dimensions : %.1f\" x %.1f\"",
-                    vuePiece.getLargeur(), vuePiece.getLongueur()
+                    p.getLargeur(), p.getLongueur()
             ));
             return;
         }
