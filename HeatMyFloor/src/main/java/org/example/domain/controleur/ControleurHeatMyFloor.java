@@ -94,9 +94,26 @@ public class ControleurHeatMyFloor {
             throw new IllegalArgumentException("Type de meuble invalide: " + type);
 
         projet.addMeuble(m);
+        
+        if (m instanceof org.example.domain.models.meubles.MeubleAvecDrain && meubleAvecDrainParDefaut(type)) {
+            org.example.domain.models.meubles.MeubleAvecDrain mDrain = 
+                (org.example.domain.models.meubles.MeubleAvecDrain) m;
+            double centreX = nx + largeur / 2.0;
+            double centreY = ny + longueur / 2.0;
+            mDrain.ajouterDrain(new org.example.domain.models.meubles.Drain(centreX, centreY));
+        }
+        
         return toVue(m);
     }
 
+    /**
+     * Ajoute un meuble au centre de la pièce avec ses drains par défaut si nécessaire.
+     * Les meubles avec drains (Douche, Bain, Toilette, Vanite) auront automatiquement
+     * un drain ajouté au centre du meuble.
+     * 
+     * @param type le type de meuble à ajouter
+     * @return la vue du meuble créé
+     */
     public IVueMeuble ajouterMeubleCentre(String type) {
         Piece p = requirePiece();
         double[] dims = org.example.GUI.FormulaireAjoutMeuble.getDimensionsParDefaut(type);
@@ -107,6 +124,19 @@ public class ControleurHeatMyFloor {
         double y = clamp((p.getLargeur() - longueur) / 2.0, 0, Math.max(0, p.getLargeur() - longueur));
 
         return ajouterMeubleParType(type, x, y, largeur, longueur, Direction.Haut);
+    }
+    
+    /**
+     * Vérifie si un type de meuble nécessite un drain par défaut.
+     * 
+     * @param type le type de meuble
+     * @return true si le meuble nécessite un drain par défaut
+     */
+    private boolean meubleAvecDrainParDefaut(String type) {
+        return "Douche".equals(type) || 
+               "Bain".equals(type) || 
+               "Toilette".equals(type) || 
+               "Vanite".equals(type);
     }
 
     public List<IVueMeuble> listerMeubles() {
@@ -382,6 +412,11 @@ public class ControleurHeatMyFloor {
     }
 
     private static IVueMeuble toVue(final Meuble m) {
+        // Vérifier si c'est un MeubleAvecDrain pour récupérer les drains correctement
+        final boolean estMeubleAvecDrain = m instanceof org.example.domain.models.meubles.MeubleAvecDrain;
+        final org.example.domain.models.meubles.MeubleAvecDrain mDrain = 
+            estMeubleAvecDrain ? (org.example.domain.models.meubles.MeubleAvecDrain) m : null;
+        
         return new IVueMeuble() {
             @Override public double getX()        { return m.getX(); }
             @Override public double getY()        { return m.getY(); }
@@ -389,9 +424,14 @@ public class ControleurHeatMyFloor {
             @Override public double getLongueur() { return m.getLongueur(); }
             @Override public Direction getDirection() { return m.getDirection(); }
             @Override public String getType()     { return m.getType(); }
-            @Override public boolean aDesDrains() { return m.aDesDrains(); }
+            @Override public boolean aDesDrains() { 
+                return estMeubleAvecDrain && mDrain != null && mDrain.aDesDrains(); 
+            }
             @Override public List<org.example.domain.models.meubles.Drain> getDrains() {
-                return m.getDrains(); // Retourne les drains réels du meuble
+                if (estMeubleAvecDrain && mDrain != null) {
+                    return mDrain.getDrains(); // Retourne les drains réels du meuble
+                }
+                return java.util.Collections.emptyList();
             }
         };
     }
