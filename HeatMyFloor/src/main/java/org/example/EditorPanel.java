@@ -50,7 +50,7 @@ public class EditorPanel extends JPanel {
         
         // Synchroniser les dimensions avec le contrôleur au démarrage
         if (controleur != null) {
-            var vuePiece = controleur.getPiece();
+            org.example.domain.vue.IVuePiece vuePiece = controleur.getPiece();
             if (vuePiece != null) {
                 this.pieceLargeurPouces = vuePiece.getLargeur();
                 this.pieceLongueurPouces = vuePiece.getLongueur();
@@ -227,7 +227,7 @@ public class EditorPanel extends JPanel {
     public void setPieceDimensionsPouces(double largeur, double longueur) {
         if (largeur <= 0 || longueur <= 0 || controleur == null) return;
         controleur.definirPiece(longueur, largeur);
-        var vuePiece = controleur.getPiece();
+        org.example.domain.vue.IVuePiece vuePiece = controleur.getPiece();
         if (vuePiece != null) {
             this.pieceLargeurPouces = vuePiece.getLargeur();
             this.pieceLongueurPouces = vuePiece.getLongueur();
@@ -338,40 +338,42 @@ public class EditorPanel extends JPanel {
         
         for (int i = 0; i < meubles.size(); i++) {
             IVueMeuble m = meubles.get(i);
+            
             if (m.aDesDrains()) {
                 java.util.List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
-                
-                for (int j = 0; j < drains.size(); j++) {
-                    org.example.domain.models.meubles.Drain d = drains.get(j);
-                    int x = (int) Math.round(viewOffsetX + d.getX() * ppi);
-                    int y = (int) Math.round(viewOffsetY + d.getY() * ppi);
+                if (drains != null && !drains.isEmpty()) {
+                    for (int j = 0; j < drains.size(); j++) {
+                        org.example.domain.models.meubles.Drain d = drains.get(j);
+                        if (d == null) continue;
                     
-                    // Rayon du drain en pixels (environ 0.5 pouces = 5 pixels à zoom 1)
-                    int rayonPx = (int) Math.max(3, Math.round(0.5 * ppi));
-                    
-                    // Vérifier si ce drain est sélectionné
-                    boolean selected = (drainSelectionne != null && 
-                                       drainSelectionne.indexMeuble == i && 
-                                       drainSelectionne.indexDrain == j) ||
-                                      (drainEnDeplacement != null && 
-                                       drainEnDeplacement.indexMeuble == i && 
-                                       drainEnDeplacement.indexDrain == j);
-                    
-                    // Dessiner le cercle du drain
-                    if (selected) {
-                        // Drain sélectionné - couleur plus foncée avec bordure
-                        g2.setColor(new Color(200, 50, 50)); // Rouge foncé
-                        g2.fillOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
-                        g2.setColor(new Color(255, 0, 0)); // Rouge vif pour la bordure
-                        g2.setStroke(new BasicStroke(2f));
-                        g2.drawOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
-                    } else {
-                        // Drain normal
-                        g2.setColor(new Color(150, 150, 200)); // Bleu-gris
-                        g2.fillOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
-                        g2.setColor(new Color(100, 100, 150)); // Bordure plus foncée
-                        g2.setStroke(new BasicStroke(1.5f));
-                        g2.drawOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                        int x = (int) Math.round(viewOffsetX + d.getX() * ppi);
+                        int y = (int) Math.round(viewOffsetY + d.getY() * ppi);
+                        int rayonPx = (int) Math.max(8, Math.round(0.75 * ppi));
+                        
+                        boolean selected = (drainSelectionne != null && 
+                                           drainSelectionne.indexMeuble == i && 
+                                           drainSelectionne.indexDrain == j) ||
+                                          (drainEnDeplacement != null && 
+                                           drainEnDeplacement.indexMeuble == i && 
+                                           drainEnDeplacement.indexDrain == j);
+                        
+                        if (selected) {
+                            g2.setColor(new Color(255, 200, 200, 150));
+                            g2.fillOval(x - rayonPx - 3, y - rayonPx - 3, (rayonPx + 3) * 2, (rayonPx + 3) * 2);
+                            g2.setColor(new Color(220, 50, 50));
+                            g2.fillOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                            g2.setColor(new Color(255, 0, 0));
+                            g2.setStroke(new BasicStroke(3f));
+                            g2.drawOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                        } else {
+                            g2.setColor(new Color(200, 200, 255, 120));
+                            g2.fillOval(x - rayonPx - 2, y - rayonPx - 2, (rayonPx + 2) * 2, (rayonPx + 2) * 2);
+                            g2.setColor(new Color(80, 100, 220));
+                            g2.fillOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                            g2.setColor(new Color(30, 50, 180));
+                            g2.setStroke(new BasicStroke(2.5f));
+                            g2.drawOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                        }
                     }
                 }
             }
