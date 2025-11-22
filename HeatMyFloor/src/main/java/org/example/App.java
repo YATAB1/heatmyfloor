@@ -1,6 +1,5 @@
 package org.example;
 
-import com.formdev.flatlaf.FlatLightLaf;
 import org.example.GUI.FormulaireAjoutMeuble;
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.models.meubles.Direction;
@@ -21,7 +20,6 @@ public class App {
     private static JToggleButton visualisationModeButton;
 
     public static void main(String[] args) {
-        FlatLightLaf.setup();
         SwingUtilities.invokeLater(App::startup);
     }
 
@@ -40,22 +38,8 @@ public class App {
 
         JPanel mainPanel = new JPanel(new BorderLayout());
 
-        // === Contrôleur de domaine ===
         ControleurHeatMyFloor controleur = new ControleurHeatMyFloor();
         editorPanel = new EditorPanel(controleur);
-        
-        // Ajouter des meubles de test avec drains pour tester
-        try {
-            // Ajouter des drains aux meubles (index 0 = Douche, index 1 = Bain)
-            IVueMeuble douche = controleur.obtenirVueMeuble(0);
-            controleur.ajouterDrainMeuble(0, douche.getX() + douche.getLargeur() / 2, douche.getY() + douche.getLongueur() / 2);
-            
-            IVueMeuble bain = controleur.obtenirVueMeuble(1);
-            controleur.ajouterDrainMeuble(1, bain.getX() + bain.getLargeur() / 2, bain.getY() + bain.getLongueur() / 2);
-        } catch (Exception e) {
-            System.err.println("Erreur lors de l'ajout des meubles de test: " + e.getMessage());
-        }
-
         toolPanel = new ToolPanel(editorPanel);
 
         mainPanel.add(toolPanel, BorderLayout.WEST);
