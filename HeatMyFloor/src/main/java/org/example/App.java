@@ -3,19 +3,14 @@ package org.example;
 import org.example.GUI.FormulaireAjoutMeuble;
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.models.meubles.Direction;
-import org.example.domain.models.piece.Piece;
-import org.example.domain.models.projet.Projet;
-import org.example.domain.services.ServicePersistance;
 import org.example.domain.vue.IVueMeuble;
 import org.example.domain.vue.IVuePiece;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.awt.event.*;
-import java.io.File;
 import java.util.List;
 
 public class App {
@@ -23,27 +18,8 @@ public class App {
     private static ToolPanel toolPanel;
     private static JToggleButton editionModeButton;
     private static JToggleButton visualisationModeButton;
-    private static ControleurHeatMyFloor controleur;
-    private static File fichierCourant = null;
 
     public static void main(String[] args) {
-        // Utiliser le look and feel Nimbus (inclus dans Java, design moderne)
-        try {
-            for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (Exception e) {
-            // Si Nimbus n'est pas disponible, utiliser le look système
-            try {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (Exception ex) {
-                ex.printStackTrace();
-            }
-        }
-        
         SwingUtilities.invokeLater(App::startup);
     }
 
@@ -63,20 +39,8 @@ public class App {
         JPanel mainPanel = new JPanel(new BorderLayout());
 
         // === Contrôleur de domaine ===
-        controleur = new ControleurHeatMyFloor();
-        editorPanel = new EditorPanel(controleur);
-        
-        // Ajouter des meubles de test avec drains pour tester
-        try {
-            // Ajouter des drains aux meubles (index 0 = Douche, index 1 = Bain)
-            IVueMeuble douche = controleur.obtenirVueMeuble(0);
-            controleur.ajouterDrainMeuble(0, douche.getX() + douche.getLargeur() / 2, douche.getY() + douche.getLongueur() / 2);
-            
-            IVueMeuble bain = controleur.obtenirVueMeuble(1);
-            controleur.ajouterDrainMeuble(1, bain.getX() + bain.getLargeur() / 2, bain.getY() + bain.getLongueur() / 2);
-        } catch (Exception e) {
-            System.err.println("Erreur lors de l'ajout des meubles de test: " + e.getMessage());
-        }
+        ControleurHeatMyFloor controleur = new ControleurHeatMyFloor();
+        editorPanel = new EditorPanel(controleur); // OK avec le constructeur ci-dessus
 
         toolPanel = new ToolPanel(editorPanel);
 
@@ -85,7 +49,6 @@ public class App {
         contentPanel.add(mainPanel, BorderLayout.CENTER);
 
         frame.add(contentPanel);
-        frame.setSize(1200, 700); 
         frame.setVisible(true);
     }
 
@@ -111,11 +74,6 @@ public class App {
         saveItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK));
         saveItem.addActionListener(e -> handleSave());
         fileMenu.add(saveItem);
-
-        JMenuItem saveAsItem = new JMenuItem("Sauvegarder sous...");
-        saveAsItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
-        saveAsItem.addActionListener(e -> handleSaveAs());
-        fileMenu.add(saveAsItem);
 
         fileMenu.addSeparator();
 
@@ -151,7 +109,7 @@ public class App {
 
         ButtonGroup modeGroup = new ButtonGroup();
 
-        editionModeButton = new JToggleButton("Édition");
+        editionModeButton = new JToggleButton("✎ Édition");
         editionModeButton.setSelected(true);
         editionModeButton.setFocusPainted(false);
         editionModeButton.setPreferredSize(new Dimension(100, 35));
@@ -161,7 +119,7 @@ public class App {
 
         toolbar.add(Box.createHorizontalStrut(5));
 
-        visualisationModeButton = new JToggleButton("Visualisation");
+        visualisationModeButton = new JToggleButton("👁 Visualisation");
         visualisationModeButton.setFocusPainted(false);
         visualisationModeButton.setPreferredSize(new Dimension(140, 35));
         visualisationModeButton.addActionListener(e -> switchToVisualisationMode());
@@ -314,151 +272,8 @@ public class App {
 
     private static void handleUndo() {}
     private static void handleRedo() {}
-
-    private static void handleNew() {
-        int reponse = JOptionPane.showConfirmDialog(
-            null,
-            "Voulez-vous créer un nouveau projet ? Les modifications non sauvegardées seront perdues.",
-            "Nouveau projet",
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.QUESTION_MESSAGE
-        );
-        
-        if (reponse == JOptionPane.YES_OPTION) {
-            // Créer un nouveau projet avec une pièce par défaut
-            Projet nouveauProjet = new Projet(new Piece(144, 96));
-            controleur.chargerProjet(nouveauProjet);
-            fichierCourant = null;
-            
-            // Mettre à jour les dimensions de la pièce dans l'EditorPanel
-            editorPanel.setPieceDimensionsPouces(96, 144);
-            
-            // Rafraîchir l'affichage
-            editorPanel.repaint();
-        
-        }
-    }
-
-    private static void handleOpen() {
-        JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setDialogTitle("Ouvrir un projet");
-        fileChooser.setFileFilter(new FileNameExtensionFilter("Fichiers HeatMyFloor (*.hmf)", "hmf"));
-        fileChooser.setFileFilter(new FileNameExtensionFilter("Fichiers JSON (*.json)", "json"));
-        
-        // Si un fichier est déjà ouvert, commencer dans le même répertoire
-        if (fichierCourant != null) {
-            fileChooser.setCurrentDirectory(fichierCourant.getParentFile());
-        }
-        
-        int resultat = fileChooser.showOpenDialog(null);
-        
-        if (resultat == JFileChooser.APPROVE_OPTION) {
-            File fichier = fileChooser.getSelectedFile();
-            
-            try {
-                Projet projet = ServicePersistance.charger(fichier);
-                controleur.chargerProjet(projet);
-                fichierCourant = fichier;
-                
-                // Mettre à jour les dimensions de la pièce dans l'EditorPanel
-                var vuePiece = controleur.getPiece();
-                if (vuePiece != null) {
-                    editorPanel.setPieceDimensionsPouces(vuePiece.getLargeur(), vuePiece.getLongueur());
-                }
-                
-                // Rafraîchir l'affichage
-                editorPanel.repaint();
-                
-                JOptionPane.showMessageDialog(
-                    null,
-                    "Projet chargé avec succès.",
-                    "Information",
-                    JOptionPane.INFORMATION_MESSAGE
-                );
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(
-                    null,
-                    "Erreur lors du chargement du projet :\n" + e.getMessage(),
-                    "Erreur",
-                    JOptionPane.ERROR_MESSAGE
-                );
-                e.printStackTrace();
-            }
-        }
-    }
-
-    private static void handleSave() {
-        if (fichierCourant != null) {
-            // Sauvegarder dans le fichier courant
-            try {
-                Projet projet = controleur.obtenirProjet();
-                ServicePersistance.sauvegarder(projet, fichierCourant);
-                
-                JOptionPane.showMessageDialog(
-                    null,
-                    "Projet sauvegardé avec succès.",
-                    "Information",
-                    JOptionPane.INFORMATION_MESSAGE
-                );
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(
-                    null,
-                    "Erreur lors de la sauvegarde :\n" + e.getMessage(),
-                    "Erreur",
-                    JOptionPane.ERROR_MESSAGE
-                );
-                e.printStackTrace();
-            }
-        } else {
-            // Demander où sauvegarder
-            handleSaveAs();
-        }
-    }
-
-    private static void handleSaveAs() {
-        JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setDialogTitle("Sauvegarder le projet");
-        fileChooser.setFileFilter(new FileNameExtensionFilter("Fichiers HeatMyFloor (*.hmf)", "hmf"));
-        fileChooser.setFileFilter(new FileNameExtensionFilter("Fichiers JSON (*.json)", "json"));
-        
-        // Si un fichier est déjà ouvert, commencer dans le même répertoire
-        if (fichierCourant != null) {
-            fileChooser.setCurrentDirectory(fichierCourant.getParentFile());
-            fileChooser.setSelectedFile(fichierCourant);
-        }
-        
-        int resultat = fileChooser.showSaveDialog(null);
-        
-        if (resultat == JFileChooser.APPROVE_OPTION) {
-            File fichier = fileChooser.getSelectedFile();
-            
-            // Ajouter l'extension si elle n'est pas présente
-            if (!fichier.getName().endsWith(".hmf") && !fichier.getName().endsWith(".json")) {
-                fichier = new File(fichier.getParent(), fichier.getName() + ".hmf");
-            }
-            
-            try {
-                Projet projet = controleur.obtenirProjet();
-                ServicePersistance.sauvegarder(projet, fichier);
-                fichierCourant = fichier;
-                
-                JOptionPane.showMessageDialog(
-                    null,
-                    "Projet sauvegardé avec succès.",
-                    "Information",
-                    JOptionPane.INFORMATION_MESSAGE
-                );
-            } catch (Exception e) {
-                JOptionPane.showMessageDialog(
-                    null,
-                    "Erreur lors de la sauvegarde :\n" + e.getMessage(),
-                    "Erreur",
-                    JOptionPane.ERROR_MESSAGE
-                );
-                e.printStackTrace();
-            }
-        }
-    }
-
+    private static void handleNew() {}
+    private static void handleOpen() {}
+    private static void handleSave() {}
     private static void handleExportPDF() {}
 }

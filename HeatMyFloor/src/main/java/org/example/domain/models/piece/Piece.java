@@ -41,7 +41,9 @@ public class Piece {
     }
 
     // getters avec copies déf
-    public FormePiece getForme() { return forme; }
+    public FormePiece getForme() {
+        return forme;
+    }
 
     public List<Point> getSommets() {
         List<Point> copie = new ArrayList<>();
@@ -90,10 +92,4 @@ public class Piece {
         return x >= 0 && x <= getLongueur() && y >= 0 && y <= getLargeur();
     }
 
-    // Conversion d’unités (j ai ajouter plusieurs) TBD
-    public static double piedsVersPouces(double pieds) { return pieds * 12.0; }
-    public static double poucesVersPieds(double pouces) { return pouces / 12.0; }
-    public static double poucesVersCm(double pouces) { return pouces * 2.54; }
-    public static double cmVersPouces(double cm) { return cm / 2.54; }
 }
-
