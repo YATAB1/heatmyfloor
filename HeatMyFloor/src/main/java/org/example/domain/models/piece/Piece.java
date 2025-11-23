@@ -92,4 +92,32 @@ public class Piece {
         return x >= 0 && x <= getLongueur() && y >= 0 && y <= getLargeur();
     }
 
+    // Piece.java  (dans package org.example.domain.models.piece)
+
+// ... contenu actuel de la classe Piece ...
+
+    // ==== Passerelles pour les tests (conversions d’unités) ====
+
+    /** 2 pieds -> 24 pouces */
+    public static double piedsVersPouces(int pieds) {
+        // réutilise le convertisseur central
+        return ConvertisseurImperial.feetInchesToInches(pieds, 0.0);
+    }
+
+    /** 24 pouces -> 2.0 pieds (renvoie un double, pas un int, pour matcher les asserts) */
+    public static double poucesVersPieds(double pouces) {
+        return pouces / 12.0;
+    }
+
+    /** 24 pouces -> 60.96 cm */
+    public static double poucesVersCm(double pouces) {
+        return ConvertisseurImperial.poucesVersCm(pouces);
+    }
+
+    /** 60.96 cm -> 24 pouces */
+    public static double cmVersPouces(double cm) {
+        return ConvertisseurImperial.cmVersPouces(cm);
+    }
+
+
 }
