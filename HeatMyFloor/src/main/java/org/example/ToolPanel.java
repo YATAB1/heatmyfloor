@@ -79,8 +79,8 @@ public class ToolPanel extends JPanel {
         content.add(createPieceSection());
         content.add(Box.createVerticalStrut(10));
 
-        content.add(createSection("Meubles",
-                new String[]{"Meuble avec drain", "Meuble sans drain"}, true));
+        // Panneau d'ajout de meubles (séparé pour éviter les conflits)
+        content.add(new org.example.GUI.MeubleAddPanel(editorPanel));
         content.add(Box.createVerticalStrut(10));
 
         content.add(createElementsAddSection());
@@ -128,44 +128,7 @@ public class ToolPanel extends JPanel {
         return p;
     }
 
-    private JPanel createSection(String title, String[] items, boolean hasAddButton) {
-        JPanel sectionPanel = titledBox(title);
-
-        ButtonGroup buttonGroup = new ButtonGroup();
-        for (String item : items) {
-            JToggleButton button = new JToggleButton(item);
-            button.setAlignmentX(Component.LEFT_ALIGNMENT);
-            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-            button.setHorizontalAlignment(SwingConstants.LEFT);
-            button.setMargin(new Insets(5, 10, 5, 10));
-            button.setFocusPainted(false);
-            button.addActionListener(e -> { if (button.isSelected()) selectedButton = button; });
-
-            buttonGroup.add(button);
-            sectionPanel.add(button);
-            sectionPanel.add(Box.createVerticalStrut(5));
-        }
-
-        if (hasAddButton) {
-            sectionPanel.add(Box.createVerticalStrut(5));
-            JButton addButton = primaryButton("+ Ajouter meuble", () -> {
-                org.example.GUI.FormulaireAjoutMeuble f =
-                        new org.example.GUI.FormulaireAjoutMeuble(
-                                (Frame) SwingUtilities.getWindowAncestor(this));
-                String type = f.showDialog();
-                if (type != null) {
-                    ControleurHeatMyFloor c = editorPanel.getControleur();
-                    if (c != null) {
-                        c.ajouterMeubleCentre(type);
-                        editorPanel.repaint();
-                    }
-                }
-            });
-            sectionPanel.add(addButton);
-        }
-
-        return sectionPanel;
-    }
+    // Méthode createSection supprimée - remplacée par MeubleAddPanel
 
     /** Ajout d’un élément chauffant via le panneau (sans popup) */
     private JPanel createElementsAddSection() {
