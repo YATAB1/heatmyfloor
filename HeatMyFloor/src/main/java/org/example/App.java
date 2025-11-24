@@ -112,7 +112,29 @@ public class App {
         fileMenu.add(exitItem);
 
         menuBar.add(fileMenu);
+        
+        JMenu optionsMenu = createOptionsMenu();
+        menuBar.add(optionsMenu);
+        
         return menuBar;
+    }
+    
+    private static JMenu createOptionsMenu() {
+        JMenu optionsMenu = new JMenu("Options");
+        optionsMenu.setMnemonic(KeyEvent.VK_O);
+        
+        JMenuItem configItem = new JMenuItem("Configuration");
+        configItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
+        configItem.addActionListener(e -> handleConfiguration());
+        optionsMenu.add(configItem);
+        
+        return optionsMenu;
+    }
+    
+    private static void handleConfiguration() {
+        JFrame parentFrame = (JFrame) SwingUtilities.getWindowAncestor(editorPanel);
+        org.example.GUI.ConfigurationWindow configWindow = new org.example.GUI.ConfigurationWindow(parentFrame);
+        configWindow.afficher();
     }
 
     private static JToolBar createToolBar() {
