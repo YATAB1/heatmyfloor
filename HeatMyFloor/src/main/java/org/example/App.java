@@ -1,6 +1,5 @@
 package org.example;
 
-import org.example.GUI.FormulaireAjoutMeuble;
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.models.meubles.Direction;
 import org.example.domain.services.GestionnaireAnnulation;
@@ -10,13 +9,14 @@ import org.example.domain.services.SelectionService;
 
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.border.TitledBorder;
 import java.awt.*;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.*;
 import java.util.List;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
+import javax.swing.border.EmptyBorder;
 import java.io.File;
 import java.io.IOException;
 
@@ -169,129 +169,12 @@ public class App {
         modeGroup.add(visualisationModeButton);
         toolbar.add(visualisationModeButton);
 
-        toolbar.add(Box.createHorizontalStrut(20));
-        toolbar.addSeparator();
-        toolbar.add(Box.createHorizontalStrut(10));
-
-        JButton undoButton = createToolButton("undo.png", "Annuler");
-        undoButton.addActionListener(e -> handleUndo());
-        toolbar.add(undoButton);
-
-        toolbar.add(Box.createHorizontalStrut(5));
-
-        JButton redoButton = createToolButton("redo.png", "Refaire");
-        redoButton.addActionListener(e -> handleRedo());
-        toolbar.add(redoButton);
-
-        toolbar.add(Box.createHorizontalStrut(15));
-        toolbar.addSeparator();
-        toolbar.add(Box.createHorizontalStrut(10));
-
-        JLabel toolsLabel = new JLabel();
-        toolsLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        toolbar.add(toolsLabel);
-
-        toolbar.add(Box.createHorizontalStrut(10));
-
-        ButtonGroup toolsGroup = new ButtonGroup();
-
-        JToggleButton drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
-        drawButton.addActionListener(e -> handleDrawTool());
-        toolsGroup.add(drawButton);
-        toolbar.add(drawButton);
-
-        toolbar.add(Box.createHorizontalStrut(5));
-
-        JToggleButton moveButton = createToggleToolButton("move.png", "Déplacer");
-        moveButton.addActionListener(e -> handleMoveTool());
-        toolsGroup.add(moveButton);
-        toolbar.add(moveButton);
-
-        toolbar.add(Box.createHorizontalStrut(5));
-
-        JToggleButton eraseButton = createToggleToolButton("delete.png", "Supprimer");
-        eraseButton.addActionListener(e -> handleEraseTool());
-        toolsGroup.add(eraseButton);
-        toolbar.add(eraseButton);
-
-        toolbar.add(Box.createHorizontalStrut(15));
-        toolbar.addSeparator();
-        toolbar.add(Box.createHorizontalStrut(10));
-
-        JToggleButton bufferZoneButton = createToggleToolButton("buffer_zone.png", "Zone tampon");
-        bufferZoneButton.addActionListener(e -> handleBufferZone());
-        toolsGroup.add(bufferZoneButton);
-        toolbar.add(bufferZoneButton);
-
-        toolbar.add(Box.createHorizontalStrut(5));
-
-        JToggleButton deadZoneButton = createToggleToolButton("dead_zone.png", "Zone interdite");
-        deadZoneButton.addActionListener(e -> handleForbiddenZone());
-        toolsGroup.add(deadZoneButton);
-        toolbar.add(deadZoneButton);
-
         toolbar.add(Box.createHorizontalGlue());
         return toolbar;
     }
 
-    private static JButton createToolButton(String iconPath, String tooltip) {
-        JButton button = new JButton();
-        ImageIcon icon = loadIcon(iconPath);
-        if (icon != null) button.setIcon(icon);
-        button.setFocusPainted(false);
-        button.setPreferredSize(new Dimension(45, 35));
-        button.setToolTipText(tooltip);
-        button.setFont(new Font("Arial", Font.PLAIN, 18));
-        return button;
-    }
-
-    private static JToggleButton createToggleToolButton(String iconPath, String tooltip) {
-        JToggleButton button = new JToggleButton();
-        ImageIcon icon = loadIcon(iconPath);
-        if (icon != null) button.setIcon(icon);
-        button.setFocusPainted(false);
-        button.setPreferredSize(new Dimension(45, 35));
-        button.setToolTipText(tooltip);
-        return button;
-    }
-
-    private static ImageIcon loadIcon(String iconPath) {
-        try {
-            java.net.URL imgURL = App.class.getResource("/icons/" + iconPath);
-            if (imgURL != null) {
-                ImageIcon icon = new ImageIcon(imgURL);
-                Image img = icon.getImage().getScaledInstance(24, 24, Image.SCALE_SMOOTH);
-                return new ImageIcon(img);
-            } else {
-                System.err.println("Icône introuvable: " + iconPath);
-                return null;
-            }
-        } catch (Exception e) {
-            System.err.println("Erreur lors du chargement de l'icône: " + iconPath);
-            e.printStackTrace();
-            return null;
-        }
-    }
-
-    private static void handleDrawTool() {
-        if (editorPanel != null) {
-            editorPanel.setOutilActif("draw");
-        }
-    }
-
-    private static void handleMoveTool() {
-        if (editorPanel != null) {
-            editorPanel.setOutilActif("move");
-        }
-    }
-
-    private static void handleEraseTool() {
-        if (editorPanel != null) {
-            editorPanel.setOutilActif("delete");
-        }
-    }
-
-    private static void handleBufferZone() {
+    // --- actions (stubs) ---
+    private static void switchToEditionMode() {
         if (editorPanel != null) {
             editorPanel.setOutilActif("buffer");
         }
@@ -304,9 +187,9 @@ public class App {
     }
 
     private static void switchToEditionMode() {
-        editorPanel.setMode("Édition");
-        toolPanel.setEnabled(true);
-    }
+            editorPanel.setMode("Édition");
+            toolPanel.setEnabled(true);
+        }
 
     private static void switchToVisualisationMode() {
         editorPanel.setMode("Visualisation");

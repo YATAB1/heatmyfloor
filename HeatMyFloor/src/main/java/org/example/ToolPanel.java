@@ -1,111 +1,141 @@
 package org.example;
 
+import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.vue.IVueElementChauffant;
+import org.example.domain.vue.IVueMeuble;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 import java.awt.*;
 
+import static org.example.domain.models.piece.ConvertisseurImperial.cmVersPouces;
+
 public class ToolPanel extends JPanel {
     private JToggleButton selectedButton;
     private final EditorPanel editorPanel;
 
+    // --- Sélection (cartes) ---
+    private final CardLayout selectionCards = new CardLayout();
+    private final JPanel selectionPanel = new JPanel(selectionCards);
+    private final JPanel selectionEmpty = new JPanel(new GridBagLayout());
+    private final JPanel selectionMeuble = new JPanel();
+    private final JPanel selectionElem  = new JPanel();
+
+    // Widgets Meuble
+    private JSpinner spMeubleLargeur;
+    private JSpinner spMeubleLongueur;
+    private JButton  btMeubleApply;
+    private JButton  btMeubleDelete;
+
+    // Widgets Élément chauffant (panneau Sélection)
+    private JSpinner spSelOffset;
+    private JComboBox<String> cbSelOffsetUnit;
+    private JSpinner spSelLongueur;
+    private JComboBox<String> cbSelLongueurUnit;
+    private JSpinner spSelProfondeur;
+    private JComboBox<String> cbSelProfondeurUnit;
+    private JButton  btElemApply;
+    private JButton  btElemDelete;
+
+    // Widgets Élément chauffant (Ajout)
+    private JSpinner spAddOffset;
+    private JComboBox<String> cbAddOffsetUnit;
+    private JSpinner spAddLongueur;
+    private JComboBox<String> cbAddLongueurUnit;
+    private JSpinner spAddProfondeur;
+    private JComboBox<String> cbAddProfondeurUnit;
+    private JComboBox<String> cbAddMur;
+
     public ToolPanel(EditorPanel editorPanel) {
         this.editorPanel = editorPanel;
 
-        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setPreferredSize(new Dimension(250, 600));
-        setBorder(new EmptyBorder(10, 10, 10, 10));
-        setBackground(new Color(245, 245, 245));
+        // ====== ToolPanel -> intègre son propre JScrollPane ======
+        setLayout(new BorderLayout());
+        setPreferredSize(new Dimension(320, 600)); // largeur confortable; hauteur scrollée
 
+        JPanel content = new JPanel();
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
+        content.setBorder(new EmptyBorder(10, 10, 10, 10));
+        content.setBackground(new Color(245, 245, 245));
+
+        JScrollPane scroller = new JScrollPane(
+                content,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
+        );
+        scroller.setBorder(null);
+        scroller.getVerticalScrollBar().setUnitIncrement(16);
+        add(scroller, BorderLayout.CENTER);
+
+        // ====== Titre ======
         JLabel titleLabel = new JLabel("Outils");
-        titleLabel.setFont(new Font("Arial", Font.BOLD, 16));
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 18));
         titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        add(titleLabel);
-        add(Box.createRigidArea(new Dimension(0, 15)));
+        content.add(titleLabel);
+        content.add(Box.createVerticalStrut(12));
 
-        add(createPieceSection());
-        add(Box.createRigidArea(new Dimension(0, 10)));
+        // ====== Sections ======
+        content.add(createPieceSection());
+        content.add(Box.createVerticalStrut(10));
 
-        add(createSection("Meubles", new String[]{
-                "Meuble avec drain", "Meuble sans drain"
-        }, true));
-        add(Box.createRigidArea(new Dimension(0, 10)));
+        content.add(createSection("Meubles",
+                new String[]{"Meuble avec drain", "Meuble sans drain"}, true));
+        content.add(Box.createVerticalStrut(10));
 
-        add(createSection("Thermostats", new String[]{
-                "Thermostat mural", "Thermostat programmable"
-        }, true));
-        add(Box.createRigidArea(new Dimension(0, 10)));
+        content.add(createElementsAddSection());
+        content.add(Box.createVerticalStrut(12));
 
-        add(createSection("Zones", new String[]{ "Zone tampon" }, false));
-        add(Box.createVerticalGlue());
+        buildSelectionCards();
+        selectionPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        content.add(selectionPanel);
+
+        content.add(Box.createVerticalGlue());
+
+        // Écoute la sélection d’élément chauffant (existe déjà dans ton EditorPanel)
+        editorPanel.addElementSelectionListener(idx -> refreshSelectionUI());
+
+        // Premier rafraîchissement
+        refreshSelectionUI();
     }
 
-    private JPanel createPieceSection() {
-        JPanel p = new JPanel();
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.setMaximumSize(new Dimension(230, Integer.MAX_VALUE));
-        p.setBorder(BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(new Color(200, 200, 200)),
-                "Pièce (pouces)", TitledBorder.LEFT, TitledBorder.TOP,
-                new Font("Arial", Font.BOLD, 12)
-        ));
-        p.setBackground(Color.WHITE);
+    /* ====================== Sections ====================== */
 
-        JPanel rowW = new JPanel(new BorderLayout());
-        rowW.setOpaque(false);
-        JLabel lw = new JLabel("Largeur");
-        lw.setBorder(new EmptyBorder(2, 8, 2, 8));
-        final JSpinner spW = new JSpinner(new SpinnerNumberModel(
-                editorPanel.getPieceLargeurPouces(), 12.0, 2000.0, 1.0));
+    private JPanel createPieceSection() {
+        JPanel p = titledBox("Pièce (pouces)");
+
+        // Largeur
+        JPanel rowW = rowWithLabel("Largeur");
+        final JSpinner spW = spinner(editorPanel.getPieceLargeurPouces(), 12.0, 2000.0, 1.0);
         spW.addChangeListener(e -> {
             double w = ((Number) spW.getValue()).doubleValue();
             editorPanel.setPieceDimensionsPouces(w, editorPanel.getPieceLongueurPouces());
         });
-        rowW.add(lw, BorderLayout.WEST);
         rowW.add(spW, BorderLayout.EAST);
 
-        JPanel rowL = new JPanel(new BorderLayout());
-        rowL.setOpaque(false);
-        JLabel ll = new JLabel("Longueur");
-        ll.setBorder(new EmptyBorder(2, 8, 2, 8));
-        final JSpinner spL = new JSpinner(new SpinnerNumberModel(
-                editorPanel.getPieceLongueurPouces(), 12.0, 2000.0, 1.0));
+        // Longueur
+        JPanel rowL = rowWithLabel("Longueur");
+        final JSpinner spL = spinner(editorPanel.getPieceLongueurPouces(), 12.0, 2000.0, 1.0);
         spL.addChangeListener(e -> {
             double l = ((Number) spL.getValue()).doubleValue();
             editorPanel.setPieceDimensionsPouces(editorPanel.getPieceLargeurPouces(), l);
         });
-        rowL.add(ll, BorderLayout.WEST);
         rowL.add(spL, BorderLayout.EAST);
 
         p.add(rowW);
-        p.add(Box.createRigidArea(new Dimension(0, 6)));
+        p.add(Box.createVerticalStrut(6));
         p.add(rowL);
         return p;
     }
 
-    private JPanel createSection(String title, String[] items) {
-        return createSection(title, items, false);
-    }
-
     private JPanel createSection(String title, String[] items, boolean hasAddButton) {
-        JPanel sectionPanel = new JPanel();
-        sectionPanel.setLayout(new BoxLayout(sectionPanel, BoxLayout.Y_AXIS));
-        sectionPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sectionPanel.setMaximumSize(new Dimension(230, Integer.MAX_VALUE));
-        sectionPanel.setBorder(BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(new Color(200, 200, 200)),
-                title, TitledBorder.LEFT, TitledBorder.TOP,
-                new Font("Arial", Font.BOLD, 12)
-        ));
-        sectionPanel.setBackground(Color.WHITE);
+        JPanel sectionPanel = titledBox(title);
 
         ButtonGroup buttonGroup = new ButtonGroup();
-
         for (String item : items) {
             JToggleButton button = new JToggleButton(item);
             button.setAlignmentX(Component.LEFT_ALIGNMENT);
-            button.setMaximumSize(new Dimension(220, 40));
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
             button.setHorizontalAlignment(SwingConstants.LEFT);
             button.setMargin(new Insets(5, 10, 5, 10));
             button.setFocusPainted(false);
@@ -113,40 +143,355 @@ public class ToolPanel extends JPanel {
 
             buttonGroup.add(button);
             sectionPanel.add(button);
-            sectionPanel.add(Box.createRigidArea(new Dimension(0, 5)));
+            sectionPanel.add(Box.createVerticalStrut(5));
         }
 
         if (hasAddButton) {
-            sectionPanel.add(Box.createRigidArea(new Dimension(0, 5)));
-            String buttonText = title.equals("Meubles") ? "+ Ajouter meuble" : "+ Ajouter thermostat";
-            JButton addButton = new JButton(buttonText);
-            addButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-            addButton.setMaximumSize(new Dimension(220, 40));
-            addButton.setFocusPainted(false);
-            addButton.setBackground(new Color(70, 130, 180));
-            addButton.setForeground(Color.WHITE);
-            addButton.setFont(new Font("Arial", Font.BOLD, 12));
-            addButton.addActionListener(e -> showAddDialog(title));
+            sectionPanel.add(Box.createVerticalStrut(5));
+            JButton addButton = primaryButton("+ Ajouter meuble", () -> {
+                org.example.GUI.FormulaireAjoutMeuble f =
+                        new org.example.GUI.FormulaireAjoutMeuble(
+                                (Frame) SwingUtilities.getWindowAncestor(this));
+                String type = f.showDialog();
+                if (type != null) {
+                    ControleurHeatMyFloor c = editorPanel.getControleur();
+                    if (c != null) {
+                        c.ajouterMeubleCentre(type);
+                        editorPanel.repaint();
+                    }
+                }
+            });
             sectionPanel.add(addButton);
-            sectionPanel.add(Box.createRigidArea(new Dimension(0, 5)));
         }
 
         return sectionPanel;
     }
 
-    private void showAddDialog(String sectionTitle) {
-        if ("Meubles".equals(sectionTitle)) {
-            org.example.GUI.FormulaireAjoutMeuble f =
-                    new org.example.GUI.FormulaireAjoutMeuble(
-                            (Frame) SwingUtilities.getWindowAncestor(this));
-            String type = f.showDialog();
-            if (type != null) editorPanel.ajouterMeuble(type);
-        } else {
-            JOptionPane.showMessageDialog(
-                    this, "Formulaire d'ajout de thermostat (à implémenter)",
-                    "Nouveau thermostat", JOptionPane.INFORMATION_MESSAGE
-            );
+    /** Ajout d’un élément chauffant via le panneau (sans popup) */
+    private JPanel createElementsAddSection() {
+        JPanel p = titledBox("Éléments chauffants — Ajout");
+
+        // Offset + unité
+        JPanel offRow = rowWithLabel("Offset");
+        spAddOffset = spinner(0.0, 0.0, 5000.0, 0.5);
+        cbAddOffsetUnit = unitCombo();
+        offRow.add(pair(spAddOffset, cbAddOffsetUnit), BorderLayout.EAST);
+        p.add(offRow);
+        p.add(Box.createVerticalStrut(4));
+
+        // Longueur + unité
+        JPanel lenRow = rowWithLabel("Longueur");
+        spAddLongueur = spinner(24.0, 1.0, 5000.0, 0.5);
+        cbAddLongueurUnit = unitCombo();
+        lenRow.add(pair(spAddLongueur, cbAddLongueurUnit), BorderLayout.EAST);
+        p.add(lenRow);
+        p.add(Box.createVerticalStrut(4));
+
+        // Profondeur + unité
+        JPanel depRow = rowWithLabel("Profondeur");
+        spAddProfondeur = spinner(6.0, 1.0, 5000.0, 0.5);
+        cbAddProfondeurUnit = unitCombo();
+        depRow.add(pair(spAddProfondeur, cbAddProfondeurUnit), BorderLayout.EAST);
+        p.add(depRow);
+        p.add(Box.createVerticalStrut(6));
+
+        // Choix du mur
+        cbAddMur = new JComboBox<>(new String[]{
+                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
+        });
+        cbAddMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        p.add(cbAddMur);
+        p.add(Box.createVerticalStrut(6));
+
+        JButton add = primaryButton("+ Ajouter élément", this::ajouterElementChauffant);
+        p.add(add);
+        return p;
+    }
+
+    private void ajouterElementChauffant() {
+        try {
+            int indexMur = cbAddMur.getSelectedIndex();
+            double offsetPouces     = toPouces(((Number) spAddOffset.getValue()).doubleValue(),
+                    (String) cbAddOffsetUnit.getSelectedItem());
+            double longueurPouces   = toPouces(((Number) spAddLongueur.getValue()).doubleValue(),
+                    (String) cbAddLongueurUnit.getSelectedItem());
+            double profondeurPouces = toPouces(((Number) spAddProfondeur.getValue()).doubleValue(),
+                    (String) cbAddProfondeurUnit.getSelectedItem());
+
+            ControleurHeatMyFloor c = editorPanel.getControleur();
+            if (c != null) {
+                c.ajouterElementChauffantPouces(indexMur, offsetPouces, longueurPouces, profondeurPouces);
+                editorPanel.repaint();
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Ajout impossible : " + ex.getMessage(),
+                    "Erreur", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    /* ================== Sélection (modifier/supprimer) ================== */
+
+    private void buildSelectionCards() {
+        // Empty
+        JLabel lab = new JLabel("Aucun élément sélectionné");
+        lab.setForeground(Color.GRAY);
+        selectionEmpty.setOpaque(true);
+        selectionEmpty.setBackground(Color.WHITE);
+        selectionEmpty.add(lab);
+
+        // Meuble
+        selectionMeuble.setLayout(new BoxLayout(selectionMeuble, BoxLayout.Y_AXIS));
+        selectionMeuble.setBorder(titledBorder("Sélection — Meuble (pouces)"));
+        selectionMeuble.setBackground(Color.WHITE);
+        spMeubleLargeur  = spinner(24.0, 1.0, 5000.0, 0.5);
+        spMeubleLongueur = spinner(24.0, 1.0, 5000.0, 0.5);
+        selectionMeuble.add(row("Largeur", spMeubleLargeur));
+        selectionMeuble.add(Box.createVerticalStrut(4));
+        selectionMeuble.add(row("Longueur", spMeubleLongueur));
+        selectionMeuble.add(Box.createVerticalStrut(6));
+        JPanel mBtns = new JPanel(new GridLayout(1, 2, 8, 0));
+        mBtns.setOpaque(false);
+        btMeubleApply  = primaryButton("Appliquer", this::appliquerMeuble);
+        btMeubleDelete = dangerButton("Supprimer", this::supprimerMeuble);
+        mBtns.add(btMeubleApply);
+        mBtns.add(btMeubleDelete);
+        selectionMeuble.add(mBtns);
+
+        // Élément chauffant
+        selectionElem.setLayout(new BoxLayout(selectionElem, BoxLayout.Y_AXIS));
+        selectionElem.setBorder(titledBorder("Sélection — Élément chauffant"));
+        selectionElem.setBackground(Color.WHITE);
+
+        JPanel offRow = rowWithLabel("Offset");
+        spSelOffset = spinner(0.0, 0.0, 5000.0, 0.5);
+        cbSelOffsetUnit = unitCombo();
+        offRow.add(pair(spSelOffset, cbSelOffsetUnit), BorderLayout.EAST);
+        selectionElem.add(offRow);
+        selectionElem.add(Box.createVerticalStrut(4));
+
+        JPanel lenRow = rowWithLabel("Longueur");
+        spSelLongueur = spinner(24.0, 1.0, 5000.0, 0.5);
+        cbSelLongueurUnit = unitCombo();
+        lenRow.add(pair(spSelLongueur, cbSelLongueurUnit), BorderLayout.EAST);
+        selectionElem.add(lenRow);
+        selectionElem.add(Box.createVerticalStrut(4));
+
+        JPanel depRow = rowWithLabel("Profondeur");
+        spSelProfondeur = spinner(6.0, 1.0, 5000.0, 0.5);
+        cbSelProfondeurUnit = unitCombo();
+        depRow.add(pair(spSelProfondeur, cbSelProfondeurUnit), BorderLayout.EAST);
+        selectionElem.add(depRow);
+        selectionElem.add(Box.createVerticalStrut(6));
+
+        JPanel eBtns = new JPanel(new GridLayout(1, 2, 8, 0));
+        eBtns.setOpaque(false);
+        btElemApply  = primaryButton("Appliquer", this::appliquerElement);
+        btElemDelete = dangerButton("Supprimer", this::supprimerElement);
+        eBtns.add(btElemApply);
+        eBtns.add(btElemDelete);
+        selectionElem.add(eBtns);
+
+        // Cartes
+        selectionPanel.add(selectionEmpty,  "empty");
+        selectionPanel.add(selectionMeuble, "meuble");
+        selectionPanel.add(selectionElem,   "elem");
+    }
+
+    private void refreshSelectionUI() {
+        ControleurHeatMyFloor c = editorPanel.getControleur();
+        if (c == null) {
+            selectionCards.show(selectionPanel, "empty");
+            return;
+        }
+
+        // Priorité : élément chauffant sélectionné
+        int eIdx = editorPanel.getElementSelectionneIndex();
+        if (eIdx >= 0) {
+            try {
+                IVueElementChauffant ve = c.listerElementsChauffants().get(eIdx);
+                spSelOffset.setValue(ve.getOffset());
+                cbSelOffsetUnit.setSelectedIndex(0); // pouces
+                spSelLongueur.setValue(ve.getLongueurMurale());
+                cbSelLongueurUnit.setSelectedIndex(0);
+                spSelProfondeur.setValue(ve.getProfondeur());
+                cbSelProfondeurUnit.setSelectedIndex(0);
+            } catch (Exception ignored) {}
+            selectionCards.show(selectionPanel, "elem");
+            return;
+        }
+
+        // Si l’EditorPanel expose plus tard un getter de sélection meuble,
+        // on peut le brancher ici. En attendant, on affiche "empty".
+        selectionCards.show(selectionPanel, "empty");
+    }
+
+    private void appliquerMeuble() {
+        // Si tu ajoutes getMeubleSelectionneIndex() dans EditorPanel, remplace -1 par sa valeur.
+        int idx = -1;
+        if (idx < 0) { selectionCards.show(selectionPanel, "empty"); return; }
+
+        try {
+            double L = ((Number) spMeubleLargeur.getValue()).doubleValue();
+            double H = ((Number) spMeubleLongueur.getValue()).doubleValue();
+            ControleurHeatMyFloor c = editorPanel.getControleur();
+            if (c != null) {
+                c.redimensionnerMeuble(idx, L, H);
+                editorPanel.repaint();
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Modification impossible : " + ex.getMessage(),
+                    "Erreur", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void supprimerMeuble() {
+        int idx = -1; // idem: à remplacer si tu exposes la sélection meuble
+        if (idx < 0) { selectionCards.show(selectionPanel, "empty"); return; }
+
+        try {
+            ControleurHeatMyFloor c = editorPanel.getControleur();
+            if (c != null) {
+                c.supprimerMeuble(idx);
+                editorPanel.repaint();
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Suppression impossible : " + ex.getMessage(),
+                    "Erreur", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void appliquerElement() {
+        int idx = editorPanel.getElementSelectionneIndex();
+        if (idx < 0) { selectionCards.show(selectionPanel, "empty"); return; }
+
+        try {
+            double offsetPouces     = toPouces(((Number) spSelOffset.getValue()).doubleValue(),
+                    (String) cbSelOffsetUnit.getSelectedItem());
+            double longueurPouces   = toPouces(((Number) spSelLongueur.getValue()).doubleValue(),
+                    (String) cbSelLongueurUnit.getSelectedItem());
+            double profondeurPouces = toPouces(((Number) spSelProfondeur.getValue()).doubleValue(),
+                    (String) cbSelProfondeurUnit.getSelectedItem());
+
+            ControleurHeatMyFloor c = editorPanel.getControleur();
+            if (c != null) {
+                c.deplacerElementChauffant(idx, offsetPouces);
+                c.redimensionnerElementChauffant(idx, longueurPouces, profondeurPouces);
+                editorPanel.repaint();
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Modification impossible : " + ex.getMessage(),
+                    "Erreur", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void supprimerElement() {
+        int idx = editorPanel.getElementSelectionneIndex();
+        if (idx < 0) { selectionCards.show(selectionPanel, "empty"); return; }
+
+        try {
+            ControleurHeatMyFloor c = editorPanel.getControleur();
+            if (c != null) {
+                c.supprimerElementChauffant(idx);
+                editorPanel.repaint();
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Suppression impossible : " + ex.getMessage(),
+                    "Erreur", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /* ====================== Helpers UI ====================== */
+
+    private JPanel titledBox(String title) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.setBackground(Color.WHITE);
+        p.setBorder(titledBorder(title));
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        return p;
+    }
+
+    private TitledBorder titledBorder(String title) {
+        return BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(new Color(200, 200, 200)),
+                title, TitledBorder.LEFT, TitledBorder.TOP,
+                new Font("Arial", Font.BOLD, 12)
+        );
+    }
+
+    private JPanel row(String label, JComponent field) {
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.setOpaque(false);
+        JLabel ll = new JLabel(label);
+        ll.setBorder(new EmptyBorder(2, 8, 2, 8));
+        row.add(ll, BorderLayout.WEST);
+        row.add(field, BorderLayout.EAST);
+        return row;
+    }
+
+    private JPanel rowWithLabel(String label) {
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.setOpaque(false);
+        JLabel ll = new JLabel(label);
+        ll.setBorder(new EmptyBorder(2, 8, 2, 8));
+        row.add(ll, BorderLayout.WEST);
+        return row;
+    }
+
+    private JPanel pair(JComponent left, JComponent right) {
+        JPanel r = new JPanel();
+        r.setLayout(new BoxLayout(r, BoxLayout.X_AXIS));
+        r.setOpaque(false);
+        left.setMaximumSize(new Dimension(120, 28));
+        right.setMaximumSize(new Dimension(110, 28));
+        r.add(left);
+        r.add(Box.createHorizontalStrut(6));
+        r.add(right);
+        return r;
+    }
+
+    private JSpinner spinner(double value, double min, double max, double step) {
+        JSpinner sp = new JSpinner(new SpinnerNumberModel(value, min, max, step));
+        sp.setMaximumSize(new Dimension(120, 28));
+        return sp;
+    }
+
+    private JComboBox<String> unitCombo() {
+        JComboBox<String> cb = new JComboBox<>(new String[]{"Pouces", "Pieds", "cm"});
+        cb.setMaximumSize(new Dimension(110, 28));
+        return cb;
+    }
+
+    private double toPouces(double value, String unit) {
+        switch (unit) {
+            case "Pieds":  return value * 12.0;
+            case "cm":     return cmVersPouces(value);
+            case "Pouces":
+            default:       return value;
+        }
+    }
+
+    private JButton primaryButton(String text, Runnable action) {
+        JButton b = new JButton(text);
+        b.addActionListener(e -> action.run());
+        b.setFocusPainted(false);
+        b.setBackground(new Color(70, 130, 180));
+        b.setForeground(Color.WHITE);
+        b.setFont(new Font("Arial", Font.BOLD, 12));
+        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        return b;
+    }
+
+    private JButton dangerButton(String text, Runnable action) {
+        JButton b = new JButton(text);
+        b.addActionListener(e -> action.run());
+        b.setFocusPainted(false);
+        b.setBackground(new Color(200, 70, 70));
+        b.setForeground(Color.WHITE);
+        b.setFont(new Font("Arial", Font.BOLD, 12));
+        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        return b;
     }
 
     @Override

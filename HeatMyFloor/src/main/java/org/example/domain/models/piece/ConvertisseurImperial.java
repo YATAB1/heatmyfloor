@@ -1,4 +1,4 @@
-package org.example.domain.utils;
+package org.example.domain.models.piece;
 
 public final class ConvertisseurImperial {
 
