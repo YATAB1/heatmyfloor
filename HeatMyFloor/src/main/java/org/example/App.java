@@ -174,7 +174,7 @@ public class App {
     }
 
     // --- actions (stubs) ---
-    private static void switchToEditionMode() {
+    private static void handleBufferZone() {
         if (editorPanel != null) {
             editorPanel.setOutilActif("buffer");
         }

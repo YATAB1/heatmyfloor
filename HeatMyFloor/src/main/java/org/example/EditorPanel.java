@@ -337,12 +337,6 @@ public class EditorPanel extends JPanel {
         repaint();
     }
 
-//    public void ajouterMeuble(String type) {
-//        if (type == null || controleur == null) return;
-//        controleur.ajouterMeubleCentre(type);
-//        repaint();
-//    }
-
     public void ajouterMeuble(String type) {
         if (type == null || controleur == null) return;
 
@@ -362,6 +356,10 @@ public class EditorPanel extends JPanel {
         repaint();
     }
 
+    public void setOutilActif(String outil) {
+        this.outilActif = outil;
+    }
+
   public void refresh() { repaint(); }
 
     /* ======================== Rendu ======================== */
@@ -375,9 +373,7 @@ public class EditorPanel extends JPanel {
         drawGridInsidePiece(g2);      // 2) grille
         drawElementsChauffants(g2);   // 3) éléments chauffants (sous les meubles)
         drawMeubles(g2);              // 4) meubles
-        drawDrains(g2);               // 5) drains
         drawInfo(g2);
-
         g2.dispose();
     }
 
