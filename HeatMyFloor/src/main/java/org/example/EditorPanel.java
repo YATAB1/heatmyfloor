@@ -1,20 +1,45 @@
 package org.example;
 
+import org.example.domain.services.*;
+import org.example.domain.vue.IVuePiece;
 import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.vue.IVueElementChauffant;
 import org.example.domain.vue.IVueMeuble;
 import org.example.GUI.FormulaireModificationMeuble;
+import org.example.domain.controleur.ControleurHeatMyFloor;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+import java.util.ArrayList;
+import java.util.List;
+
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import java.io.File;
+import java.io.IOException;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
+
 
 public class EditorPanel extends JPanel {
     private static final int GRID_SIZE_PX = 20;          // 1 case = 20 px
     private static final double POUCES_PAR_CASE = 1.0;   // 1 case = 1 pouce
 
     private final ControleurHeatMyFloor controleur;
+
+    private final GestionnaireAnnulation gestionnaireAnnulation;
+
+    private final SelectionService selectionService;
+
+    private JLabel coordLabel;
 
     // Vue / navigation
     private final Color gridColor = new Color(205, 205, 205);
@@ -29,25 +54,64 @@ public class EditorPanel extends JPanel {
     private double pieceLargeurPouces  = 96;   // 8 ft
     private double pieceLongueurPouces = 144;  // 12 ft
 
-    // Interaction avec meubles
-    private int meubleEnDeplacementIndex = -1;
+    // --- Sélection & drag: MEUBLES ---
+    private int meubleSelectionneIndex = -1;   // sélection persistante (affichage & ToolPanel)
+    private int meubleEnDeplacementIndex = -1; // seulement pendant le drag
     private double dragOffsetX, dragOffsetY;
     private boolean enModeDrag;
-    private String outilActif = "move";
-    
-    // Interaction avec drains
+
+    // --- Sélection & drag: DRAINS ---
     private ControleurHeatMyFloor.ResultatRechercheDrain drainSelectionne = null;
     private ControleurHeatMyFloor.ResultatRechercheDrain drainEnDeplacement = null;
     private double drainDragOffsetX, drainDragOffsetY;
-    private static final double RAYON_SELECTION_DRAIN = 0.5; // Rayon de sélection en pouces
+    private static final double RAYON_SELECTION_DRAIN = 0.5; // pouces
+
+    // --- Sélection & drag: ÉLÉMENTS CHAUFFANTS ---
+    private int elementSelectionneIndex = -1;
+    private boolean enDragElement = false;
+
+    // Outil
+    private String outilActif = "move";
+
+    // pour Undo/Redo
+    private double dragStartX;
+    private double dragStartY;
+
+    // === Listeners de sélection ===
+    public interface ElementSelectionListener { void onElementSelectionChanged(int newIndex); }
+    private final List<ElementSelectionListener> elementSelectionListeners = new ArrayList<>();
+    public void addElementSelectionListener(ElementSelectionListener l) { if (l != null) elementSelectionListeners.add(l); }
+    public void removeElementSelectionListener(ElementSelectionListener l) { elementSelectionListeners.remove(l); }
+
+    public interface MeubleSelectionListener { void onMeubleSelectionChanged(int newIndex); }
+    private final List<MeubleSelectionListener> meubleSelectionListeners = new ArrayList<>();
+    public void addMeubleSelectionListener(MeubleSelectionListener l) { if (l != null) meubleSelectionListeners.add(l); }
+    public void removeMeubleSelectionListener(MeubleSelectionListener l) { meubleSelectionListeners.remove(l); }
+
+    private void setElementSelectionIndex(int idx) {
+        if (this.elementSelectionneIndex != idx) {
+            this.elementSelectionneIndex = idx;
+            for (ElementSelectionListener l : elementSelectionListeners) l.onElementSelectionChanged(idx);
+        }
+        repaint();
+    }
+    private void setMeubleSelectionIndex(int idx) {
+        if (this.meubleSelectionneIndex != idx) {
+            this.meubleSelectionneIndex = idx;
+            for (MeubleSelectionListener l : meubleSelectionListeners) l.onMeubleSelectionChanged(idx);
+        }
+        repaint();
+    }
 
     /* ---------- Constructeurs ---------- */
-    public EditorPanel() { this(null); }
+    public EditorPanel(SelectionService selectionService) { this(null,null,null); }
 
-    public EditorPanel(ControleurHeatMyFloor controleur) {
+    public EditorPanel(ControleurHeatMyFloor controleur, SelectionService selectionService1, GestionnaireAnnulation gestionnaireAnnulation) {
         this.controleur = controleur;
+        this.selectionService = selectionService1;
+        this.gestionnaireAnnulation = gestionnaireAnnulation;
         setBackground(new Color(250, 247, 242));
-        
+
         if (controleur != null) {
             org.example.domain.vue.IVuePiece vuePiece = controleur.getPiece();
             if (vuePiece != null) {
@@ -70,6 +134,7 @@ public class EditorPanel extends JPanel {
             }
         });
 
+        // Pan (clic droit sur vide) ou drag d'un meuble (clic gauche)
         addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
                 if (SwingUtilities.isRightMouseButton(e)) {
@@ -94,24 +159,24 @@ public class EditorPanel extends JPanel {
                             lastPanY = e.getY();
                         }
                     } else {
-                        enModePan = true;
-                        lastPanX = e.getX();
-                        lastPanY = e.getY();
-                    }
+                    enModePan = true;
+                    lastPanX = e.getX();
+                    lastPanY = e.getY();
+                }
                 } else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
-                    double xPouces = screenToWorldX(e.getX());
-                    double yPouces = screenToWorldY(e.getY());
-                    
-                    ControleurHeatMyFloor.ResultatRechercheDrain resultatDrain = 
+                double xPouces = screenToWorldX(e.getX());
+                double yPouces = screenToWorldY(e.getY());
+
+                    ControleurHeatMyFloor.ResultatRechercheDrain resultatDrain =
                         controleur.trouverDrainAu(xPouces, yPouces, RAYON_SELECTION_DRAIN);
-                    
+
                     if (resultatDrain != null) {
                         if ("delete".equals(outilActif)) {
                             try {
                                 controleur.supprimerDrainMeuble(resultatDrain.indexMeuble, resultatDrain.indexDrain);
                                 repaint();
                             } catch (Exception ex) {
-                                JOptionPane.showMessageDialog(EditorPanel.this, 
+                                JOptionPane.showMessageDialog(EditorPanel.this,
                                     "Erreur lors de la suppression du drain: " + ex.getMessage(),
                                     "Erreur", JOptionPane.ERROR_MESSAGE);
                             }
@@ -129,49 +194,107 @@ public class EditorPanel extends JPanel {
                             repaint();
                         }
                     } else {
-                        int index = controleur.trouverMeubleAu(xPouces, yPouces);
-                        
-                        if (index >= 0) {
-                            if ("delete".equals(outilActif)) {
-                                try {
-                                    controleur.supprimerMeuble(index);
-                                    repaint();
-                                } catch (IllegalStateException ex) {
-                                    JOptionPane.showMessageDialog(EditorPanel.this, 
-                                        ex.getMessage(),
-                                        "Impossible de supprimer", JOptionPane.WARNING_MESSAGE);
-                                }
-                            } else {
-                                IVueMeuble m = controleur.obtenirVueMeuble(index);
-                                meubleEnDeplacementIndex = index;
-                                drainSelectionne = null; // Désélectionner le drain
-                                dragOffsetX = xPouces - m.getX();
-                                dragOffsetY = yPouces - m.getY();
-                                enModeDrag = true;
-                                repaint();
+                    int index = controleur.trouverMeubleAu(xPouces, yPouces);
+
+                    if (index >= 0) {
+
+                        IVueMeuble m = controleur.obtenirVueMeuble(index);
+
+                        // 🔥 Sélection du meuble
+                        if (selectionService != null) {
+                            selectionService.setSelectionCourante(m);
+                        }
+
+                    if ("delete".equals(outilActif)) {
+
+//                            // 1) récupérer la vue AVANT suppression
+//                            IVueMeuble m = controleur.obtenirVueMeuble(index);
+
+                            controleur.supprimerMeuble(index);
+
+                            // 3) enregistrer la commande Undo/Redo
+                            if (gestionnaireAnnulation != null && m != null) {
+                                CommandeSupprimerMeuble cmd = new CommandeSupprimerMeuble(controleur, m);
+                                gestionnaireAnnulation.enregistrer(cmd);
                             }
-                        } else {
+
+                            repaint();
+                    }
+                    else {
+                            meubleEnDeplacementIndex = index;
+                            dragOffsetX = xPouces - m.getX();
+                            dragOffsetY = yPouces - m.getY();
+                        enModeDrag = true;
+                            // 🔥 position de départ pour Undo
+                            dragStartX = m.getX();
+                            dragStartY = m.getY();
+                repaint();
+            }
+                    } else {
                             drainSelectionne = null;
                             repaint();
+                        // Aucun meuble → vérifier si on est dans la pièce
+                        Rectangle rectPiece = pieceRectPixels();
+                        if (rectPiece.contains(e.getPoint())) {
+                            if (selectionService != null && controleur != null) {
+                                IVuePiece vuePiece = controleur.getPiece();
+                                selectionService.setSelectionCourante(vuePiece);
+                            }
+                        } else {
+                            // Clic vraiment sur le vide → aucune sélection
+                            if (selectionService != null) {
+                                selectionService.clearSelection();
+                            }
                         }
                     }
                 }
             }
-            
+
             @Override public void mouseReleased(MouseEvent e) {
                 if (SwingUtilities.isRightMouseButton(e)) {
                     enModePan = false;
                 } else if (SwingUtilities.isLeftMouseButton(e)) {
+
+                    // 🔥 si on vient de finir un drag, on enregistre une commande Undo/Redo
+                    if (enModeDrag && controleur != null && gestionnaireAnnulation != null
+                            && meubleEnDeplacementIndex >= 0) {
+
+                        IVueMeuble m = controleur.obtenirVueMeuble(meubleEnDeplacementIndex);
+                        double endX = m.getX();
+                        double endY = m.getY();
+
+                        // on évite d'enregistrer si rien n'a bougé
+                        if (endX != dragStartX || endY != dragStartY) {
+                            CommandeDeplacerMeuble cmd = new CommandeDeplacerMeuble(
+                                    controleur,
+                                    meubleEnDeplacementIndex,
+                                    dragStartX, dragStartY,
+                                    endX, endY
+                            );
+                            gestionnaireAnnulation.enregistrer(cmd);
+                        }
+                    }
+
                     enModeDrag = false;
-                    meubleEnDeplacementIndex = -1;
+                    enDragElement = false;
+                    meubleEnDeplacementIndex = -1;  // on garde meubleSelectionneIndex inchangé
                     drainEnDeplacement = null;
                     repaint();
                 }
             }
+
         });
 
+        // Drag
         addMouseMotionListener(new MouseMotionAdapter() {
+            @Override public void mouseMoved(MouseEvent e) {
+                // simple mouvement de souris → juste mettre à jour les coords
+                updateCoordLabel(e.getX(), e.getY());
+            }
+
             @Override public void mouseDragged(MouseEvent e) {
+                updateCoordLabel(e.getX(), e.getY());  // mettre à jour aussi pendant drag
+
                 if (SwingUtilities.isRightMouseButton(e) && enModePan) {
                     int dx = e.getX() - lastPanX;
                     int dy = e.getY() - lastPanY;
@@ -185,25 +308,54 @@ public class EditorPanel extends JPanel {
                         double newX = screenToWorldX(e.getX()) - drainDragOffsetX;
                         double newY = screenToWorldY(e.getY()) - drainDragOffsetY;
                         controleur.deplacerDrainMeuble(
-                            drainEnDeplacement.indexMeuble, 
-                            drainEnDeplacement.indexDrain, 
+                            drainEnDeplacement.indexMeuble,
+                            drainEnDeplacement.indexDrain,
                             newX, newY);
                         repaint();
                     } else if (meubleEnDeplacementIndex >= 0) {
-                        double newX = screenToWorldX(e.getX()) - dragOffsetX;
-                        double newY = screenToWorldY(e.getY()) - dragOffsetY;
-                        controleur.deplacerMeuble(meubleEnDeplacementIndex, newX, newY);
+                } else if (SwingUtilities.isLeftMouseButton(e) && enModeDrag &&
+                          meubleEnDeplacementIndex >= 0 && controleur != null) {
+                    double newX = screenToWorldX(e.getX()) - dragOffsetX;
+                    double newY = screenToWorldY(e.getY()) - dragOffsetY;
+                    controleur.deplacerMeuble(meubleEnDeplacementIndex, newX, newY);
+
+                    if (selectionService != null) {
+                        IVueMeuble m = controleur.obtenirVueMeuble(meubleEnDeplacementIndex);
+                        selectionService.setSelectionCourante(m);
+                    }
+
+                    repaint();
+                    return;
+                }
+
+                if (elementSelectionneIndex >= 0 && enDragElement) {
+                    double xP = screenToWorldX(e.getX());
+                    double yP = screenToWorldY(e.getY());
+                    var vues = controleur.listerElementsChauffants();
+                    if (elementSelectionneIndex < vues.size()) {
+                        IVueElementChauffant v = vues.get(elementSelectionneIndex);
+                        double newOffset = offsetDepuisSouris(v, xP, yP);
+                        controleur.deplacerElementChauffant(elementSelectionneIndex, newOffset);
                         repaint();
                     }
                 }
             }
         });
+
+    }
+
+    public void setCoordLabel(JLabel coordLabel) {
+        this.coordLabel = coordLabel;
     }
 
     /* =============== API utilisée par ToolPanel =============== */
     public void setMode(String mode) { this.currentMode = mode; repaint(); }
     public double getPieceLargeurPouces()  { return pieceLargeurPouces; }
     public double getPieceLongueurPouces() { return pieceLongueurPouces; }
+    public ControleurHeatMyFloor getControleur() { return controleur; }
+
+    public int getElementSelectionneIndex() { return elementSelectionneIndex; }
+    public int getMeubleSelectionneIndex()  { return meubleSelectionneIndex; }
 
     public void setPieceDimensionsPouces(double largeur, double longueur) {
         if (largeur <= 0 || longueur <= 0 || controleur == null) return;
@@ -213,12 +365,29 @@ public class EditorPanel extends JPanel {
             this.pieceLargeurPouces = vuePiece.getLargeur();
             this.pieceLongueurPouces = vuePiece.getLongueur();
         }
+        if (selectionService != null) {
+            selectionService.setSelectionCourante(vuePiece);
+        }
+        repaint();
         SwingUtilities.invokeLater(this::centrerVue);
     }
 
     public void ajouterMeuble(String type) {
         if (type == null || controleur == null) return;
+
+        // 1) ajouter le meuble
         controleur.ajouterMeubleCentre(type);
+
+        // 2) récupérer la vue du meuble ajouté (dernier de la liste)
+        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+        if (!meubles.isEmpty() && gestionnaireAnnulation != null) {
+            IVueMeuble m = meubles.get(meubles.size() - 1);
+
+            // 3) enregistrer la commande d'ajout
+            CommandeAjouterMeuble cmd = new CommandeAjouterMeuble(controleur, m);
+            gestionnaireAnnulation.enregistrer(cmd);
+        }
+
         repaint();
     }
 
@@ -229,19 +398,21 @@ public class EditorPanel extends JPanel {
     public void centrerVue() {
         int width = getWidth();
         int height = getHeight();
-        
+
         if (width <= 0 || height <= 0) return;
-        
+
         double ppi = pixelsParPouce();
         double pieceWidthPx = pieceLargeurPouces * ppi;
         double pieceHeightPx = pieceLongueurPouces * ppi;
-        
+
         viewOffsetX = (int) Math.round((width - pieceWidthPx) / 2.0);
         viewOffsetY = (int) Math.round((height - pieceHeightPx) / 2.0);
-        
+
         repaint();
     }
     /* ========================================================= */
+
+  public void refresh() { repaint(); }
 
     /* ======================== Rendu ======================== */
     @Override
@@ -250,12 +421,11 @@ public class EditorPanel extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        drawPiece(g2);
-        drawGridInsidePiece(g2);
-        drawMeubles(g2);
-        drawDrains(g2);
+        drawPiece(g2);                // 1) pièce
+        drawGridInsidePiece(g2);      // 2) grille
+        drawElementsChauffants(g2);   // 3) éléments chauffants (sous les meubles)
+        drawMeubles(g2);              // 4) meubles
         drawInfo(g2);
-
         g2.dispose();
     }
 
@@ -293,12 +463,49 @@ public class EditorPanel extends JPanel {
         g2.setClip(oldClip);
     }
 
+    private void drawElementsChauffants(Graphics2D g2) {
+        if (controleur == null) return;
+
+        double ppi = pixelsParPouce();
+        java.util.List<IVueElementChauffant> elems = controleur.listerElementsChauffants();
+
+        for (int i = 0; i < elems.size(); i++) {
+            IVueElementChauffant e = elems.get(i);
+
+            int x = (int) Math.round(viewOffsetX + e.getX() * ppi);
+            int y = (int) Math.round(viewOffsetY + e.getY() * ppi);
+            int w = (int) Math.round(e.getLargeur()  * ppi);
+            int h = (int) Math.round(e.getLongueur() * ppi);
+
+            boolean selected = (i == elementSelectionneIndex);
+
+            g2.setColor(selected ? new Color(255, 190, 120) : new Color(255, 170, 90));
+            g2.fillRoundRect(x, y, w, h, 8, 8);
+
+            g2.setColor(selected ? new Color(210, 110, 40) : new Color(180, 100, 45));
+            g2.setStroke(new BasicStroke(selected ? 3f : 2f));
+            g2.drawRoundRect(x, y, w, h, 8, 8);
+
+            // stries
+            g2.setStroke(new BasicStroke(1f));
+            g2.setColor(new Color(200, 120, 60, 140));
+            int n = Math.max(3, (w > h ? w : h) / 12);
+            if (w >= h) {
+                int step = Math.max(5, w / n);
+                for (int xx = x + 4; xx < x + w - 4; xx += step) g2.drawLine(xx, y + 3, xx, y + h - 3);
+            } else {
+                int step = Math.max(5, h / n);
+                for (int yy = y + 4; yy < y + h - 4; yy += step) g2.drawLine(x + 3, yy, x + w - 3, yy);
+            }
+        }
+    }
+
     private void drawMeubles(Graphics2D g2) {
         if (controleur == null) return;
-        
+
         double ppi = pixelsParPouce();
         java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
-        
+
         for (int i = 0; i < meubles.size(); i++) {
             IVueMeuble m = meubles.get(i);
             int x = (int) Math.round(viewOffsetX + m.getX() * ppi);
@@ -306,7 +513,7 @@ public class EditorPanel extends JPanel {
             int w = (int) Math.round(m.getLargeur()  * ppi);
             int h = (int) Math.round(m.getLongueur() * ppi);
 
-            boolean selected = (i == meubleEnDeplacementIndex);
+            boolean selected = (i == meubleSelectionneIndex) || (i == meubleEnDeplacementIndex);
 
             g2.setColor(selected ? new Color(150, 200, 255) : new Color(100, 150, 200));
             g2.fillRect(x, y, w, h);
@@ -333,25 +540,25 @@ public class EditorPanel extends JPanel {
         
         for (int i = 0; i < meubles.size(); i++) {
             IVueMeuble m = meubles.get(i);
-            
+
             if (m.aDesDrains()) {
                 java.util.List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
                 if (drains != null && !drains.isEmpty()) {
                     for (int j = 0; j < drains.size(); j++) {
                         org.example.domain.models.meubles.Drain d = drains.get(j);
                         if (d == null) continue;
-                    
+
                         int x = (int) Math.round(viewOffsetX + d.getX() * ppi);
                         int y = (int) Math.round(viewOffsetY + d.getY() * ppi);
                         int rayonPx = (int) Math.max(8, Math.round(0.75 * ppi));
-                        
-                        boolean selected = (drainSelectionne != null && 
-                                           drainSelectionne.indexMeuble == i && 
+
+                        boolean selected = (drainSelectionne != null &&
+                                           drainSelectionne.indexMeuble == i &&
                                            drainSelectionne.indexDrain == j) ||
-                                          (drainEnDeplacement != null && 
-                                           drainEnDeplacement.indexMeuble == i && 
+                                          (drainEnDeplacement != null &&
+                                           drainEnDeplacement.indexMeuble == i &&
                                            drainEnDeplacement.indexDrain == j);
-                        
+
                         if (selected) {
                             g2.setColor(new Color(255, 200, 200, 150));
                             g2.fillOval(x - rayonPx - 3, y - rayonPx - 3, (rayonPx + 3) * 2, (rayonPx + 3) * 2);
@@ -387,10 +594,103 @@ public class EditorPanel extends JPanel {
     private double pixelsParPouce() { return zoomLevel * GRID_SIZE_PX / POUCES_PAR_CASE; }
     private double screenToWorldX(int sx) { return (sx - viewOffsetX) / pixelsParPouce(); }
     private double screenToWorldY(int sy) { return (sy - viewOffsetY) / pixelsParPouce(); }
+    private void updateCoordLabel(int sx, int sy) {
+        if (coordLabel == null) return;
+
+        double xPouces = screenToWorldX(sx);
+        double yPouces = screenToWorldY(sy);
+
+        coordLabel.setText(String.format("x = %.1f\",  y = %.1f\"", xPouces, yPouces));
+    }
 
     private Rectangle pieceRectPixels() {
         int w = (int) Math.round(pieceLongueurPouces * pixelsParPouce());
         int h = (int) Math.round(pieceLargeurPouces  * pixelsParPouce());
         return new Rectangle(viewOffsetX, viewOffsetY, w, h);
+    }
+
+    public void exportAsPdf(File file) throws IOException {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+
+        // 1) On commence comme pour le PNG : on dessine l'EditorPanel dans une image
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = image.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        g2.setColor(getBackground());
+        g2.fillRect(0, 0, w, h);
+        this.printAll(g2);   // ou paint(g2)
+        g2.dispose();
+
+        // 2) On crée un PDF de la même taille que l'image (en points = pixels ici)
+        try (PDDocument document = new PDDocument()) {
+
+            PDPage page = new PDPage(new PDRectangle(w, h));
+            document.addPage(page);
+
+            PDImageXObject pdImage = LosslessFactory.createFromImage(document, image);
+
+            try (PDPageContentStream contentStream = new PDPageContentStream(document, page)) {
+                // Dessiner l'image en bas à gauche, taille 1:1
+                contentStream.drawImage(pdImage, 0, 0, w, h);
+            }
+
+            document.save(file);
+        }
+    }
+
+    public void exportAsPng(File file) throws IOException {
+        // Taille actuelle du panneau
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return; // rien à dessiner
+        }
+
+        // Image en mémoire
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = image.createGraphics();
+
+        // Même rendu que l'écran
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        // Fond
+        g2.setColor(getBackground());
+        g2.fillRect(0, 0, w, h);
+
+        // Dessiner tout le panneau dedans
+        this.printAll(g2);   // ou paint(g2);
+
+        g2.dispose();
+
+        // Écrire le fichier
+        ImageIO.write(image, "png", file);
+    }
+
+
+    private static double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    /**
+     * Convertit (x,y) souris → offset le long du mur d’un élément.
+     * Hypothèse : pièce rectangulaire alignée aux axes.
+     * 0: haut, 1: droite, 2: bas, 3: gauche.
+     */
+    private double offsetDepuisSouris(IVueElementChauffant e, double xPouces, double yPouces) {
+        int mur = e.getIndexMur() % 4;
+        switch (mur) {
+            case 0: // haut y=0
+            case 2: // bas y=H
+                return clamp(xPouces, 0, pieceLongueurPouces - e.getLongueurMurale());
+            case 1: // droite x=L
+            case 3: // gauche x=0
+            default:
+                return clamp(yPouces, 0, pieceLargeurPouces - e.getLongueurMurale());
+        }
     }
 }

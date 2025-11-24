@@ -1,6 +1,7 @@
 package org.example.GUI;
 
 import org.example.domain.vue.IVueMeuble;
+import org.example.domain.models.piece.ConvertisseurImperial;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -10,12 +11,13 @@ public class FormulaireModificationMeuble extends JDialog {
     private boolean confirme = false;
     private double nouvelleLargeur;
     private double nouvelleLongueur;
-    private JSpinner largeurSpinner;
-    private JSpinner longueurSpinner;
+
+    private JTextField txtLongueurFt, txtLongueurIn;
+    private JTextField txtLargeurFt, txtLargeurIn;
 
     public FormulaireModificationMeuble(Frame parent, IVueMeuble meuble) {
         super(parent, "Modifier les dimensions du meuble", true);
-        setSize(300, 150);
+        setSize(350, 200);
         setLocationRelativeTo(parent);
         setLayout(new BorderLayout());
 
@@ -34,17 +36,41 @@ public class FormulaireModificationMeuble extends JDialog {
         gbc.insets = new Insets(5, 5, 5, 5);
         gbc.anchor = GridBagConstraints.WEST;
 
+        // --- Largeur ---
         gbc.gridx = 0; gbc.gridy = 0;
-        formPanel.add(new JLabel("Largeur (pouces):"), gbc);
+        formPanel.add(new JLabel("Largeur (ft / in):"), gbc);
         gbc.gridx = 1;
-        largeurSpinner = new JSpinner(new SpinnerNumberModel(meuble.getLargeur(), 1.0, 1000.0, 1.0));
-        formPanel.add(largeurSpinner, gbc);
+        txtLargeurFt = new JTextField(3);
+        txtLargeurIn = new JTextField(3);
+        JPanel panelLargeur = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        panelLargeur.add(txtLargeurFt);
+        panelLargeur.add(new JLabel("ft"));
+        panelLargeur.add(txtLargeurIn);
+        panelLargeur.add(new JLabel("in"));
+        formPanel.add(panelLargeur, gbc);
 
+        // --- Longueur ---
         gbc.gridx = 0; gbc.gridy = 1;
-        formPanel.add(new JLabel("Longueur (pouces):"), gbc);
+        formPanel.add(new JLabel("Longueur (ft / in):"), gbc);
         gbc.gridx = 1;
-        longueurSpinner = new JSpinner(new SpinnerNumberModel(meuble.getLongueur(), 1.0, 1000.0, 1.0));
-        formPanel.add(longueurSpinner, gbc);
+        txtLongueurFt = new JTextField(3);
+        txtLongueurIn = new JTextField(3);
+        JPanel panelLongueur = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        panelLongueur.add(txtLongueurFt);
+        panelLongueur.add(new JLabel("ft"));
+        panelLongueur.add(txtLongueurIn);
+        panelLongueur.add(new JLabel("in"));
+        formPanel.add(panelLongueur, gbc);
+
+        // --- Préremplir avec les dimensions actuelles ---
+        double largeurPouces = meuble.getLargeur();
+        double longueurPouces = meuble.getLongueur();
+
+        txtLargeurFt.setText(String.valueOf(ConvertisseurImperial.inchesToFeet(largeurPouces)));
+        txtLargeurIn.setText(String.format("%.1f", ConvertisseurImperial.inchesRemainder(largeurPouces)));
+
+        txtLongueurFt.setText(String.valueOf(ConvertisseurImperial.inchesToFeet(longueurPouces)));
+        txtLongueurIn.setText(String.format("%.1f", ConvertisseurImperial.inchesRemainder(longueurPouces)));
 
         return formPanel;
     }
@@ -55,10 +81,22 @@ public class FormulaireModificationMeuble extends JDialog {
         JButton cancelButton = new JButton("Annuler");
 
         okButton.addActionListener(e -> {
-            nouvelleLargeur = ((Number) largeurSpinner.getValue()).doubleValue();
-            nouvelleLongueur = ((Number) longueurSpinner.getValue()).doubleValue();
-            confirme = true;
-            dispose();
+            try {
+                int ftLargeur = Integer.parseInt(txtLargeurFt.getText().replace(',','.').trim());
+                double inLargeur = Double.parseDouble(txtLargeurIn.getText().replace(',','.').trim());
+
+                int ftLongueur = Integer.parseInt(txtLongueurFt.getText().replace(',','.').trim());
+                double inLongueur = Double.parseDouble(txtLongueurIn.getText().replace(',','.').trim());
+
+                nouvelleLargeur = ConvertisseurImperial.feetInchesToInches(ftLargeur, inLargeur);
+                nouvelleLongueur = ConvertisseurImperial.feetInchesToInches(ftLongueur, inLongueur);
+
+                confirme = true;
+                dispose();
+
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "Veuillez entrer des dimensions valides (pieds et pouces).", "Erreur", JOptionPane.ERROR_MESSAGE);
+            }
         });
 
         cancelButton.addActionListener(e -> {
@@ -68,7 +106,6 @@ public class FormulaireModificationMeuble extends JDialog {
 
         buttonPanel.add(okButton);
         buttonPanel.add(cancelButton);
-
         return buttonPanel;
     }
 
@@ -85,4 +122,3 @@ public class FormulaireModificationMeuble extends JDialog {
         return nouvelleLongueur;
     }
 }
-

@@ -11,6 +11,11 @@ import org.example.domain.models.meubles.Douche;
 import org.example.domain.models.meubles.Toilette;
 import org.example.domain.models.meubles.Bain;
 import org.example.domain.models.meubles.Vanite;
+import org.example.domain.models.chauffants.ElementChauffantMur;
+import org.example.domain.models.piece.Unite;
+import static org.example.domain.models.piece.ConvertisseurImperial.*;
+import org.example.domain.vue.IVueElementChauffant;
+
 
 
 import java.util.ArrayList;
@@ -390,4 +395,87 @@ public class ControleurHeatMyFloor {
             }
         };
     }
+    // ================== ÉLÉMENTS CHAUFFANTS MURAUX ==================
+
+    /** Ajout en pouces (unités internes) */
+    public IVueElementChauffant ajouterElementChauffantPouces(int indexMur,
+                                                              double offsetPouces, double longueurPouces, double profondeurPouces) {
+        Piece p = requirePiece();
+        ElementChauffantMur e = new ElementChauffantMur(indexMur, offsetPouces, longueurPouces, profondeurPouces, p);
+        projet.addElementChauffant(e);
+        return toVue(e, p);
+    }
+
+    /** Ajout avec unités (pouces/pieds/cm) */
+    public IVueElementChauffant ajouterElementChauffant(int indexMur,
+                                                        double offset, Unite uOffset,
+                                                        double longueur, Unite uLongueur,
+                                                        double profondeur, Unite uProfondeur) {
+        return ajouterElementChauffantPouces(
+                indexMur,
+                toPouces(offset, uOffset),
+                toPouces(longueur, uLongueur),
+                toPouces(profondeur, uProfondeur)
+        );
+    }
+
+    public java.util.List<IVueElementChauffant> listerElementsChauffants() {
+        Piece p = requirePiece();
+        java.util.List<IVueElementChauffant> out = new java.util.ArrayList<>();
+        for (ElementChauffantMur e : projet.getElementsChauffants()) out.add(toVue(e, p));
+        return java.util.Collections.unmodifiableList(out);
+    }
+
+    public void deplacerElementChauffant(int index, double nouvelOffsetPouces) {
+        Piece p = requirePiece();
+        ElementChauffantMur e = requireElement(index);
+        e.setOffset(nouvelOffsetPouces, p);
+    }
+
+    public void redimensionnerElementChauffant(int index, double nouvelleLongueurPouces, double nouvelleProfondeurPouces) {
+        Piece p = requirePiece();
+        ElementChauffantMur e = requireElement(index);
+        e.setLongueurMurale(nouvelleLongueurPouces, p);
+        e.setProfondeur(nouvelleProfondeurPouces);
+    }
+
+    public void supprimerElementChauffant(int index) {
+        if (!projet.removeElementChauffant(index))
+            throw new IndexOutOfBoundsException("Élément chauffant introuvable: " + index);
+    }
+
+    /** Trouve l’élément sous la souris (x,y en pouces) */
+    public int trouverElementChauffantAu(double xPouces, double yPouces) {
+        return projet.indexOfElementChauffantAu(xPouces, yPouces, requirePiece());
+    }
+
+    // ---- helpers ----
+    private ElementChauffantMur requireElement(int index) {
+        return projet.getElementChauffant(index);
+    }
+
+    /** Adapter read-only vers la vue */
+    private IVueElementChauffant toVue(final ElementChauffantMur e, final Piece p) {
+        return new IVueElementChauffant() {
+            public double getX() { return e.getX(p); }
+            public double getY() { return e.getY(p); }
+            public double getLargeur() { return e.getLargeur(p); }
+            public double getLongueur() { return e.getLongueur(p); }
+            public int getIndexMur() { return e.getIndexMur(); }
+            public double getOffset() { return e.getOffset(); }
+            public double getLongueurMurale() { return e.getLongueurMurale(); }
+            public double getProfondeur() { return e.getProfondeur(); }
+        };
+    }
+
+    // Conversion conviviale
+    private static double toPouces(double v, Unite u) {
+        switch (u) {
+            case POUCE: return v;
+            case PIED:  return feetInchesToInches((int) v, (v - (int) v) * 12.0); // autorise 2.5 -> 2 pieds + 6"
+            case CM:    return cmVersPouces(v);
+            default:    return v;
+        }
+    }
+
 }

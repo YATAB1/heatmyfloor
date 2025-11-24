@@ -41,7 +41,9 @@ public class Piece {
     }
 
     // getters avec copies déf
-    public FormePiece getForme() { return forme; }
+    public FormePiece getForme() {
+        return forme;
+    }
 
     public List<Point> getSommets() {
         List<Point> copie = new ArrayList<>();
@@ -90,10 +92,32 @@ public class Piece {
         return x >= 0 && x <= getLongueur() && y >= 0 && y <= getLargeur();
     }
 
-    // Conversion d’unités (j ai ajouter plusieurs) TBD
-    public static double piedsVersPouces(double pieds) { return pieds * 12.0; }
-    public static double poucesVersPieds(double pouces) { return pouces / 12.0; }
-    public static double poucesVersCm(double pouces) { return pouces * 2.54; }
-    public static double cmVersPouces(double cm) { return cm / 2.54; }
-}
+    // Piece.java  (dans package org.example.domain.models.piece)
 
+// ... contenu actuel de la classe Piece ...
+
+    // ==== Passerelles pour les tests (conversions d’unités) ====
+
+    /** 2 pieds -> 24 pouces */
+    public static double piedsVersPouces(int pieds) {
+        // réutilise le convertisseur central
+        return ConvertisseurImperial.feetInchesToInches(pieds, 0.0);
+    }
+
+    /** 24 pouces -> 2.0 pieds (renvoie un double, pas un int, pour matcher les asserts) */
+    public static double poucesVersPieds(double pouces) {
+        return pouces / 12.0;
+    }
+
+    /** 24 pouces -> 60.96 cm */
+    public static double poucesVersCm(double pouces) {
+        return ConvertisseurImperial.poucesVersCm(pouces);
+    }
+
+    /** 60.96 cm -> 24 pouces */
+    public static double cmVersPouces(double cm) {
+        return ConvertisseurImperial.cmVersPouces(cm);
+    }
+
+
+}
