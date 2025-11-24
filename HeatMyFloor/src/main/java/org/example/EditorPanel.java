@@ -124,7 +124,7 @@ public class EditorPanel extends JPanel {
             if (e.isControlDown()) {
                 double oldZoom = zoomLevel;
                 zoomLevel = (e.getWheelRotation() < 0) ? zoomLevel * 1.1 : zoomLevel / 1.1;
-                zoomLevel = Math.max(0.1, Math.min(5.0, zoomLevel));
+                zoomLevel = Math.max(0.0001, zoomLevel);
 
                 double factor = zoomLevel / oldZoom;
                 int mx = e.getX(), my = e.getY();
