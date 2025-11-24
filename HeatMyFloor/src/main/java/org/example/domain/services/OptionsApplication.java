@@ -4,7 +4,7 @@ public class OptionsApplication {
     public enum UniteImperiale {
         POUCES("Pouces (in)"),
         PIEDS("Pieds (ft)"),
-        YARDS("Yards (yd)");
+        CM("Centimetres (cm)");
         
         private final String label;
         
@@ -36,7 +36,7 @@ public class OptionsApplication {
                 return valeur;
             case PIEDS:
                 return valeur * 12.0;
-            case YARDS:
+            case CM:
                 return valeur * 36.0;
             default:
                 return valeur;
@@ -49,7 +49,7 @@ public class OptionsApplication {
                 return pouces;
             case PIEDS:
                 return pouces / 12.0;
-            case YARDS:
+            case CM:
                 return pouces / 36.0;
             default:
                 return pouces;
