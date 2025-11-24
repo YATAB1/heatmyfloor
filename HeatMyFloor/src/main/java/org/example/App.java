@@ -3,6 +3,7 @@ package org.example;
 import org.example.GUI.FormulaireAjoutMeuble;
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.models.meubles.Direction;
+import org.example.domain.services.GestionnaireAnnulation;
 import org.example.domain.vue.IVueMeuble;
 import org.example.domain.vue.IVuePiece;
 import org.example.domain.services.SelectionService;
@@ -14,12 +15,21 @@ import javax.swing.border.TitledBorder;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import java.io.File;
+import java.io.IOException;
+
+
 
 public class App {
     private static EditorPanel editorPanel;
     private static ToolPanel toolPanel;
     private static JToggleButton editionModeButton;
     private static JToggleButton visualisationModeButton;
+
+    private static GestionnaireAnnulation gestionnaireAnnulation;
+
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(App::startup);
@@ -38,6 +48,14 @@ public class App {
         JToolBar toolbar = createToolBar();
         contentPanel.add(toolbar, BorderLayout.NORTH);
 
+        // === Barre de statut (coordonnées souris) ===
+        JLabel coordLabel = new JLabel("x: -, y: -");
+        coordLabel.setBorder(new EmptyBorder(2, 8, 2, 8));
+
+        JPanel statusBar = new JPanel(new BorderLayout());
+        statusBar.add(coordLabel, BorderLayout.WEST);
+
+        contentPanel.add(statusBar, BorderLayout.SOUTH);
 
         // === Contrôleur de domaine ===
         ControleurHeatMyFloor controleur = new ControleurHeatMyFloor();
@@ -45,14 +63,18 @@ public class App {
         // Service de sélection (une seule instance)
         SelectionService selectionService = new SelectionService();
 
+        gestionnaireAnnulation = new GestionnaireAnnulation();
+
+
         // Panneau d’édition (centre)
-        editorPanel = new EditorPanel(controleur, selectionService);
+        editorPanel = new EditorPanel(controleur, selectionService,gestionnaireAnnulation);
+        editorPanel.setCoordLabel(coordLabel);
 
         // Panneau d’outils (gauche)
         toolPanel = new ToolPanel(editorPanel);
 
         // Panneau de droite (infos de sélection)
-        PanneauEdition panneauEdition = new PanneauEdition(selectionService, controleur);
+        PanneauEdition panneauEdition = new PanneauEdition(selectionService, controleur,editorPanel);
 
         JPanel mainPanel = new JPanel(new BorderLayout());
 
@@ -96,6 +118,14 @@ public class App {
         fileMenu.add(exportPdfItem);
 
         fileMenu.addSeparator();
+        JMenuItem exportPngItem = new JMenuItem("Exporter en PNG");
+        exportPngItem.setAccelerator(
+                KeyStroke.getKeyStroke(KeyEvent.VK_P,
+                        InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
+        exportPngItem.addActionListener(e -> handleExportPNG());
+        fileMenu.add(exportPngItem);
+        fileMenu.addSeparator();
+
 
         JMenuItem exitItem = new JMenuItem("Quitter");
         exitItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK));
@@ -283,10 +313,104 @@ public class App {
         toolPanel.setEnabled(false);
     }
 
-    private static void handleUndo() {}
-    private static void handleRedo() {}
+    private static void handleUndo() {
+        if (gestionnaireAnnulation != null && gestionnaireAnnulation.peutAnnuler()) {
+            gestionnaireAnnulation.annuler();
+            if (editorPanel != null) editorPanel.repaint();
+        }
+    }
+
+    private static void handleRedo() {
+        if (gestionnaireAnnulation != null && gestionnaireAnnulation.peutRetablir()) {
+            gestionnaireAnnulation.retablir();
+            if (editorPanel != null) editorPanel.repaint();
+        }
+    }
+
     private static void handleNew() {}
+
     private static void handleOpen() {}
+
     private static void handleSave() {}
-    private static void handleExportPDF() {}
+
+    private static void handleExportPDF() {
+        if (editorPanel == null) {
+            return;
+        }
+
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Exporter le plancher en PDF");
+        chooser.setSelectedFile(new File("plancher.pdf"));
+
+        int result = chooser.showSaveDialog(editorPanel);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return; // l'utilisateur a annulé
+        }
+
+        File file = chooser.getSelectedFile();
+        // S'assurer qu'il y a bien l'extension .pdf
+        String name = file.getName().toLowerCase();
+        if (!name.endsWith(".pdf")) {
+            file = new File(file.getParentFile(), file.getName() + ".pdf");
+        }
+
+        try {
+            editorPanel.exportAsPdf(file);
+            JOptionPane.showMessageDialog(
+                    editorPanel,
+                    "Export PDF réussi :\n" + file.getAbsolutePath(),
+                    "Export PDF",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        } catch (IOException ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(
+                    editorPanel,
+                    "Erreur lors de l'export PDF :\n" + ex.getMessage(),
+                    "Erreur",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private static void handleExportPNG() {
+        if (editorPanel == null) {
+            return;
+        }
+
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Exporter le plancher en PNG");
+        chooser.setSelectedFile(new File("plancher.png"));
+
+        int result = chooser.showSaveDialog(editorPanel);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return; // l'utilisateur a annulé
+        }
+
+        File file = chooser.getSelectedFile();
+        // S'assurer qu'il y a bien l'extension .png
+        String name = file.getName().toLowerCase();
+        if (!name.endsWith(".png")) {
+            file = new File(file.getParentFile(), file.getName() + ".png");
+        }
+
+        try {
+            editorPanel.exportAsPng(file);
+            JOptionPane.showMessageDialog(
+                    editorPanel,
+                    "Export PNG réussi :\n" + file.getAbsolutePath(),
+                    "Export PNG",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        } catch (IOException ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(
+                    editorPanel,
+                    "Erreur lors de l'export PNG :\n" + ex.getMessage(),
+                    "Erreur",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
 }

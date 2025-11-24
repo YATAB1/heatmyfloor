@@ -1,6 +1,7 @@
 package org.example;
 
 import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.services.CommandeSupprimerMeuble;
 import org.example.domain.services.SelectionListener;
 import org.example.domain.services.SelectionService;
 import org.example.domain.vue.IVueMeuble;
@@ -14,15 +15,41 @@ public class PanneauEdition extends JPanel implements SelectionListener {
     private final SelectionService selectionService;
     private final ControleurHeatMyFloor controleur;
 
+    private final EditorPanel editorPanel;
+
+    // Labels d’info
     private JLabel titreSelectionLabel;
     private JLabel typeLabel;
     private JLabel posLabel;
     private JLabel dimLabel;
 
+    // Champs d'édition pour meuble
+    private JTextField txtMeubleX;
+    private JTextField txtMeubleY;
+    private JTextField txtMeubleLargeur;
+    private JTextField txtMeubleLongueur;
+    private JButton btnAppliquerMeuble;
+    private JButton btnSupprimerMeuble;
+
+    // Champs d'édition pour pièce
+    private JTextField txtPieceLargeur;
+    private JTextField txtPieceLongueur;
+    private JButton btnAppliquerPiece;
+
+    // Pour savoir quoi modifier quand on clique sur Appliquer
+    private Object selectionCourante;
+
+    // Panels qu’on va cacher/montrer
+    private JPanel panelMeuble;
+    private JPanel panelPiece;
+
+
     public PanneauEdition(SelectionService selectionService,
-                          ControleurHeatMyFloor controleur) {
+                          ControleurHeatMyFloor controleur,
+                          EditorPanel editorPanel) {
         this.selectionService = selectionService;
         this.controleur = controleur;
+        this.editorPanel = editorPanel;
 
         initUI();
 
@@ -33,15 +60,17 @@ public class PanneauEdition extends JPanel implements SelectionListener {
     private void initUI() {
         setLayout(new BorderLayout());
 
-        // Couleur bande droite
+        // Bande à droite
         setBackground(new Color(191, 217, 227)); // #BFD9E3
         setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, new Color(160, 180, 190)));
+        setPreferredSize(new Dimension(260, 0));
 
         JPanel contenu = new JPanel();
         contenu.setOpaque(false);
         contenu.setLayout(new BoxLayout(contenu, BoxLayout.Y_AXIS));
         contenu.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
+        // -------- Résumé sélection ----------
         titreSelectionLabel = new JLabel("Sélection : aucune");
         titreSelectionLabel.setFont(new Font("Arial", Font.BOLD, 16));
 
@@ -49,30 +78,170 @@ public class PanneauEdition extends JPanel implements SelectionListener {
         posLabel  = new JLabel("Position : -");
         dimLabel  = new JLabel("Dimensions : -");
 
+        // Centrer horizontalement le texte des labels
+        titreSelectionLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        typeLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        posLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        dimLabel.setHorizontalAlignment(SwingConstants.CENTER);
+
+        // Dire à BoxLayout de les centrer dans l'axe X
+        titreSelectionLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        typeLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        posLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        dimLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
         contenu.add(titreSelectionLabel);
-        contenu.add(Box.createVerticalStrut(15));
+        contenu.add(Box.createVerticalStrut(10));
         contenu.add(typeLabel);
         contenu.add(Box.createVerticalStrut(5));
         contenu.add(posLabel);
         contenu.add(Box.createVerticalStrut(5));
         contenu.add(dimLabel);
+        contenu.add(Box.createVerticalStrut(20));
 
-        add(contenu, BorderLayout.NORTH);
+        // ========= PANEL MEUBLE =========
+        panelMeuble = new JPanel();              // ⚠️ plus de "new JPanel()" local
+        panelMeuble.setOpaque(false);
+        panelMeuble.setLayout(new GridBagLayout());
+        panelMeuble.setBorder(BorderFactory.createTitledBorder("Meuble sélectionné"));
+
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(2, 2, 2, 2);
+        c.anchor = GridBagConstraints.WEST;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1.0;
+
+        int row = 0;
+
+        txtMeubleX = new JTextField(8);
+        txtMeubleX.setHorizontalAlignment(JTextField.CENTER);
+
+        txtMeubleY = new JTextField(8);
+        txtMeubleY.setHorizontalAlignment(JTextField.CENTER);
+
+        txtMeubleLargeur = new JTextField(8);
+        txtMeubleLargeur.setHorizontalAlignment(JTextField.CENTER);
+
+        txtMeubleLongueur = new JTextField(8);
+        txtMeubleLongueur.setHorizontalAlignment(JTextField.CENTER);
+
+        // X
+        c.gridx = 0; c.gridy = row;
+        panelMeuble.add(new JLabel("X (\") :"), c);
+        c.gridx = 1;
+        panelMeuble.add(txtMeubleX, c);
+        row++;
+
+        // Y
+        c.gridx = 0; c.gridy = row;
+        panelMeuble.add(new JLabel("Y (\") :"), c);
+        c.gridx = 1;
+        panelMeuble.add(txtMeubleY, c);
+        row++;
+
+        // Largeur
+        c.gridx = 0; c.gridy = row;
+        panelMeuble.add(new JLabel("Largeur (\") :"), c);
+        c.gridx = 1;
+        panelMeuble.add(txtMeubleLargeur, c);
+        row++;
+
+        // Longueur
+        c.gridx = 0; c.gridy = row;
+        panelMeuble.add(new JLabel("Longueur (\") :"), c);
+        c.gridx = 1;
+        panelMeuble.add(txtMeubleLongueur, c);
+        row++;
+
+        // Bouton Appliquer meuble
+        btnAppliquerMeuble = new JButton("Appliquer au meuble");
+        btnAppliquerMeuble.addActionListener(e -> appliquerModifsMeuble());
+        c.gridx = 0; c.gridy = row; c.gridwidth = 2;
+        panelMeuble.add(btnAppliquerMeuble, c);
+        row++;
+
+        // ⭐ Bouton Supprimer meuble
+        btnSupprimerMeuble = new JButton("Supprimer le meuble");
+        btnSupprimerMeuble.addActionListener(e -> supprimerMeubleSelectionne());
+        c.gridx = 0; c.gridy = row; c.gridwidth = 2;
+        panelMeuble.add(btnSupprimerMeuble, c);
+
+        // ========= PANEL PIÈCE =========
+        panelPiece = new JPanel();
+        panelPiece.setOpaque(false);
+        panelPiece.setLayout(new GridBagLayout());
+        panelPiece.setBorder(BorderFactory.createTitledBorder("Pièce sélectionnée"));
+
+        GridBagConstraints cp = new GridBagConstraints();
+        cp.insets = new Insets(2, 2, 2, 2);
+        cp.anchor = GridBagConstraints.WEST;
+        cp.fill = GridBagConstraints.HORIZONTAL;
+        cp.weightx = 1.0;
+
+        int rowP = 0;
+
+        txtPieceLargeur = new JTextField(8);
+        txtPieceLargeur.setHorizontalAlignment(JTextField.CENTER);
+
+        txtPieceLongueur = new JTextField(8);
+        txtPieceLongueur.setHorizontalAlignment(JTextField.CENTER);
+
+
+        cp.gridx = 0; cp.gridy = rowP;
+        panelPiece.add(new JLabel("Largeur (\") :"), cp);
+        cp.gridx = 1;
+        panelPiece.add(txtPieceLargeur, cp);
+        rowP++;
+
+        cp.gridx = 0; cp.gridy = rowP;
+        panelPiece.add(new JLabel("Longueur (\") :"), cp);
+        cp.gridx = 1;
+        panelPiece.add(txtPieceLongueur, cp);
+        rowP++;
+
+        btnAppliquerPiece = new JButton("Appliquer à la pièce");
+        btnAppliquerPiece.addActionListener(e -> appliquerModifsPiece());
+        cp.gridx = 0; cp.gridy = rowP; cp.gridwidth = 2;
+        panelPiece.add(btnAppliquerPiece, cp);
+
+        // Par défaut : tout caché
+        panelMeuble.setVisible(false);
+        panelPiece.setVisible(false);
+
+        // Assemblage
+        contenu.add(panelMeuble);
+        contenu.add(Box.createVerticalStrut(15));
+        contenu.add(panelPiece);
+
+        add(new JScrollPane(
+                        contenu,
+                        JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                        JScrollPane.HORIZONTAL_SCROLLBAR_NEVER),
+                BorderLayout.CENTER);
     }
 
     @Override
     public void onSelectionChanged(Object nouvelleSelection) {
 
-        // 1) Rien sélectionné
+        // garder la sélection courante (pour Appliquer / Supprimer)
+        this.selectionCourante = nouvelleSelection;
+
+        // D'abord : tout cacher
+        if (panelMeuble != null) panelMeuble.setVisible(false);
+        if (panelPiece != null) panelPiece.setVisible(false);
+
         if (nouvelleSelection == null) {
             titreSelectionLabel.setText("Sélection : aucune");
             typeLabel.setText("Type : -");
             posLabel.setText("Position : -");
             dimLabel.setText("Dimensions : -");
+
+            revalidate();
+            repaint();
             return;
         }
 
-        // 2) Meuble
+        // ====== Meuble ======
         if (nouvelleSelection instanceof IVueMeuble m) {
             titreSelectionLabel.setText("Sélection : meuble");
             typeLabel.setText("Type : " + m.getType());
@@ -86,10 +255,21 @@ public class PanneauEdition extends JPanel implements SelectionListener {
                     "Dimensions : %.1f\" x %.1f\"",
                     m.getLargeur(), m.getLongueur()
             ));
+
+            // Remplir les champs
+            txtMeubleX.setText(String.format("%.2f", m.getX()));
+            txtMeubleY.setText(String.format("%.2f", m.getY()));
+            txtMeubleLargeur.setText(String.format("%.2f", m.getLargeur()));
+            txtMeubleLongueur.setText(String.format("%.2f", m.getLongueur()));
+
+            panelMeuble.setVisible(true);  // 👈 on affiche la section meuble
+
+            revalidate();
+            repaint();
             return;
         }
 
-        // 3) Pièce (VuePiece venant du contrôleur)
+        // ====== Pièce ======
         if (nouvelleSelection instanceof IVuePiece p) {
             titreSelectionLabel.setText("Sélection : pièce");
             typeLabel.setText("Type : pièce rectangulaire");
@@ -98,13 +278,210 @@ public class PanneauEdition extends JPanel implements SelectionListener {
                     "Dimensions : %.1f\" x %.1f\"",
                     p.getLargeur(), p.getLongueur()
             ));
+
+            txtPieceLargeur.setText(String.format("%.2f", p.getLargeur()));
+            txtPieceLongueur.setText(String.format("%.2f", p.getLongueur()));
+
+            panelPiece.setVisible(true);   // 👈 on affiche la section pièce
+
+            revalidate();
+            repaint();
             return;
         }
 
-        // 4) Autres types pour plus tard (thermostat, zones, etc.)
+        // ====== Autres types (zones, fil, thermostat...) ======
         titreSelectionLabel.setText("Sélection : " + nouvelleSelection.getClass().getSimpleName());
         typeLabel.setText("Type : (non géré encore)");
         posLabel.setText("Position : -");
         dimLabel.setText("Dimensions : -");
+
+        revalidate();
+        repaint();
     }
+
+    private void appliquerModifsMeuble() {
+        if (!(selectionCourante instanceof IVueMeuble m)) {
+            JOptionPane.showMessageDialog(this,
+                    "Aucun meuble sélectionné.",
+                    "Modification meuble",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        try {
+            double x = Double.parseDouble(txtMeubleX.getText().trim().replace(',', '.'));
+            double y = Double.parseDouble(txtMeubleY.getText().trim().replace(',', '.'));
+            double largeur = Double.parseDouble(txtMeubleLargeur.getText().trim().replace(',', '.'));
+            double longueur = Double.parseDouble(txtMeubleLongueur.getText().trim().replace(',', '.'));
+
+            if (largeur <= 0 || longueur <= 0) {
+                JOptionPane.showMessageDialog(this,
+                        "Les dimensions doivent être positives.",
+                        "Erreur",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            // Trouver l'index du meuble dans le contrôleur
+            java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+            int index = -1;
+            for (int i = 0; i < meubles.size(); i++) {
+                if (meubles.get(i) == m) { // on compare la référence
+                    index = i;
+                    break;
+                }
+            }
+
+            if (index < 0) {
+                JOptionPane.showMessageDialog(this,
+                        "Impossible de retrouver ce meuble dans le modèle.",
+                        "Erreur",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            // Appliquer les modifications
+            controleur.deplacerMeuble(index, x, y);
+            controleur.redimensionnerMeuble(index, largeur, longueur);
+
+            // Rafraîchir l'affichage de la sélection
+            selectionService.setSelectionCourante(controleur.obtenirVueMeuble(index));
+
+            // 🔥 Redessiner l'éditeur (si tu as un champ editorPanel)
+            if (editorPanel != null) {
+                editorPanel.repaint();
+            }
+
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Valeurs invalide(s). Utilisez des nombres (ex: 12.5).",
+                    "Erreur de saisie",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void appliquerModifsPiece() {
+        if (!(selectionCourante instanceof IVuePiece p)) {
+            JOptionPane.showMessageDialog(this,
+                    "Aucune pièce sélectionnée.",
+                    "Modification pièce",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        try {
+            double largeur = Double.parseDouble(txtPieceLargeur.getText().trim());
+            double longueur = Double.parseDouble(txtPieceLongueur.getText().trim());
+
+            if (largeur <= 0 || longueur <= 0) {
+                JOptionPane.showMessageDialog(this,
+                        "Les dimensions doivent être positives.",
+                        "Erreur",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            // ⚠ Attention : ton contrôleur prend (longueur, largeur)
+            controleur.definirPiece(longueur, largeur);
+
+            // On récupère la vue mise à jour
+            IVuePiece nouvelleVue = controleur.getPiece();
+            selectionService.setSelectionCourante(nouvelleVue);
+
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Valeurs invalide(s). Utilisez des nombres (ex: 120.0).",
+                    "Erreur de saisie",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+//    private void supprimerMeubleSelectionne() {
+//        if (!(selectionCourante instanceof IVueMeuble m)) {
+//            JOptionPane.showMessageDialog(this,
+//                    "Aucun meuble sélectionné.",
+//                    "Suppression meuble",
+//                    JOptionPane.WARNING_MESSAGE);
+//            return;
+//        }
+//
+//        // Chercher l'index du meuble dans le modèle
+//        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+//        int index = -1;
+//        for (int i = 0; i < meubles.size(); i++) {
+//            if (meubles.get(i) == m) {   // comparaison par référence
+//                index = i;
+//                break;
+//            }
+//        }
+//
+//        if (index < 0) {
+//            JOptionPane.showMessageDialog(this,
+//                    "Impossible de retrouver ce meuble dans le modèle.",
+//                    "Erreur",
+//                    JOptionPane.ERROR_MESSAGE);
+//            return;
+//        }
+//
+//        // Confirmation optionnelle
+//        int rep = JOptionPane.showConfirmDialog(
+//                this,
+//                "Supprimer ce meuble ?",
+//                "Confirmation",
+//                JOptionPane.YES_NO_OPTION
+//        );
+//        if (rep != JOptionPane.YES_OPTION) return;
+//
+//        // Suppression dans le modèle
+//        controleur.supprimerMeuble(index);
+//
+//        // Vider la sélection (panneau se reset)
+//        selectionService.setSelectionCourante(null);
+//    }
+
+    private void supprimerMeubleSelectionne() {
+        if (!(selectionCourante instanceof IVueMeuble m)) {
+            JOptionPane.showMessageDialog(this,
+                    "Aucun meuble sélectionné.",
+                    "Suppression meuble",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+        int index = meubles.indexOf(m);
+        if (index < 0) return;
+
+        int rep = JOptionPane.showConfirmDialog(
+                this,
+                "Supprimer ce meuble ?",
+                "Confirmation",
+                JOptionPane.YES_NO_OPTION
+        );
+        if (rep != JOptionPane.YES_OPTION) return;
+
+//        // 🔥 créer la commande AVANT de perdre les infos
+//        CommandeSupprimerMeuble cmd = null;
+//        if (gestionnaireAnnulation != null) {
+//            cmd = new CommandeSupprimerMeuble(controleur, m);
+//        }
+
+        // Suppression dans le modèle
+        controleur.supprimerMeuble(index);
+
+//        // enregistrer la commande
+//        if (cmd != null) {
+//            gestionnaireAnnulation.enregistrer(cmd);
+//        }
+
+        // Vider la sélection (panneau se reset)
+        selectionService.setSelectionCourante(null);
+
+        // 🔥 Redessiner l'éditeur
+        if (editorPanel != null) {
+            editorPanel.repaint();
+        }
+    }
+
+
 }
