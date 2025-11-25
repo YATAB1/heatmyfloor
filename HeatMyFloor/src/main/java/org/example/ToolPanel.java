@@ -74,6 +74,9 @@ public class ToolPanel extends JPanel {
         content.add(titleLabel);
         content.add(Box.createVerticalStrut(12));
 
+        content.add(createPieceSection());
+        content.add(Box.createVerticalStrut(10));
+
         content.add(new org.example.GUI.MeubleAddPanel(editorPanel));
         content.add(Box.createVerticalStrut(10));
 
@@ -93,6 +96,68 @@ public class ToolPanel extends JPanel {
     }
 
     /* ====================== Sections ====================== */
+
+    // ================== Section "Nouvelle pièce" ==================
+    private JPanel createPieceSection() {
+        JPanel p = titledBox("Nouvelle pièce (rectangulaire)");
+
+        // Longueur (X)
+        JPanel rowLong = rowWithLabel("Longueur (X)");
+        JSpinner spLongVal = spinner(12.0, 1.0, 500.0, 0.5);
+        JComboBox<String> cbLongUnit = unitCombo();      // Pouces / Pieds / cm
+        cbLongUnit.setSelectedItem("Pieds");             // par défaut : pieds
+        rowLong.add(pair(spLongVal, cbLongUnit), BorderLayout.EAST);
+        p.add(rowLong);
+        p.add(Box.createVerticalStrut(4));
+
+        // Largeur (Y)
+        JPanel rowLarg = rowWithLabel("Largeur (Y)");
+        JSpinner spLargVal = spinner(8.0, 1.0, 500.0, 0.5);
+        JComboBox<String> cbLargUnit = unitCombo();
+        cbLargUnit.setSelectedItem("Pieds");
+        rowLarg.add(pair(spLargVal, cbLargUnit), BorderLayout.EAST);
+        p.add(rowLarg);
+        p.add(Box.createVerticalStrut(8));
+
+        // Bouton : crée une NOUVELLE pièce et efface l'ancienne
+        JButton btCreer = primaryButton("Créer nouvelle pièce", () -> {
+            double longVal  = ((Number) spLongVal.getValue()).doubleValue();
+            double largVal  = ((Number) spLargVal.getValue()).doubleValue();
+            String longUnit = (String) cbLongUnit.getSelectedItem();
+            String largUnit = (String) cbLargUnit.getSelectedItem();
+
+            double longueurFt = toFeet(longVal, longUnit);
+            double largeurFt  = toFeet(largVal, largUnit);
+
+            if (longueurFt <= 0 || largeurFt <= 0) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Les dimensions doivent être > 0.",
+                        "Erreur",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }
+
+            // crée la nouvelle pièce (efface meubles + éléments, etc.)
+            editorPanel.nouvellePieceRectangulairePieds(longueurFt, largeurFt);
+        });
+        p.add(btCreer);
+
+        return p;
+    }
+
+    private double toFeet(double value, String unit) {
+        switch (unit) {
+            case "Pouces":
+                return value / 12.0;
+            case "cm":
+                return cmVersPouces(value) / 12.0;
+            case "Pieds":
+            default:
+                return value;
+        }
+    }
 
     /** Ajout d'un élément chauffant via le panneau (sans popup) */
     private JPanel createElementsAddSection() {
