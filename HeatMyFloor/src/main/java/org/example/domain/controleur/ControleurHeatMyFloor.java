@@ -7,10 +7,12 @@ import org.example.domain.models.projet.Projet;
 import org.example.domain.vue.IVueMeuble;
 import org.example.domain.vue.IVuePiece;
 import org.example.domain.models.meubles.Armoire;
+import org.example.domain.models.meubles.Placard;
 import org.example.domain.models.meubles.Douche;
 import org.example.domain.models.meubles.Toilette;
 import org.example.domain.models.meubles.Bain;
 import org.example.domain.models.meubles.Vanite;
+import org.example.domain.models.meubles.TypeMeuble;
 import org.example.domain.models.chauffants.ElementChauffantMur;
 import org.example.domain.models.piece.Unite;
 import static org.example.domain.models.piece.ConvertisseurImperial.*;
@@ -97,7 +99,9 @@ public class ControleurHeatMyFloor {
 
         projet.addMeuble(m);
         
-        if (m instanceof org.example.domain.models.meubles.MeubleAvecDrain && meubleAvecDrainParDefaut(type)) {
+        TypeMeuble typeEnum = TypeMeuble.fromString(type);
+        if (m instanceof org.example.domain.models.meubles.MeubleAvecDrain && 
+            typeEnum != null && typeEnum.aDesDrains()) {
             org.example.domain.models.meubles.MeubleAvecDrain mDrain = 
                 (org.example.domain.models.meubles.MeubleAvecDrain) m;
             double centreX = nx + largeur / 2.0;
@@ -110,7 +114,10 @@ public class ControleurHeatMyFloor {
 
     public IVueMeuble ajouterMeubleCentre(String type) {
         Piece p = requirePiece();
-        double[] dims = org.example.GUI.FormulaireAjoutMeuble.getDimensionsParDefaut(type);
+        TypeMeuble typeEnum = TypeMeuble.fromString(type);
+        double[] dims = typeEnum != null 
+            ? org.example.GUI.FormulaireAjoutMeuble.getDimensionsParDefaut(typeEnum)
+            : new double[]{24, 24};
         double largeur = dims[0];
         double longueur = dims[1];
 
@@ -118,13 +125,6 @@ public class ControleurHeatMyFloor {
         double y = clamp((p.getLargeur() - longueur) / 2.0, 0, Math.max(0, p.getLargeur() - longueur));
 
         return ajouterMeubleParType(type, x, y, largeur, longueur, Direction.Haut);
-    }
-    
-    private boolean meubleAvecDrainParDefaut(String type) {
-        return "Douche".equals(type) || 
-               "Bain".equals(type) || 
-               "Toilette".equals(type) || 
-               "Vanite".equals(type);
     }
 
     public List<IVueMeuble> listerMeubles() {
@@ -337,16 +337,23 @@ public class ControleurHeatMyFloor {
     private static Meuble creerMeubleParType(String type, double x, double y,
                                              double largeur, double longueur,
                                              Direction direction) {
-        switch (type) {
-            case "Armoire":
+        TypeMeuble typeEnum = TypeMeuble.fromString(type);
+        if (typeEnum == null) {
+            return null;
+        }
+        
+        switch (typeEnum) {
+            case Armoire:
                 return new Armoire(x, y, largeur, longueur, direction);
-            case "Douche":
+            case Placard:
+                return new Placard(x, y, largeur, longueur, direction);
+            case Douche:
                 return new Douche(x, y, largeur, longueur, direction);
-            case "Toilette":
+            case Toilette:
                 return new Toilette(x, y, largeur, longueur, direction);
-            case "Bain":
+            case Bain:
                 return new Bain(x, y, largeur, longueur, direction);
-            case "Vanite":
+            case Vanite:
                 return new Vanite(x, y, largeur, longueur, direction);
             default:
                 return null;
