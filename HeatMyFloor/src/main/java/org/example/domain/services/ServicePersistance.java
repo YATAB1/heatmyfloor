@@ -196,16 +196,24 @@ public class ServicePersistance {
 
     private static Meuble creerMeubleParType(String type, double x, double y, 
                                              double largeur, double longueur, Direction direction) {
-        switch (type) {
-            case "Armoire":
+        org.example.domain.models.meubles.TypeMeuble typeEnum = 
+            org.example.domain.models.meubles.TypeMeuble.fromString(type);
+        if (typeEnum == null) {
+            throw new IllegalArgumentException("Type de meuble inconnu: " + type);
+        }
+        
+        switch (typeEnum) {
+            case Armoire:
                 return new Armoire(x, y, largeur, longueur, direction);
-            case "Douche":
+            case Placard:
+                return new Placard(x, y, largeur, longueur, direction);
+            case Douche:
                 return new Douche(x, y, largeur, longueur, direction);
-            case "Toilette":
+            case Toilette:
                 return new Toilette(x, y, largeur, longueur, direction);
-            case "Bain":
+            case Bain:
                 return new Bain(x, y, largeur, longueur, direction);
-            case "Vanite":
+            case Vanite:
                 return new Vanite(x, y, largeur, longueur, direction);
             default:
                 throw new IllegalArgumentException("Type de meuble inconnu: " + type);

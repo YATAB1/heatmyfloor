@@ -1,13 +1,15 @@
 package org.example.GUI;
 
+import org.example.domain.models.meubles.TypeMeuble;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
 public class FormulaireAjoutMeuble extends JDialog {
 
-    private String typeSelectionne;
-    private JComboBox<String> typeCombo;
+    private TypeMeuble typeSelectionne;
+    private JComboBox<TypeMeuble> typeCombo;
 
     private JTextField txtLongueurPouces;
     private JTextField txtLargeurPouces;
@@ -35,8 +37,7 @@ public class FormulaireAjoutMeuble extends JDialog {
         gbc.insets = new Insets(5, 5, 5, 5);
         gbc.anchor = GridBagConstraints.WEST;
 
-        String[] typesMeubles = {"Armoire", "Douche", "Toilette", "Bain", "Vanite"};
-        typeCombo = new JComboBox<>(typesMeubles);
+        typeCombo = new JComboBox<>(TypeMeuble.values());
 
         // Ligne 1 : Type
         gbc.gridx = 0; gbc.gridy = 0;
@@ -67,11 +68,12 @@ public class FormulaireAjoutMeuble extends JDialog {
     }
 
     private void chargerDimensionsParDefaut() {
-        String type = (String) typeCombo.getSelectedItem();
-        double[] defaut = getDimensionsParDefaut(type);
-
-        txtLongueurPouces.setText(String.valueOf(defaut[0]));
-        txtLargeurPouces.setText(String.valueOf(defaut[1]));
+        TypeMeuble type = (TypeMeuble) typeCombo.getSelectedItem();
+        if (type != null) {
+            double[] defaut = getDimensionsParDefaut(type);
+            txtLongueurPouces.setText(String.valueOf(defaut[0]));
+            txtLargeurPouces.setText(String.valueOf(defaut[1]));
+        }
     }
 
     private JPanel createButtonPanel() {
@@ -81,13 +83,10 @@ public class FormulaireAjoutMeuble extends JDialog {
 
         okButton.addActionListener(e -> {
             try {
-                typeSelectionne = (String) typeCombo.getSelectedItem();
+                typeSelectionne = (TypeMeuble) typeCombo.getSelectedItem();
 
                 double longueur = Double.parseDouble(txtLongueurPouces.getText().trim());
                 double largeur  = Double.parseDouble(txtLargeurPouces.getText().trim());
-
-                System.out.println("Type: " + typeSelectionne);
-                System.out.println("Dimensions: " + longueur + " x " + largeur + " pouces");
 
                 dispose();
 
@@ -107,19 +106,28 @@ public class FormulaireAjoutMeuble extends JDialog {
         return buttonPanel;
     }
 
-    public String showDialog() {
+    public TypeMeuble showDialog() {
         setVisible(true);
         return typeSelectionne;
     }
 
-    public static double[] getDimensionsParDefaut(String type) {
-        switch (type) {
-            case "Armoire":  return new double[]{24, 18};
-            case "Douche":   return new double[]{36, 36};
-            case "Toilette": return new double[]{20, 28};
-            case "Bain":     return new double[]{60, 32};
-            case "Vanite":   return new double[]{24, 21};
-            default:         return new double[]{24, 24};
+    public static double[] getDimensionsParDefaut(TypeMeuble type) {
+        if (type == null) {
+            return new double[]{24, 24};
         }
+        switch (type) {
+            case Armoire:  return new double[]{24, 18};
+            case Placard:  return new double[]{24, 18};
+            case Douche:   return new double[]{36, 36};
+            case Toilette: return new double[]{20, 28};
+            case Bain:     return new double[]{60, 32};
+            case Vanite:   return new double[]{24, 21};
+            default:       return new double[]{24, 24};
+        }
+    }
+    
+    public static double[] getDimensionsParDefaut(String typeString) {
+        TypeMeuble type = TypeMeuble.fromString(typeString);
+        return getDimensionsParDefaut(type);
     }
 }

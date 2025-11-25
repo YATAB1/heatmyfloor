@@ -13,6 +13,10 @@ import org.example.domain.services.CommandeSupprimerMeuble;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 
 public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
@@ -45,8 +49,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     // Champs d'édition pour drain
     private JTextField txtDrainX;
     private JTextField txtDrainY;
-    private JButton btnAppliquerDrain;
-    private JButton btnSupprimerDrain;
 
     // Pour savoir quoi modifier quand on clique sur Appliquer
     private Object selectionCourante;
@@ -237,36 +239,42 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
         txtDrainX = new JTextField(8);
         txtDrainX.setHorizontalAlignment(JTextField.CENTER);
+        txtDrainX.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                appliquerModifsDrain();
+            }
+        });
+        txtDrainX.addActionListener(e -> appliquerModifsDrain());
 
         txtDrainY = new JTextField(8);
         txtDrainY.setHorizontalAlignment(JTextField.CENTER);
+        txtDrainY.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                appliquerModifsDrain();
+            }
+        });
+        txtDrainY.addActionListener(e -> appliquerModifsDrain());
 
         // X
         cd.gridx = 0; cd.gridy = rowD;
-        panelDrain.add(new JLabel("X (\") :"), cd);
+        JLabel labelDrainX = new JLabel("X (\") :");
+        labelDrainX.setToolTipText("Coordonnée X relative au coin supérieur gauche du meuble");
+        panelDrain.add(labelDrainX, cd);
         cd.gridx = 1;
+        txtDrainX.setToolTipText("Coordonnée X relative au coin supérieur gauche du meuble");
         panelDrain.add(txtDrainX, cd);
         rowD++;
 
         // Y
         cd.gridx = 0; cd.gridy = rowD;
-        panelDrain.add(new JLabel("Y (\") :"), cd);
+        JLabel labelDrainY = new JLabel("Y (\") :");
+        labelDrainY.setToolTipText("Coordonnée Y relative au coin supérieur gauche du meuble");
+        panelDrain.add(labelDrainY, cd);
         cd.gridx = 1;
+        txtDrainY.setToolTipText("Coordonnée Y relative au coin supérieur gauche du meuble");
         panelDrain.add(txtDrainY, cd);
-        rowD++;
-
-        // Bouton Appliquer drain
-        btnAppliquerDrain = new JButton("Appliquer au drain");
-        btnAppliquerDrain.addActionListener(e -> appliquerModifsDrain());
-        cd.gridx = 0; cd.gridy = rowD; cd.gridwidth = 2;
-        panelDrain.add(btnAppliquerDrain, cd);
-        rowD++;
-
-        // Bouton Supprimer drain
-        btnSupprimerDrain = new JButton("Supprimer le drain");
-        btnSupprimerDrain.addActionListener(e -> supprimerDrainSelectionne());
-        cd.gridx = 0; cd.gridy = rowD; cd.gridwidth = 2;
-        panelDrain.add(btnSupprimerDrain, cd);
 
         // Par défaut : tout caché
         panelMeuble.setVisible(false);
@@ -381,9 +389,13 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         ));
                         dimLabel.setText("Meuble parent : " + m.getType());
 
-                        // Remplir les champs
-                        txtDrainX.setText(String.format("%.2f", d.getX()));
-                        txtDrainY.setText(String.format("%.2f", d.getY()));
+                        // Remplir les champs avec coordonnées relatives au meuble
+                        double meubleX = m.getX();
+                        double meubleY = m.getY();
+                        double xRelatif = d.getX() - meubleX;
+                        double yRelatif = d.getY() - meubleY;
+                        txtDrainX.setText(String.format("%.2f", xRelatif));
+                        txtDrainY.setText(String.format("%.2f", yRelatif));
 
                         panelDrain.setVisible(true);
 
@@ -716,8 +728,9 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         }
 
         try {
-            double x = Double.parseDouble(txtDrainX.getText().trim().replace(',', '.'));
-            double y = Double.parseDouble(txtDrainY.getText().trim().replace(',', '.'));
+            // Les valeurs saisies sont relatives au meuble
+            double xRelatif = Double.parseDouble(txtDrainX.getText().trim().replace(',', '.'));
+            double yRelatif = Double.parseDouble(txtDrainY.getText().trim().replace(',', '.'));
 
             if (controleur != null) {
                 IVueMeuble m = controleur.obtenirVueMeuble(indexMeuble);
@@ -725,14 +738,20 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 double meubleY = m.getY();
                 double meubleLargeur = m.getLargeur();
                 double meubleLongueur = m.getLongueur();
-                if (x < meubleX || x > meubleX + meubleLargeur || 
-                    y < meubleY || y > meubleY + meubleLongueur) {
+                
+                // Vérifier que les coordonnées relatives sont dans les limites du meuble
+                if (xRelatif < 0 || xRelatif > meubleLargeur || 
+                    yRelatif < 0 || yRelatif > meubleLongueur) {
                     JOptionPane.showMessageDialog(this,
                             "Le drain doit rester dans les limites du meuble.",
                             "Erreur",
                             JOptionPane.ERROR_MESSAGE);
                     return;
                 }
+                
+                // Convertir en coordonnées absolues
+                double x = meubleX + xRelatif;
+                double y = meubleY + yRelatif;
 
                 // Récupérer l'ancienne position pour Undo (si nécessaire)
                 java.util.List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
@@ -769,64 +788,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this,
                     "Erreur lors de la modification du drain : " + ex.getMessage(),
-                    "Erreur",
-                    JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void supprimerDrainSelectionne() {
-        if (!(selectionCourante instanceof ControleurHeatMyFloor.ResultatRechercheDrain)) {
-            JOptionPane.showMessageDialog(this,
-                    "Aucun drain sélectionné.",
-                    "Suppression drain",
-                    JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        int indexMeuble = indexMeubleDrain;
-        int indexDrain = indexDrainPreserve;
-
-        if (indexMeuble < 0 || indexDrain < 0) {
-            JOptionPane.showMessageDialog(this,
-                    "Impossible de retrouver ce drain dans le modèle.",
-                    "Erreur",
-                    JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        try {
-            // Demander confirmation
-            int reponse = JOptionPane.showConfirmDialog(
-                    this,
-                    "Supprimer ce drain ?",
-                    "Confirmation",
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.QUESTION_MESSAGE
-            );
-
-            if (reponse != JOptionPane.YES_OPTION) {
-                return;
-            }
-
-            if (controleur != null) {
-                controleur.supprimerDrainMeuble(indexMeuble, indexDrain);
-
-                selectionCourante = null;
-                if (selectionService != null) {
-                    selectionService.clearSelection();
-                } else {
-                    onSelectionChanged(null);
-                }
-
-                // Redessiner l'éditeur
-                if (editorPanel != null) {
-                    editorPanel.repaint();
-                }
-            }
-
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this,
-                    "Erreur lors de la suppression du drain : " + ex.getMessage(),
                     "Erreur",
                     JOptionPane.ERROR_MESSAGE);
         }
