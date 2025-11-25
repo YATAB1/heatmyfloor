@@ -14,7 +14,7 @@ import org.example.domain.services.CommandeSupprimerMeuble;
 import javax.swing.*;
 import java.awt.*;
 
-public class PanneauEdition extends JPanel implements SelectionListener {
+public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
     private final SelectionService selectionService;
     private final ControleurHeatMyFloor controleur;
@@ -42,18 +42,30 @@ public class PanneauEdition extends JPanel implements SelectionListener {
     private JTextField txtPieceLongueur;
     private JButton btnAppliquerPiece;
 
+    // Champs d'édition pour drain
+    private JTextField txtDrainX;
+    private JTextField txtDrainY;
+    private JButton btnAppliquerDrain;
+    private JButton btnSupprimerDrain;
+
     // Pour savoir quoi modifier quand on clique sur Appliquer
     private Object selectionCourante;
+    
+    // Indices préservés pour les opérations (meuble, drain)
+    private int indexMeublePreserve = -1;
+    private int indexMeubleDrain = -1;  // index du meuble pour le drain
+    private int indexDrainPreserve = -1; // index du drain dans le meuble
 
-    // Panels qu’on va cacher/montrer
+    // Panels qu'on va cacher/montrer
     private JPanel panelMeuble;
     private JPanel panelPiece;
+    private JPanel panelDrain;
 
 
-    public PanneauEdition(SelectionService selectionService,
-                          ControleurHeatMyFloor controleur,
-                          EditorPanel editorPanel,
-                          GestionnaireAnnulation gestionnaireAnnulation) {
+    public SidePropertiesPanel(SelectionService selectionService,
+                               ControleurHeatMyFloor controleur,
+                               EditorPanel editorPanel,
+                               GestionnaireAnnulation gestionnaireAnnulation) {
         this.selectionService = selectionService;
         this.controleur = controleur;
         this.editorPanel = editorPanel;
@@ -61,7 +73,6 @@ public class PanneauEdition extends JPanel implements SelectionListener {
 
         initUI();
 
-        // 🔗 s'abonner aux changements de sélection
         this.selectionService.addListener(this);
     }
 
@@ -108,7 +119,7 @@ public class PanneauEdition extends JPanel implements SelectionListener {
         contenu.add(Box.createVerticalStrut(20));
 
         // ========= PANEL MEUBLE =========
-        panelMeuble = new JPanel();              // ⚠️ plus de "new JPanel()" local
+        panelMeuble = new JPanel();
         panelMeuble.setOpaque(false);
         panelMeuble.setLayout(new GridBagLayout());
         panelMeuble.setBorder(BorderFactory.createTitledBorder("Meuble sélectionné"));
@@ -168,7 +179,6 @@ public class PanneauEdition extends JPanel implements SelectionListener {
         panelMeuble.add(btnAppliquerMeuble, c);
         row++;
 
-        // ⭐ Bouton Supprimer meuble
         btnSupprimerMeuble = new JButton("Supprimer le meuble");
         btnSupprimerMeuble.addActionListener(e -> supprimerMeubleSelectionne());
         c.gridx = 0; c.gridy = row; c.gridwidth = 2;
@@ -212,14 +222,64 @@ public class PanneauEdition extends JPanel implements SelectionListener {
         cp.gridx = 0; cp.gridy = rowP; cp.gridwidth = 2;
         panelPiece.add(btnAppliquerPiece, cp);
 
+        // ========= PANEL DRAIN =========
+        panelDrain = new JPanel();
+        panelDrain.setOpaque(false);
+        panelDrain.setLayout(new GridBagLayout());
+        panelDrain.setBorder(BorderFactory.createTitledBorder("Drain sélectionné"));
+
+        GridBagConstraints cd = new GridBagConstraints();
+        cd.insets = new Insets(2, 2, 2, 2);
+        cd.anchor = GridBagConstraints.WEST;
+        cd.fill = GridBagConstraints.HORIZONTAL;
+        cd.weightx = 1.0;
+
+        int rowD = 0;
+
+        txtDrainX = new JTextField(8);
+        txtDrainX.setHorizontalAlignment(JTextField.CENTER);
+
+        txtDrainY = new JTextField(8);
+        txtDrainY.setHorizontalAlignment(JTextField.CENTER);
+
+        // X
+        cd.gridx = 0; cd.gridy = rowD;
+        panelDrain.add(new JLabel("X (\") :"), cd);
+        cd.gridx = 1;
+        panelDrain.add(txtDrainX, cd);
+        rowD++;
+
+        // Y
+        cd.gridx = 0; cd.gridy = rowD;
+        panelDrain.add(new JLabel("Y (\") :"), cd);
+        cd.gridx = 1;
+        panelDrain.add(txtDrainY, cd);
+        rowD++;
+
+        // Bouton Appliquer drain
+        btnAppliquerDrain = new JButton("Appliquer au drain");
+        btnAppliquerDrain.addActionListener(e -> appliquerModifsDrain());
+        cd.gridx = 0; cd.gridy = rowD; cd.gridwidth = 2;
+        panelDrain.add(btnAppliquerDrain, cd);
+        rowD++;
+
+        // Bouton Supprimer drain
+        btnSupprimerDrain = new JButton("Supprimer le drain");
+        btnSupprimerDrain.addActionListener(e -> supprimerDrainSelectionne());
+        cd.gridx = 0; cd.gridy = rowD; cd.gridwidth = 2;
+        panelDrain.add(btnSupprimerDrain, cd);
+
         // Par défaut : tout caché
         panelMeuble.setVisible(false);
         panelPiece.setVisible(false);
+        panelDrain.setVisible(false);
 
         // Assemblage
         contenu.add(panelMeuble);
         contenu.add(Box.createVerticalStrut(15));
         contenu.add(panelPiece);
+        contenu.add(Box.createVerticalStrut(15));
+        contenu.add(panelDrain);
 
         add(new JScrollPane(
                         contenu,
@@ -231,12 +291,19 @@ public class PanneauEdition extends JPanel implements SelectionListener {
     @Override
     public void onSelectionChanged(Object nouvelleSelection) {
 
-        // garder la sélection courante (pour Appliquer / Supprimer)
         this.selectionCourante = nouvelleSelection;
 
-        // D'abord : tout cacher
         if (panelMeuble != null) panelMeuble.setVisible(false);
         if (panelPiece != null) panelPiece.setVisible(false);
+        if (panelDrain != null) panelDrain.setVisible(false);
+        
+        if (nouvelleSelection == null || !(nouvelleSelection instanceof IVueMeuble)) {
+            indexMeublePreserve = -1;
+        }
+        if (nouvelleSelection == null || !(nouvelleSelection instanceof ControleurHeatMyFloor.ResultatRechercheDrain)) {
+            indexMeubleDrain = -1;
+            indexDrainPreserve = -1;
+        }
 
         if (nouvelleSelection == null) {
             titreSelectionLabel.setText("Sélection : aucune");
@@ -270,7 +337,11 @@ public class PanneauEdition extends JPanel implements SelectionListener {
             txtMeubleLargeur.setText(String.format("%.2f", m.getLargeur()));
             txtMeubleLongueur.setText(String.format("%.2f", m.getLongueur()));
 
-            panelMeuble.setVisible(true);  // 👈 on affiche la section meuble
+            indexMeublePreserve = (selectionService != null)
+                    ? selectionService.getIndexDansModele()
+                    : -1;
+
+            panelMeuble.setVisible(true);
 
             revalidate();
             repaint();
@@ -290,11 +361,48 @@ public class PanneauEdition extends JPanel implements SelectionListener {
             txtPieceLargeur.setText(String.format("%.2f", p.getLargeur()));
             txtPieceLongueur.setText(String.format("%.2f", p.getLongueur()));
 
-            panelPiece.setVisible(true);   // 👈 on affiche la section pièce
+            panelPiece.setVisible(true);
 
             revalidate();
             repaint();
             return;
+        }
+
+        // ====== Drain ======
+        if (nouvelleSelection instanceof ControleurHeatMyFloor.ResultatRechercheDrain resultatDrain) {
+            indexMeubleDrain = resultatDrain.indexMeuble;
+            indexDrainPreserve = resultatDrain.indexDrain;
+
+            // Récupérer les infos du drain
+            if (controleur != null) {
+                try {
+                    IVueMeuble m = controleur.obtenirVueMeuble(resultatDrain.indexMeuble);
+                    java.util.List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
+                    if (resultatDrain.indexDrain < drains.size()) {
+                        org.example.domain.models.meubles.Drain d = drains.get(resultatDrain.indexDrain);
+                        
+                        titreSelectionLabel.setText("Sélection : drain");
+                        typeLabel.setText("Type : drain");
+                        posLabel.setText(String.format(
+                                "Position : x=%.1f\", y=%.1f\"",
+                                d.getX(), d.getY()
+                        ));
+                        dimLabel.setText("Meuble parent : " + m.getType());
+
+                        // Remplir les champs
+                        txtDrainX.setText(String.format("%.2f", d.getX()));
+                        txtDrainY.setText(String.format("%.2f", d.getY()));
+
+                        panelDrain.setVisible(true);
+
+                        revalidate();
+                        repaint();
+                        return;
+                    }
+                } catch (Exception ex) {
+                    // Erreur lors de la récupération du drain
+                }
+            }
         }
 
         // ====== Autres types (zones, fil, thermostat...) ======
@@ -355,7 +463,6 @@ public class PanneauEdition extends JPanel implements SelectionListener {
 //            // Rafraîchir l'affichage de la sélection
 //            selectionService.setSelectionCourante(controleur.obtenirVueMeuble(index));
 //
-//            // 🔥 Redessiner l'éditeur (si tu as un champ editorPanel)
 //            if (editorPanel != null) {
 //                editorPanel.repaint();
 //            }
@@ -377,7 +484,6 @@ public class PanneauEdition extends JPanel implements SelectionListener {
             return;
         }
 
-        // ⬇⬇⬇ ON LIT L'INDEX QUI VIENT DU SelectionService
         int index = (selectionService != null)
                 ? selectionService.getIndexDansModele()
                 : -1;
@@ -507,7 +613,6 @@ public class PanneauEdition extends JPanel implements SelectionListener {
 //    }
 
     private void appliquerModifsPiece() {
-        // 1. Vérifier la sélection
         if (!(selectionCourante instanceof IVuePiece)) {
             JOptionPane.showMessageDialog(this,
                     "Aucune pièce sélectionnée.",
@@ -532,8 +637,6 @@ public class PanneauEdition extends JPanel implements SelectionListener {
                 return;
             }
 
-            // 4. Appliquer la modification à la pièce
-            // 👉 on passe par l'EditorPanel pour qu'il mette à jour ses champs internes
             if (editorPanel != null) {
                 editorPanel.setPieceDimensionsPouces(largeur, longueur);
             } else {
@@ -567,20 +670,25 @@ public class PanneauEdition extends JPanel implements SelectionListener {
             return;
         }
 
-        int index = (selectionService != null)
-                ? selectionService.getIndexDansModele()
-                : -1;
-
-
-//        // Retrouver l'index du meuble
-//        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
-//        int index = -1;
-//        for (int i = 0; i < meubles.size(); i++) {
-//            if (meubles.get(i) == m) {
-//                index = i;
-//                break;
-//            }
-//        }
+        int index = indexMeublePreserve;
+        if (index < 0 && selectionService != null) {
+            index = selectionService.getIndexDansModele();
+        }
+        
+        if (index < 0 && controleur != null) {
+            java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+            for (int i = 0; i < meubles.size(); i++) {
+                IVueMeuble meuble = meubles.get(i);
+                if (meuble.getType().equals(m.getType())
+                        && Math.abs(meuble.getX() - m.getX()) < 0.1
+                        && Math.abs(meuble.getY() - m.getY()) < 0.1
+                        && Math.abs(meuble.getLargeur() - m.getLargeur()) < 0.1
+                        && Math.abs(meuble.getLongueur() - m.getLongueur()) < 0.1) {
+                    index = i;
+                    break;
+                }
+            }
+        }
 
         if (index < 0) {
             JOptionPane.showMessageDialog(this,
@@ -590,20 +698,27 @@ public class PanneauEdition extends JPanel implements SelectionListener {
             return;
         }
 
-        // Commande Undo/Redo
+        CommandeSupprimerMeuble cmd = null;
         if (gestionnaireAnnulation != null) {
-            CommandeSupprimerMeuble cmd = new CommandeSupprimerMeuble(
-                    controleur,
-                    m   // vue du meuble à supprimer
-            );
-            // on laisse la commande faire la suppression dans son constructeur
-            gestionnaireAnnulation.enregistrer(cmd);
-        } else {
-            // Pas de gestionnaire → on supprime directement
-            controleur.supprimerMeuble(index);
+            cmd = new CommandeSupprimerMeuble(controleur, m);
         }
 
-        // Nettoyer la sélection + UI
+        if (controleur != null) {
+            try {
+                controleur.supprimerMeuble(index);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Erreur lors de la suppression : " + ex.getMessage(),
+                        "Erreur",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+        }
+
+        if (cmd != null && gestionnaireAnnulation != null) {
+            gestionnaireAnnulation.enregistrer(cmd);
+        }
+
         selectionCourante = null;
         if (selectionService != null) {
             selectionService.setSelectionCourante(null);
@@ -616,49 +731,141 @@ public class PanneauEdition extends JPanel implements SelectionListener {
         }
     }
 
+    private void appliquerModifsDrain() {
+        if (!(selectionCourante instanceof ControleurHeatMyFloor.ResultatRechercheDrain)) {
+            JOptionPane.showMessageDialog(this,
+                    "Aucun drain sélectionné.",
+                    "Modification drain",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
 
-//    private void supprimerMeubleSelectionne() {
-//        if (!(selectionCourante instanceof IVueMeuble m)) {
-//            JOptionPane.showMessageDialog(this,
-//                    "Aucun meuble sélectionné.",
-//                    "Suppression meuble",
-//                    JOptionPane.WARNING_MESSAGE);
-//            return;
-//        }
-//
-//        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
-//        int index = meubles.indexOf(m);
-//        if (index < 0) return;
-//
-//        int rep = JOptionPane.showConfirmDialog(
-//                this,
-//                "Supprimer ce meuble ?",
-//                "Confirmation",
-//                JOptionPane.YES_NO_OPTION
-//        );
-//        if (rep != JOptionPane.YES_OPTION) return;
-//
-////        // 🔥 créer la commande AVANT de perdre les infos
-////        CommandeSupprimerMeuble cmd = null;
-////        if (gestionnaireAnnulation != null) {
-////            cmd = new CommandeSupprimerMeuble(controleur, m);
-////        }
-//
-//        // Suppression dans le modèle
-//        controleur.supprimerMeuble(index);
-//
-////        // enregistrer la commande
-////        if (cmd != null) {
-////            gestionnaireAnnulation.enregistrer(cmd);
-////        }
-//
-//        // Vider la sélection (panneau se reset)
-//        selectionService.setSelectionCourante(null);
-//
-//        // 🔥 Redessiner l'éditeur
-//        if (editorPanel != null) {
-//            editorPanel.repaint();
-//        }
-//    }
+        int indexMeuble = indexMeubleDrain;
+        int indexDrain = indexDrainPreserve;
+
+        if (indexMeuble < 0 || indexDrain < 0) {
+            JOptionPane.showMessageDialog(this,
+                    "Impossible de retrouver ce drain dans le modèle.",
+                    "Erreur",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        try {
+            double x = Double.parseDouble(txtDrainX.getText().trim().replace(',', '.'));
+            double y = Double.parseDouble(txtDrainY.getText().trim().replace(',', '.'));
+
+            if (controleur != null) {
+                IVueMeuble m = controleur.obtenirVueMeuble(indexMeuble);
+                double meubleX = m.getX();
+                double meubleY = m.getY();
+                double meubleLargeur = m.getLargeur();
+                double meubleLongueur = m.getLongueur();
+                if (x < meubleX || x > meubleX + meubleLargeur || 
+                    y < meubleY || y > meubleY + meubleLongueur) {
+                    JOptionPane.showMessageDialog(this,
+                            "Le drain doit rester dans les limites du meuble.",
+                            "Erreur",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+
+                // Récupérer l'ancienne position pour Undo (si nécessaire)
+                java.util.List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
+                double oldX = 0, oldY = 0;
+                if (indexDrain < drains.size()) {
+                    org.example.domain.models.meubles.Drain oldDrain = drains.get(indexDrain);
+                    oldX = oldDrain.getX();
+                    oldY = oldDrain.getY();
+                }
+
+                // Appliquer le déplacement
+                controleur.deplacerDrainMeuble(indexMeuble, indexDrain, x, y);
+
+                // Rafraîchir la sélection
+                ControleurHeatMyFloor.ResultatRechercheDrain nouveauResultat =
+                        new ControleurHeatMyFloor.ResultatRechercheDrain(indexMeuble, indexDrain);
+                if (selectionService != null) {
+                    selectionService.setSelectionCourante(nouveauResultat);
+                } else {
+                    onSelectionChanged(nouveauResultat);
+                }
+
+                // Redessiner l'éditeur
+                if (editorPanel != null) {
+                    editorPanel.repaint();
+                }
+            }
+
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Valeurs invalide(s). Utilisez des nombres (ex : 12.5).",
+                    "Erreur de saisie",
+                    JOptionPane.ERROR_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Erreur lors de la modification du drain : " + ex.getMessage(),
+                    "Erreur",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void supprimerDrainSelectionne() {
+        if (!(selectionCourante instanceof ControleurHeatMyFloor.ResultatRechercheDrain)) {
+            JOptionPane.showMessageDialog(this,
+                    "Aucun drain sélectionné.",
+                    "Suppression drain",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int indexMeuble = indexMeubleDrain;
+        int indexDrain = indexDrainPreserve;
+
+        if (indexMeuble < 0 || indexDrain < 0) {
+            JOptionPane.showMessageDialog(this,
+                    "Impossible de retrouver ce drain dans le modèle.",
+                    "Erreur",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        try {
+            // Demander confirmation
+            int reponse = JOptionPane.showConfirmDialog(
+                    this,
+                    "Supprimer ce drain ?",
+                    "Confirmation",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.QUESTION_MESSAGE
+            );
+
+            if (reponse != JOptionPane.YES_OPTION) {
+                return;
+            }
+
+            if (controleur != null) {
+                controleur.supprimerDrainMeuble(indexMeuble, indexDrain);
+
+                selectionCourante = null;
+                if (selectionService != null) {
+                    selectionService.clearSelection();
+                } else {
+                    onSelectionChanged(null);
+                }
+
+                // Redessiner l'éditeur
+                if (editorPanel != null) {
+                    editorPanel.repaint();
+                }
+            }
+
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Erreur lors de la suppression du drain : " + ex.getMessage(),
+                    "Erreur",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
 
 }

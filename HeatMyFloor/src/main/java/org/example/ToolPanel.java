@@ -248,7 +248,6 @@ public class ToolPanel extends JPanel {
         selectionElem.add(depRow);
         selectionElem.add(Box.createVerticalStrut(4));
 
-        // 🔥 Choix du mur pour l’élément sélectionné
         JPanel murRow = rowWithLabel("Mur");
         cbSelMur = new JComboBox<>(new String[]{
                 "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"

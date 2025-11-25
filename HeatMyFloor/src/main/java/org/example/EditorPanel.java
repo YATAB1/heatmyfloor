@@ -181,6 +181,10 @@ public class EditorPanel extends JPanel {
                         if ("delete".equals(outilActif)) {
                             try {
                                 controleur.supprimerDrainMeuble(resultatDrain.indexMeuble, resultatDrain.indexDrain);
+                                drainSelectionne = null;
+                                if (selectionService != null) {
+                                    selectionService.clearSelection();
+                                }
                                 repaint();
                             } catch (Exception ex) {
                                 JOptionPane.showMessageDialog(EditorPanel.this,
@@ -191,6 +195,11 @@ public class EditorPanel extends JPanel {
                         else {
                             drainSelectionne = resultatDrain;
                             drainEnDeplacement = resultatDrain;
+                            if (selectionService != null) {
+                                selectionService.setSelectionCourante(resultatDrain);
+                            }
+                            setMeubleSelectionIndex(-1);
+                            setElementSelectionIndex(-1);
                             IVueMeuble m = controleur.obtenirVueMeuble(resultatDrain.indexMeuble);
                             java.util.List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
                             if (resultatDrain.indexDrain < drains.size()) {
@@ -209,6 +218,11 @@ public class EditorPanel extends JPanel {
                             setElementSelectionIndex(indexElem);
                             // on enlève la sélection de meuble éventuelle
                             setMeubleSelectionIndex(-1);
+                            // on enlève la sélection de drain éventuelle
+                            drainSelectionne = null;
+                            if (selectionService != null && selectionService.getSelectionCourante() instanceof ControleurHeatMyFloor.ResultatRechercheDrain) {
+                                selectionService.clearSelection();
+                            }
 
                             if ("delete".equals(outilActif)) {
                                 try {
@@ -236,14 +250,15 @@ public class EditorPanel extends JPanel {
 
                                 IVueMeuble m = controleur.obtenirVueMeuble(index);
 
-                                // sélection logique (panneau de droite)
                                 if (selectionService != null) {
-                                    selectionService.setSelectionCourante(m);
+                                    selectionService.setSelectionAvecIndex(m, index);
                                 }
                                 // sélection visuelle
                                 setMeubleSelectionIndex(index);
-                                // plus d’élément chauffant sélectionné
+                                // plus d'élément chauffant sélectionné
                                 setElementSelectionIndex(-1);
+                                // on enlève la sélection de drain éventuelle
+                                drainSelectionne = null;
 
                                 if ("delete".equals(outilActif)) {
 
@@ -270,6 +285,9 @@ public class EditorPanel extends JPanel {
                                 drainSelectionne = null;
                                 setElementSelectionIndex(-1);
                                 setMeubleSelectionIndex(-1);
+                                if (selectionService != null && selectionService.getSelectionCourante() instanceof ControleurHeatMyFloor.ResultatRechercheDrain) {
+                                    selectionService.clearSelection();
+                                }
                                 repaint();
 
                                 Rectangle rectPiece = pieceRectPixels();

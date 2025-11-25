@@ -80,13 +80,13 @@ public class App {
         toolPanel = new ToolPanel(editorPanel);
 
         // Panneau de droite (infos de sélection)
-        PanneauEdition panneauEdition = new PanneauEdition(selectionService, controleur,editorPanel,gestionnaireAnnulation);
+        SidePropertiesPanel sidePropertiesPanel = new SidePropertiesPanel(selectionService, controleur,editorPanel,gestionnaireAnnulation);
 
         JPanel mainPanel = new JPanel(new BorderLayout());
 
         mainPanel.add(toolPanel, BorderLayout.WEST);
         mainPanel.add(editorPanel, BorderLayout.CENTER);
-        mainPanel.add(panneauEdition, BorderLayout.EAST);
+        mainPanel.add(sidePropertiesPanel, BorderLayout.EAST);
         contentPanel.add(mainPanel, BorderLayout.CENTER);
 
         frame.add(contentPanel);

@@ -190,10 +190,6 @@ public class ControleurHeatMyFloor {
 
     public void supprimerMeuble(int index) {
         Meuble m = requireMeuble(index);
-        // Vérifier si le meuble a des drains - si oui, on ne peut pas le supprimer
-        if (m.aDesDrains()) {
-            throw new IllegalStateException("Impossible de supprimer un meuble qui possède des drains.");
-        }
         projet.removeMeuble(index);
     }
 
