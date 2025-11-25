@@ -50,9 +50,8 @@ public class ToolPanel extends JPanel {
     public ToolPanel(EditorPanel editorPanel) {
         this.editorPanel = editorPanel;
 
-        // ====== ToolPanel -> intègre son propre JScrollPane ======
         setLayout(new BorderLayout());
-        setPreferredSize(new Dimension(320, 600)); // largeur confortable; hauteur scrollée
+        setPreferredSize(new Dimension(320, 600));
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -68,18 +67,15 @@ public class ToolPanel extends JPanel {
         scroller.getVerticalScrollBar().setUnitIncrement(16);
         add(scroller, BorderLayout.CENTER);
 
-        // ====== Titre ======
         JLabel titleLabel = new JLabel("Outils");
         titleLabel.setFont(new Font("Arial", Font.BOLD, 18));
         titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         content.add(titleLabel);
         content.add(Box.createVerticalStrut(12));
 
-        // ====== Sections ======
         content.add(createPieceSection());
         content.add(Box.createVerticalStrut(10));
 
-        // Panneau d'ajout de meubles (séparé pour éviter les conflits)
         content.add(new org.example.GUI.MeubleAddPanel(editorPanel));
         content.add(Box.createVerticalStrut(10));
 
@@ -92,10 +88,9 @@ public class ToolPanel extends JPanel {
 
         content.add(Box.createVerticalGlue());
 
-        // Écoute la sélection d’élément chauffant (existe déjà dans ton EditorPanel)
+        // Synchronisation avec la sélection d’élément chauffant dans l’EditorPanel
         editorPanel.addElementSelectionListener(idx -> refreshSelectionUI());
 
-        // Premier rafraîchissement
         refreshSelectionUI();
     }
 
@@ -127,8 +122,6 @@ public class ToolPanel extends JPanel {
         p.add(rowL);
         return p;
     }
-
-    // Méthode createSection supprimée - remplacée par MeubleAddPanel
 
     /** Ajout d’un élément chauffant via le panneau (sans popup) */
     private JPanel createElementsAddSection() {
@@ -184,6 +177,14 @@ public class ToolPanel extends JPanel {
             ControleurHeatMyFloor c = editorPanel.getControleur();
             if (c != null) {
                 c.ajouterElementChauffantPouces(indexMur, offsetPouces, longueurPouces, profondeurPouces);
+
+                // sélectionner automatiquement le dernier élément ajouté
+                java.util.List<IVueElementChauffant> vues = c.listerElementsChauffants();
+                int newIndex = vues.size() - 1;
+                if (newIndex >= 0) {
+                    editorPanel.setElementSelectionIndex(newIndex);
+                }
+
                 editorPanel.repaint();
             }
         } catch (Exception ex) {
@@ -202,7 +203,7 @@ public class ToolPanel extends JPanel {
         selectionEmpty.setBackground(Color.WHITE);
         selectionEmpty.add(lab);
 
-        // Meuble
+        // Meuble (actuellement non utilisé, mais prêt si besoin)
         selectionMeuble.setLayout(new BoxLayout(selectionMeuble, BoxLayout.Y_AXIS));
         selectionMeuble.setBorder(titledBorder("Sélection — Meuble (pouces)"));
         selectionMeuble.setBackground(Color.WHITE);
@@ -254,7 +255,6 @@ public class ToolPanel extends JPanel {
         eBtns.add(btElemDelete);
         selectionElem.add(eBtns);
 
-        // Cartes
         selectionPanel.add(selectionEmpty,  "empty");
         selectionPanel.add(selectionMeuble, "meuble");
         selectionPanel.add(selectionElem,   "elem");
@@ -267,7 +267,6 @@ public class ToolPanel extends JPanel {
             return;
         }
 
-        // Priorité : élément chauffant sélectionné
         int eIdx = editorPanel.getElementSelectionneIndex();
         if (eIdx >= 0) {
             try {
@@ -283,14 +282,11 @@ public class ToolPanel extends JPanel {
             return;
         }
 
-        // Si l’EditorPanel expose plus tard un getter de sélection meuble,
-        // on peut le brancher ici. En attendant, on affiche "empty".
         selectionCards.show(selectionPanel, "empty");
     }
 
     private void appliquerMeuble() {
-        // Si tu ajoutes getMeubleSelectionneIndex() dans EditorPanel, remplace -1 par sa valeur.
-        int idx = -1;
+        int idx = -1; // non branché actuellement
         if (idx < 0) { selectionCards.show(selectionPanel, "empty"); return; }
 
         try {
@@ -308,7 +304,7 @@ public class ToolPanel extends JPanel {
     }
 
     private void supprimerMeuble() {
-        int idx = -1; // idem: à remplacer si tu exposes la sélection meuble
+        int idx = -1; // non branché actuellement
         if (idx < 0) { selectionCards.show(selectionPanel, "empty"); return; }
 
         try {
@@ -355,6 +351,8 @@ public class ToolPanel extends JPanel {
             ControleurHeatMyFloor c = editorPanel.getControleur();
             if (c != null) {
                 c.supprimerElementChauffant(idx);
+                // on nettoie la sélection côté panneau de dessin
+                editorPanel.setElementSelectionIndex(-1);
                 editorPanel.repaint();
             }
         } catch (Exception ex) {
