@@ -1,11 +1,15 @@
 package org.example;
 
 import org.example.domain.controleur.ControleurHeatMyFloor;
-import org.example.domain.services.CommandeSupprimerMeuble;
 import org.example.domain.services.SelectionListener;
 import org.example.domain.services.SelectionService;
 import org.example.domain.vue.IVueMeuble;
 import org.example.domain.vue.IVuePiece;
+
+import org.example.domain.services.GestionnaireAnnulation;
+import org.example.domain.services.CommandeDeplacerMeuble;
+import org.example.domain.services.CommandeRedimmensionnerMeuble;
+import org.example.domain.services.CommandeSupprimerMeuble;
 
 import javax.swing.*;
 import java.awt.*;
@@ -14,6 +18,8 @@ public class PanneauEdition extends JPanel implements SelectionListener {
 
     private final SelectionService selectionService;
     private final ControleurHeatMyFloor controleur;
+
+    private final GestionnaireAnnulation gestionnaireAnnulation;
 
     private final EditorPanel editorPanel;
 
@@ -46,10 +52,12 @@ public class PanneauEdition extends JPanel implements SelectionListener {
 
     public PanneauEdition(SelectionService selectionService,
                           ControleurHeatMyFloor controleur,
-                          EditorPanel editorPanel) {
+                          EditorPanel editorPanel,
+                          GestionnaireAnnulation gestionnaireAnnulation) {
         this.selectionService = selectionService;
         this.controleur = controleur;
         this.editorPanel = editorPanel;
+        this.gestionnaireAnnulation = gestionnaireAnnulation;
 
         initUI();
 
@@ -299,6 +307,67 @@ public class PanneauEdition extends JPanel implements SelectionListener {
         repaint();
     }
 
+//    private void appliquerModifsMeuble() {
+//        if (!(selectionCourante instanceof IVueMeuble m)) {
+//            JOptionPane.showMessageDialog(this,
+//                    "Aucun meuble sélectionné.",
+//                    "Modification meuble",
+//                    JOptionPane.WARNING_MESSAGE);
+//            return;
+//        }
+//
+//        try {
+//            double x = Double.parseDouble(txtMeubleX.getText().trim().replace(',', '.'));
+//            double y = Double.parseDouble(txtMeubleY.getText().trim().replace(',', '.'));
+//            double largeur = Double.parseDouble(txtMeubleLargeur.getText().trim().replace(',', '.'));
+//            double longueur = Double.parseDouble(txtMeubleLongueur.getText().trim().replace(',', '.'));
+//
+//            if (largeur <= 0 || longueur <= 0) {
+//                JOptionPane.showMessageDialog(this,
+//                        "Les dimensions doivent être positives.",
+//                        "Erreur",
+//                        JOptionPane.ERROR_MESSAGE);
+//                return;
+//            }
+//
+//            // Trouver l'index du meuble dans le contrôleur
+//            java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+//            int index = -1;
+//            for (int i = 0; i < meubles.size(); i++) {
+//                if (meubles.get(i) == m) { // on compare la référence
+//                    index = i;
+//                    break;
+//                }
+//            }
+//
+//            if (index < 0) {
+//                JOptionPane.showMessageDialog(this,
+//                        "Impossible de retrouver ce meuble dans le modèle.",
+//                        "Erreur",
+//                        JOptionPane.ERROR_MESSAGE);
+//                return;
+//            }
+//
+//            // Appliquer les modifications
+//            controleur.deplacerMeuble(index, x, y);
+//            controleur.redimensionnerMeuble(index, largeur, longueur);
+//
+//            // Rafraîchir l'affichage de la sélection
+//            selectionService.setSelectionCourante(controleur.obtenirVueMeuble(index));
+//
+//            // 🔥 Redessiner l'éditeur (si tu as un champ editorPanel)
+//            if (editorPanel != null) {
+//                editorPanel.repaint();
+//            }
+//
+//        } catch (NumberFormatException ex) {
+//            JOptionPane.showMessageDialog(this,
+//                    "Valeurs invalide(s). Utilisez des nombres (ex: 12.5).",
+//                    "Erreur de saisie",
+//                    JOptionPane.ERROR_MESSAGE);
+//        }
+//    }
+
     private void appliquerModifsMeuble() {
         if (!(selectionCourante instanceof IVueMeuble m)) {
             JOptionPane.showMessageDialog(this,
@@ -307,6 +376,11 @@ public class PanneauEdition extends JPanel implements SelectionListener {
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
+
+        // ⬇⬇⬇ ON LIT L'INDEX QUI VIENT DU SelectionService
+        int index = (selectionService != null)
+                ? selectionService.getIndexDansModele()
+                : -1;
 
         try {
             double x = Double.parseDouble(txtMeubleX.getText().trim().replace(',', '.'));
@@ -322,15 +396,21 @@ public class PanneauEdition extends JPanel implements SelectionListener {
                 return;
             }
 
-            // Trouver l'index du meuble dans le contrôleur
-            java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
-            int index = -1;
-            for (int i = 0; i < meubles.size(); i++) {
-                if (meubles.get(i) == m) { // on compare la référence
-                    index = i;
-                    break;
-                }
-            }
+            // Anciennes valeurs AVANT modif (pour Undo)
+            double oldX        = m.getX();
+            double oldY        = m.getY();
+            double oldLargeur  = m.getLargeur();
+            double oldLongueur = m.getLongueur();
+
+//            // Trouver l'index du meuble dans le contrôleur
+//            java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+//            int index = -1;
+//            for (int i = 0; i < meubles.size(); i++) {
+//                if (meubles.get(i) == m) { // comparaison par référence
+//                    index = i;
+//                    break;
+//                }
+//            }
 
             if (index < 0) {
                 JOptionPane.showMessageDialog(this,
@@ -340,28 +420,95 @@ public class PanneauEdition extends JPanel implements SelectionListener {
                 return;
             }
 
-            // Appliquer les modifications
+            // Appliquer la nouvelle position + taille
             controleur.deplacerMeuble(index, x, y);
             controleur.redimensionnerMeuble(index, largeur, longueur);
 
-            // Rafraîchir l'affichage de la sélection
-            selectionService.setSelectionCourante(controleur.obtenirVueMeuble(index));
+            // Enregistrer les commandes pour Undo/Redo
+            if (gestionnaireAnnulation != null) {
+                boolean posChange = (x != oldX || y != oldY);
+                boolean tailleChange = (largeur != oldLargeur || longueur != oldLongueur);
 
-            // 🔥 Redessiner l'éditeur (si tu as un champ editorPanel)
+                if (posChange) {
+                    CommandeDeplacerMeuble cmdDep = new CommandeDeplacerMeuble(
+                            controleur, index,
+                            oldX, oldY,
+                            x, y
+                    );
+                    gestionnaireAnnulation.enregistrer(cmdDep);
+                }
+
+                if (tailleChange) {
+                    CommandeRedimmensionnerMeuble cmdRedim = new CommandeRedimmensionnerMeuble(
+                            controleur, index,
+                            oldLargeur, oldLongueur,
+                            largeur, longueur
+                    );
+                    gestionnaireAnnulation.enregistrer(cmdRedim);
+                }
+            }
+
+            // Rafraîchir la sélection (la vue peut avoir été recalculée)
+            IVueMeuble vueMaj = controleur.obtenirVueMeuble(index);
+            if (selectionService != null) {
+                selectionService.setSelectionCourante(vueMaj);
+            } else {
+                onSelectionChanged(vueMaj);
+            }
+
+            // Redessiner l'éditeur
             if (editorPanel != null) {
                 editorPanel.repaint();
             }
 
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this,
-                    "Valeurs invalide(s). Utilisez des nombres (ex: 12.5).",
+                    "Valeurs invalide(s). Utilisez des nombres (ex : 12.5).",
                     "Erreur de saisie",
                     JOptionPane.ERROR_MESSAGE);
         }
     }
 
+
+//    private void appliquerModifsPiece() {
+//        if (!(selectionCourante instanceof IVuePiece p)) {
+//            JOptionPane.showMessageDialog(this,
+//                    "Aucune pièce sélectionnée.",
+//                    "Modification pièce",
+//                    JOptionPane.WARNING_MESSAGE);
+//            return;
+//        }
+//
+//        try {
+//            double largeur = Double.parseDouble(txtPieceLargeur.getText().trim());
+//            double longueur = Double.parseDouble(txtPieceLongueur.getText().trim());
+//
+//            if (largeur <= 0 || longueur <= 0) {
+//                JOptionPane.showMessageDialog(this,
+//                        "Les dimensions doivent être positives.",
+//                        "Erreur",
+//                        JOptionPane.ERROR_MESSAGE);
+//                return;
+//            }
+//
+//            // ⚠ Attention : ton contrôleur prend (longueur, largeur)
+//            controleur.definirPiece(longueur, largeur);
+//
+//            // On récupère la vue mise à jour
+//            IVuePiece nouvelleVue = controleur.getPiece();
+//            selectionService.setSelectionCourante(nouvelleVue);
+//
+//        } catch (NumberFormatException ex) {
+//            JOptionPane.showMessageDialog(this,
+//                    "Valeurs invalide(s). Utilisez des nombres (ex: 120.0).",
+//                    "Erreur de saisie",
+//                    JOptionPane.ERROR_MESSAGE);
+//        }
+//    }
+
     private void appliquerModifsPiece() {
-        if (!(selectionCourante instanceof IVuePiece p)) {
+        // 1. Vérifier la sélection
+        if (!(selectionCourante instanceof IVuePiece)) {
             JOptionPane.showMessageDialog(this,
                     "Aucune pièce sélectionnée.",
                     "Modification pièce",
@@ -370,9 +517,13 @@ public class PanneauEdition extends JPanel implements SelectionListener {
         }
 
         try {
-            double largeur = Double.parseDouble(txtPieceLargeur.getText().trim());
-            double longueur = Double.parseDouble(txtPieceLongueur.getText().trim());
+            // 2. Lire les valeurs saisies
+            double largeur = Double.parseDouble(
+                    txtPieceLargeur.getText().trim().replace(',', '.'));
+            double longueur = Double.parseDouble(
+                    txtPieceLongueur.getText().trim().replace(',', '.'));
 
+            // 3. Validation
             if (largeur <= 0 || longueur <= 0) {
                 JOptionPane.showMessageDialog(this,
                         "Les dimensions doivent être positives.",
@@ -381,63 +532,31 @@ public class PanneauEdition extends JPanel implements SelectionListener {
                 return;
             }
 
-            // ⚠ Attention : ton contrôleur prend (longueur, largeur)
-            controleur.definirPiece(longueur, largeur);
+            // 4. Appliquer la modification à la pièce
+            // 👉 on passe par l'EditorPanel pour qu'il mette à jour ses champs internes
+            if (editorPanel != null) {
+                editorPanel.setPieceDimensionsPouces(largeur, longueur);
+            } else {
+                // fallback si jamais editorPanel est null
+                controleur.definirPiece(longueur, largeur); // attention à l'ordre !
+            }
 
-            // On récupère la vue mise à jour
+            // 5. Rafraîchir la vue de la pièce et le panneau
             IVuePiece nouvelleVue = controleur.getPiece();
-            selectionService.setSelectionCourante(nouvelleVue);
+            if (selectionService != null) {
+                selectionService.setSelectionCourante(nouvelleVue);
+            } else {
+                // si pas de SelectionService, on peut appeler directement onSelectionChanged
+                onSelectionChanged(nouvelleVue);
+            }
 
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this,
-                    "Valeurs invalide(s). Utilisez des nombres (ex: 120.0).",
+                    "Valeurs invalides. Utilisez des nombres (ex : 120.0).",
                     "Erreur de saisie",
                     JOptionPane.ERROR_MESSAGE);
         }
     }
-
-//    private void supprimerMeubleSelectionne() {
-//        if (!(selectionCourante instanceof IVueMeuble m)) {
-//            JOptionPane.showMessageDialog(this,
-//                    "Aucun meuble sélectionné.",
-//                    "Suppression meuble",
-//                    JOptionPane.WARNING_MESSAGE);
-//            return;
-//        }
-//
-//        // Chercher l'index du meuble dans le modèle
-//        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
-//        int index = -1;
-//        for (int i = 0; i < meubles.size(); i++) {
-//            if (meubles.get(i) == m) {   // comparaison par référence
-//                index = i;
-//                break;
-//            }
-//        }
-//
-//        if (index < 0) {
-//            JOptionPane.showMessageDialog(this,
-//                    "Impossible de retrouver ce meuble dans le modèle.",
-//                    "Erreur",
-//                    JOptionPane.ERROR_MESSAGE);
-//            return;
-//        }
-//
-//        // Confirmation optionnelle
-//        int rep = JOptionPane.showConfirmDialog(
-//                this,
-//                "Supprimer ce meuble ?",
-//                "Confirmation",
-//                JOptionPane.YES_NO_OPTION
-//        );
-//        if (rep != JOptionPane.YES_OPTION) return;
-//
-//        // Suppression dans le modèle
-//        controleur.supprimerMeuble(index);
-//
-//        // Vider la sélection (panneau se reset)
-//        selectionService.setSelectionCourante(null);
-//    }
 
     private void supprimerMeubleSelectionne() {
         if (!(selectionCourante instanceof IVueMeuble m)) {
@@ -448,40 +567,98 @@ public class PanneauEdition extends JPanel implements SelectionListener {
             return;
         }
 
-        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
-        int index = meubles.indexOf(m);
-        if (index < 0) return;
+        int index = (selectionService != null)
+                ? selectionService.getIndexDansModele()
+                : -1;
 
-        int rep = JOptionPane.showConfirmDialog(
-                this,
-                "Supprimer ce meuble ?",
-                "Confirmation",
-                JOptionPane.YES_NO_OPTION
-        );
-        if (rep != JOptionPane.YES_OPTION) return;
 
-//        // 🔥 créer la commande AVANT de perdre les infos
-//        CommandeSupprimerMeuble cmd = null;
-//        if (gestionnaireAnnulation != null) {
-//            cmd = new CommandeSupprimerMeuble(controleur, m);
+//        // Retrouver l'index du meuble
+//        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+//        int index = -1;
+//        for (int i = 0; i < meubles.size(); i++) {
+//            if (meubles.get(i) == m) {
+//                index = i;
+//                break;
+//            }
 //        }
 
-        // Suppression dans le modèle
-        controleur.supprimerMeuble(index);
+        if (index < 0) {
+            JOptionPane.showMessageDialog(this,
+                    "Impossible de retrouver ce meuble dans le modèle.",
+                    "Erreur",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
 
-//        // enregistrer la commande
-//        if (cmd != null) {
-//            gestionnaireAnnulation.enregistrer(cmd);
-//        }
+        // Commande Undo/Redo
+        if (gestionnaireAnnulation != null) {
+            CommandeSupprimerMeuble cmd = new CommandeSupprimerMeuble(
+                    controleur,
+                    m   // vue du meuble à supprimer
+            );
+            // on laisse la commande faire la suppression dans son constructeur
+            gestionnaireAnnulation.enregistrer(cmd);
+        } else {
+            // Pas de gestionnaire → on supprime directement
+            controleur.supprimerMeuble(index);
+        }
 
-        // Vider la sélection (panneau se reset)
-        selectionService.setSelectionCourante(null);
+        // Nettoyer la sélection + UI
+        selectionCourante = null;
+        if (selectionService != null) {
+            selectionService.setSelectionCourante(null);
+        } else {
+            onSelectionChanged(null);
+        }
 
-        // 🔥 Redessiner l'éditeur
         if (editorPanel != null) {
             editorPanel.repaint();
         }
     }
 
+
+//    private void supprimerMeubleSelectionne() {
+//        if (!(selectionCourante instanceof IVueMeuble m)) {
+//            JOptionPane.showMessageDialog(this,
+//                    "Aucun meuble sélectionné.",
+//                    "Suppression meuble",
+//                    JOptionPane.WARNING_MESSAGE);
+//            return;
+//        }
+//
+//        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+//        int index = meubles.indexOf(m);
+//        if (index < 0) return;
+//
+//        int rep = JOptionPane.showConfirmDialog(
+//                this,
+//                "Supprimer ce meuble ?",
+//                "Confirmation",
+//                JOptionPane.YES_NO_OPTION
+//        );
+//        if (rep != JOptionPane.YES_OPTION) return;
+//
+////        // 🔥 créer la commande AVANT de perdre les infos
+////        CommandeSupprimerMeuble cmd = null;
+////        if (gestionnaireAnnulation != null) {
+////            cmd = new CommandeSupprimerMeuble(controleur, m);
+////        }
+//
+//        // Suppression dans le modèle
+//        controleur.supprimerMeuble(index);
+//
+////        // enregistrer la commande
+////        if (cmd != null) {
+////            gestionnaireAnnulation.enregistrer(cmd);
+////        }
+//
+//        // Vider la sélection (panneau se reset)
+//        selectionService.setSelectionCourante(null);
+//
+//        // 🔥 Redessiner l'éditeur
+//        if (editorPanel != null) {
+//            editorPanel.repaint();
+//        }
+//    }
 
 }

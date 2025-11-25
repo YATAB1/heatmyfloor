@@ -163,7 +163,8 @@ public class EditorPanel extends JPanel {
                         lastPanX = e.getX();
                         lastPanY = e.getY();
                     }
-                } else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
+                }
+                else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
                     double xPouces = screenToWorldX(e.getX());
                     double yPouces = screenToWorldY(e.getY());
 
@@ -180,7 +181,8 @@ public class EditorPanel extends JPanel {
                                         "Erreur lors de la suppression du drain: " + ex.getMessage(),
                                         "Erreur", JOptionPane.ERROR_MESSAGE);
                             }
-                        } else {
+                        }
+                        else {
                             drainSelectionne = resultatDrain;
                             drainEnDeplacement = resultatDrain;
                             IVueMeuble m = controleur.obtenirVueMeuble(resultatDrain.indexMeuble);
@@ -206,9 +208,6 @@ public class EditorPanel extends JPanel {
                             }
 
                             if ("delete".equals(outilActif)) {
-
-//                            // 1) récupérer la vue AVANT suppression
-//                            IVueMeuble m = controleur.obtenirVueMeuble(index);
 
                                 controleur.supprimerMeuble(index);
 
@@ -338,6 +337,12 @@ public class EditorPanel extends JPanel {
                 }
             }
         });
+
+        SwingUtilities.invokeLater(() -> {
+            ajusterZoomPourAfficherPiece();
+            repaint();
+        });
+
     }
 
     public void setCoordLabel(JLabel coordLabel) {
@@ -364,6 +369,7 @@ public class EditorPanel extends JPanel {
         if (selectionService != null) {
             selectionService.setSelectionCourante(vuePiece);
         }
+        ajusterZoomPourAfficherPiece();  // 👈 auto-zoom pour voir toute la pièce
         repaint();
         SwingUtilities.invokeLater(this::centrerVue);
     }
@@ -408,7 +414,7 @@ public class EditorPanel extends JPanel {
     }
     /* ========================================================= */
 
-  public void refresh() { repaint(); }
+    public void refresh() { repaint(); }
 
     /* ======================== Rendu ======================== */
     @Override
@@ -668,7 +674,6 @@ public class EditorPanel extends JPanel {
         ImageIO.write(image, "png", file);
     }
 
-
     private static double clamp(double v, double min, double max) {
         return Math.max(min, Math.min(max, v));
     }
@@ -690,4 +695,51 @@ public class EditorPanel extends JPanel {
                 return clamp(yPouces, 0, pieceLargeurPouces - e.getLongueurMurale());
         }
     }
+
+    public void recentrerPieceDansVue() {
+        int canvasW = getWidth();
+        int canvasH = getHeight();
+        if (canvasW <= 0 || canvasH <= 0) return;
+
+        int pieceW = (int) Math.round(pieceLongueurPouces * pixelsParPouce());
+        int pieceH = (int) Math.round(pieceLargeurPouces  * pixelsParPouce());
+
+        // centre la pièce dans le canvas
+        viewOffsetX = (canvasW - pieceW) / 2;
+        viewOffsetY = (canvasH - pieceH) / 2;
+    }
+
+    private void ajusterZoomPourAfficherPiece() {
+        int panelW = getWidth();
+        int panelH = getHeight();
+        if (panelW <= 0 || panelH <= 0) return;
+
+        // marge visuelle autour de la pièce
+        int margin = 80;
+        int dispoW = panelW - margin;
+        int dispoH = panelH - margin;
+        if (dispoW <= 0 || dispoH <= 0) return;
+
+        // Taille de la pièce en pixels pour zoom = 1.0
+        double basePpi = GRID_SIZE_PX / POUCES_PAR_CASE;
+        double pieceWPx = pieceLongueurPouces * basePpi;
+        double pieceHPx = pieceLargeurPouces  * basePpi;
+
+        if (pieceWPx <= 0 || pieceHPx <= 0) return;
+
+        // Facteur de zoom pour que la pièce tienne dans la zone dispo
+        double zoomX = dispoW / pieceWPx;
+        double zoomY = dispoH / pieceHPx;
+
+        double newZoom = Math.min(zoomX, zoomY);
+
+        // On impose juste un zoom minimum pour éviter 0
+        newZoom = Math.max(0.05, newZoom);
+
+        zoomLevel = newZoom;
+
+        // Recentrer après calcul du zoom
+        recentrerPieceDansVue();
+    }
+
 }
