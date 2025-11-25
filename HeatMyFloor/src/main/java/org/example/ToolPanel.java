@@ -35,6 +35,7 @@ public class ToolPanel extends JPanel {
     private JComboBox<String> cbSelLongueurUnit;
     private JSpinner spSelProfondeur;
     private JComboBox<String> cbSelProfondeurUnit;
+    private JComboBox<String> cbSelMur;
     private JButton  btElemApply;
     private JButton  btElemDelete;
 
@@ -245,6 +246,16 @@ public class ToolPanel extends JPanel {
         cbSelProfondeurUnit = unitCombo();
         depRow.add(pair(spSelProfondeur, cbSelProfondeurUnit), BorderLayout.EAST);
         selectionElem.add(depRow);
+        selectionElem.add(Box.createVerticalStrut(4));
+
+        // 🔥 Choix du mur pour l’élément sélectionné
+        JPanel murRow = rowWithLabel("Mur");
+        cbSelMur = new JComboBox<>(new String[]{
+                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
+        });
+        cbSelMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        murRow.add(cbSelMur, BorderLayout.EAST);
+        selectionElem.add(murRow);
         selectionElem.add(Box.createVerticalStrut(6));
 
         JPanel eBtns = new JPanel(new GridLayout(1, 2, 8, 0));
@@ -277,6 +288,13 @@ public class ToolPanel extends JPanel {
                 cbSelLongueurUnit.setSelectedIndex(0);
                 spSelProfondeur.setValue(ve.getProfondeur());
                 cbSelProfondeurUnit.setSelectedIndex(0);
+
+                if (cbSelMur != null) {
+                    int idxMur = ve.getIndexMur();
+                    if (idxMur < 0) idxMur = 0;
+                    if (idxMur > 3) idxMur = idxMur % 4;
+                    cbSelMur.setSelectedIndex(idxMur);
+                }
             } catch (Exception ignored) {}
             selectionCards.show(selectionPanel, "elem");
             return;
@@ -333,6 +351,10 @@ public class ToolPanel extends JPanel {
 
             ControleurHeatMyFloor c = editorPanel.getControleur();
             if (c != null) {
+                int nouveauMur = (cbSelMur != null) ? cbSelMur.getSelectedIndex() : -1;
+                if (nouveauMur >= 0) {
+                    c.changerMurElementChauffant(idx, nouveauMur);
+                }
                 c.deplacerElementChauffant(idx, offsetPouces);
                 c.redimensionnerElementChauffant(idx, longueurPouces, profondeurPouces);
                 editorPanel.repaint();

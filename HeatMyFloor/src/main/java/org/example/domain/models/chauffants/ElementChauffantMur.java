@@ -6,7 +6,7 @@ import org.example.domain.models.piece.Point;
 
 public class ElementChauffantMur {
     /** Index du mur dans Piece.getMurs() (0..n-1) */
-    private final int indexMur;
+    private int indexMur;
     /** Distance depuis le début du mur (en pouces) */
     private double offset;
     /** Longueur le long du mur (en pouces) */
@@ -34,17 +34,28 @@ public class ElementChauffantMur {
     public double getLongueurMurale() { return longueurMurale; }
     public double getProfondeur() { return profondeur; }
 
+    /** Change le mur sur lequel se trouve l’élément chauffant. */
+    public void setIndexMur(int nouvelIndexMur, Piece pieceRef) {
+        if (pieceRef == null) throw new IllegalArgumentException("pieceRef null");
+        if (nouvelIndexMur < 0 || nouvelIndexMur >= pieceRef.getMurs().size())
+            throw new IllegalArgumentException("indexMur invalide: " + nouvelIndexMur);
+        this.indexMur = nouvelIndexMur;
+        contraindreDansMur(pieceRef);
+    }
+
     /** Déplace le radiateur le long du mur. */
     public void setOffset(double nouvelOffset, Piece pieceRef) {
         this.offset = nouvelOffset;
         contraindreDansMur(pieceRef);
     }
+
     /** Redimensionne (longueur sur le mur). */
     public void setLongueurMurale(double nouvelleLongueur, Piece pieceRef) {
         if (nouvelleLongueur <= 0) throw new IllegalArgumentException("longueur<=0");
         this.longueurMurale = nouvelleLongueur;
         contraindreDansMur(pieceRef);
     }
+
     /** Modifie la profondeur (épaisseur vers l’intérieur). */
     public void setProfondeur(double nouvelleProfondeur) {
         if (nouvelleProfondeur <= 0) throw new IllegalArgumentException("profondeur<=0");
@@ -61,9 +72,6 @@ public class ElementChauffantMur {
     }
 
     // -------------------- Géométrie pour l’affichage (pièce rectangulaire) --------------------
-    // Renvoie un rectangle (x,y,largeur,longueur) en pouces, en supposant une pièce rectangulaire
-    // alignée avec les axes (ce qui correspond à ton usage actuel). Pour pièce irrégulière,
-    // on pourra compléter plus tard.
 
     public double getX(Piece pieceRef) {
         Mur m = pieceRef.getMurs().get(indexMur);

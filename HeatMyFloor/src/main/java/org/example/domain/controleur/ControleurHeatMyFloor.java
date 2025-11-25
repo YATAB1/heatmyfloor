@@ -438,6 +438,11 @@ public class ControleurHeatMyFloor {
         e.setLongueurMurale(nouvelleLongueurPouces, p);
         e.setProfondeur(nouvelleProfondeurPouces);
     }
+    public void changerMurElementChauffant(int index, int nouveauIndexMur) {
+        Piece p = requirePiece();
+        ElementChauffantMur e = requireElement(index);
+        e.setIndexMur(nouveauIndexMur, p);
+    }
 
     public void supprimerElementChauffant(int index) {
         if (!projet.removeElementChauffant(index))
