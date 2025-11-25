@@ -5,7 +5,6 @@ import org.example.domain.vue.IVuePiece;
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.vue.IVueElementChauffant;
 import org.example.domain.vue.IVueMeuble;
-import org.example.GUI.FormulaireModificationMeuble;
 
 import javax.swing.*;
 import java.awt.*;
@@ -143,31 +142,9 @@ public class EditorPanel extends JPanel {
         addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
                 if (SwingUtilities.isRightMouseButton(e)) {
-                    double xPouces = screenToWorldX(e.getX());
-                    double yPouces = screenToWorldY(e.getY());
-
-                    if (controleur != null) {
-                        int index = controleur.trouverMeubleAu(xPouces, yPouces);
-                        if (index >= 0) {
-                            IVueMeuble vueMeuble = controleur.obtenirVueMeuble(index);
-
-                            FormulaireModificationMeuble form = new FormulaireModificationMeuble(
-                                    (Frame) SwingUtilities.getWindowAncestor(EditorPanel.this), vueMeuble);
-                            if (form.showDialog()) {
-                                controleur.redimensionnerMeuble(index,
-                                        form.getNouvelleLargeur(), form.getNouvelleLongueur());
-                                repaint();
-                            }
-                        } else {
-                            enModePan = true;
-                            lastPanX = e.getX();
-                            lastPanY = e.getY();
-                        }
-                    } else {
-                        enModePan = true;
-                        lastPanX = e.getX();
-                        lastPanY = e.getY();
-                    }
+                    enModePan = true;
+                    lastPanX = e.getX();
+                    lastPanY = e.getY();
                 }
                 else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
                     double xPouces = screenToWorldX(e.getX());
@@ -375,7 +352,7 @@ public class EditorPanel extends JPanel {
 
                         if (selectionService != null) {
                             IVueMeuble m = controleur.obtenirVueMeuble(meubleEnDeplacementIndex);
-                            selectionService.setSelectionCourante(m);
+                            selectionService.setSelectionAvecIndex(m, meubleEnDeplacementIndex);
                         }
 
                         repaint();

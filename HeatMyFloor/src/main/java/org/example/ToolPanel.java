@@ -74,9 +74,6 @@ public class ToolPanel extends JPanel {
         content.add(titleLabel);
         content.add(Box.createVerticalStrut(12));
 
-        content.add(createPieceSection());
-        content.add(Box.createVerticalStrut(10));
-
         content.add(new org.example.GUI.MeubleAddPanel(editorPanel));
         content.add(Box.createVerticalStrut(10));
 
@@ -97,34 +94,7 @@ public class ToolPanel extends JPanel {
 
     /* ====================== Sections ====================== */
 
-    private JPanel createPieceSection() {
-        JPanel p = titledBox("Pièce (pouces)");
-
-        // Largeur
-        JPanel rowW = rowWithLabel("Largeur");
-        final JSpinner spW = spinner(editorPanel.getPieceLargeurPouces(), 12.0, 2000.0, 1.0);
-        spW.addChangeListener(e -> {
-            double w = ((Number) spW.getValue()).doubleValue();
-            editorPanel.setPieceDimensionsPouces(w, editorPanel.getPieceLongueurPouces());
-        });
-        rowW.add(spW, BorderLayout.EAST);
-
-        // Longueur
-        JPanel rowL = rowWithLabel("Longueur");
-        final JSpinner spL = spinner(editorPanel.getPieceLongueurPouces(), 12.0, 2000.0, 1.0);
-        spL.addChangeListener(e -> {
-            double l = ((Number) spL.getValue()).doubleValue();
-            editorPanel.setPieceDimensionsPouces(editorPanel.getPieceLargeurPouces(), l);
-        });
-        rowL.add(spL, BorderLayout.EAST);
-
-        p.add(rowW);
-        p.add(Box.createVerticalStrut(6));
-        p.add(rowL);
-        return p;
-    }
-
-    /** Ajout d’un élément chauffant via le panneau (sans popup) */
+    /** Ajout d'un élément chauffant via le panneau (sans popup) */
     private JPanel createElementsAddSection() {
         JPanel p = titledBox("Éléments chauffants — Ajout");
 

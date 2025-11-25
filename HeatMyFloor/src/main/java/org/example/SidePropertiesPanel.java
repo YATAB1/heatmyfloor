@@ -51,8 +51,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     // Pour savoir quoi modifier quand on clique sur Appliquer
     private Object selectionCourante;
     
-    // Indices préservés pour les opérations (meuble, drain)
-    private int indexMeublePreserve = -1;
+    // Indices préservés pour les drains (meuble + drain)
     private int indexMeubleDrain = -1;  // index du meuble pour le drain
     private int indexDrainPreserve = -1; // index du drain dans le meuble
 
@@ -297,9 +296,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         if (panelPiece != null) panelPiece.setVisible(false);
         if (panelDrain != null) panelDrain.setVisible(false);
         
-        if (nouvelleSelection == null || !(nouvelleSelection instanceof IVueMeuble)) {
-            indexMeublePreserve = -1;
-        }
         if (nouvelleSelection == null || !(nouvelleSelection instanceof ControleurHeatMyFloor.ResultatRechercheDrain)) {
             indexMeubleDrain = -1;
             indexDrainPreserve = -1;
@@ -336,10 +332,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             txtMeubleY.setText(String.format("%.2f", m.getY()));
             txtMeubleLargeur.setText(String.format("%.2f", m.getLargeur()));
             txtMeubleLongueur.setText(String.format("%.2f", m.getLongueur()));
-
-            indexMeublePreserve = (selectionService != null)
-                    ? selectionService.getIndexDansModele()
-                    : -1;
 
             panelMeuble.setVisible(true);
 
@@ -502,21 +494,10 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 return;
             }
 
-            // Anciennes valeurs AVANT modif (pour Undo)
             double oldX        = m.getX();
             double oldY        = m.getY();
             double oldLargeur  = m.getLargeur();
             double oldLongueur = m.getLongueur();
-
-//            // Trouver l'index du meuble dans le contrôleur
-//            java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
-//            int index = -1;
-//            for (int i = 0; i < meubles.size(); i++) {
-//                if (meubles.get(i) == m) { // comparaison par référence
-//                    index = i;
-//                    break;
-//                }
-//            }
 
             if (index < 0) {
                 JOptionPane.showMessageDialog(this,
@@ -554,10 +535,9 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 }
             }
 
-            // Rafraîchir la sélection (la vue peut avoir été recalculée)
             IVueMeuble vueMaj = controleur.obtenirVueMeuble(index);
             if (selectionService != null) {
-                selectionService.setSelectionCourante(vueMaj);
+                selectionService.setSelectionAvecIndex(vueMaj, index);
             } else {
                 onSelectionChanged(vueMaj);
             }
@@ -670,25 +650,9 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             return;
         }
 
-        int index = indexMeublePreserve;
-        if (index < 0 && selectionService != null) {
-            index = selectionService.getIndexDansModele();
-        }
-        
-        if (index < 0 && controleur != null) {
-            java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
-            for (int i = 0; i < meubles.size(); i++) {
-                IVueMeuble meuble = meubles.get(i);
-                if (meuble.getType().equals(m.getType())
-                        && Math.abs(meuble.getX() - m.getX()) < 0.1
-                        && Math.abs(meuble.getY() - m.getY()) < 0.1
-                        && Math.abs(meuble.getLargeur() - m.getLargeur()) < 0.1
-                        && Math.abs(meuble.getLongueur() - m.getLongueur()) < 0.1) {
-                    index = i;
-                    break;
-                }
-            }
-        }
+        int index = (selectionService != null)
+                ? selectionService.getIndexDansModele()
+                : -1;
 
         if (index < 0) {
             JOptionPane.showMessageDialog(this,
