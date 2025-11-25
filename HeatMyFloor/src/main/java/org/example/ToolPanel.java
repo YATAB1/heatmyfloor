@@ -516,6 +516,7 @@ public class ToolPanel extends JPanel {
         super.setEnabled(enabled);
         for (Component component : getComponents()) enableComponents(component, enabled);
     }
+
     private void enableComponents(Component component, boolean enabled) {
         component.setEnabled(enabled);
         if (component instanceof Container) {
