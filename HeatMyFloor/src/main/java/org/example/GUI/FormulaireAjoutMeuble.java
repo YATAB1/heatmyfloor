@@ -9,7 +9,6 @@ public class FormulaireAjoutMeuble extends JDialog {
     private String typeSelectionne;
     private JComboBox<String> typeCombo;
 
-    // 👉 Deux champs SEULEMENT
     private JTextField txtLongueurPouces;
     private JTextField txtLargeurPouces;
 

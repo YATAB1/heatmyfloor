@@ -46,4 +46,32 @@ public class Projet {
         }
         return -1;
     }
+    // --- Éléments chauffants muraux ---
+    private final java.util.List<org.example.domain.models.chauffants.ElementChauffantMur> elements = new java.util.ArrayList<>();
+
+    public java.util.List<org.example.domain.models.chauffants.ElementChauffantMur> getElementsChauffants() {
+        return java.util.Collections.unmodifiableList(elements);
+    }
+    public int addElementChauffant(org.example.domain.models.chauffants.ElementChauffantMur e) {
+        elements.add(e);
+        return elements.size() - 1;
+    }
+    public boolean removeElementChauffant(int index) {
+        if (index < 0 || index >= elements.size()) return false;
+        elements.remove(index);
+        return true;
+    }
+    public org.example.domain.models.chauffants.ElementChauffantMur getElementChauffant(int index) {
+        if (index < 0 || index >= elements.size()) throw new IndexOutOfBoundsException("index=" + index);
+        return elements.get(index);
+    }
+
+    /** Renvoie l’index de l’élément sous (x,y) en pouces, ou -1 si aucun. */
+    public int indexOfElementChauffantAu(double x, double y, org.example.domain.models.piece.Piece piece) {
+        for (int i = elements.size() - 1; i >= 0; i--) {
+            if (elements.get(i).contient(x, y, piece)) return i;
+        }
+        return -1;
+    }
+
 }

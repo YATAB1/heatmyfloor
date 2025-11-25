@@ -12,11 +12,34 @@ public abstract class MeubleAvecDrain extends Meuble {
     }
 
     public void ajouterDrain(Drain drain) {
-        drains.add(drain);
+        if (drain == null) {
+            throw new IllegalArgumentException("Le drain ne peut pas être null.");
+        }
+        drains.add(new Drain(drain));
     }
 
-    public void retirerDrain(Drain drain) {
-        drains.remove(drain);
+    public void retirerDrainParIndex(int index) {
+        if (index < 0 || index >= drains.size()) {
+            throw new IndexOutOfBoundsException("Index de drain invalide: " + index);
+        }
+        drains.remove(index);
+    }
+
+    public void modifierDrainParIndex(int index, Drain nouveauDrain) {
+        if (index < 0 || index >= drains.size()) {
+            throw new IndexOutOfBoundsException("Index de drain invalide: " + index);
+        }
+        if (nouveauDrain == null) {
+            throw new IllegalArgumentException("Le drain ne peut pas être null.");
+        }
+        drains.set(index, new Drain(nouveauDrain));
+    }
+
+    public Drain obtenirDrainParIndex(int index) {
+        if (index < 0 || index >= drains.size()) {
+            throw new IndexOutOfBoundsException("Index de drain invalide: " + index);
+        }
+        return new Drain(drains.get(index));
     }
 
     @Override

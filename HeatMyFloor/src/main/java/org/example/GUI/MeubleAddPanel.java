@@ -1,0 +1,196 @@
+package org.example.GUI;
+
+import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.models.meubles.Direction;
+import org.example.EditorPanel;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.TitledBorder;
+import java.awt.*;
+
+import static org.example.domain.models.piece.ConvertisseurImperial.cmVersPouces;
+
+/**
+ * Panneau dédié à l'ajout de meubles.
+ * Sépare la logique d'ajout de meubles du ToolPanel pour éviter les conflits.
+ */
+public class MeubleAddPanel extends JPanel {
+    private final EditorPanel editorPanel;
+    
+    // Widgets UI
+    private JComboBox<String> cbTypeMeuble;
+    private JSpinner spLargeur;
+    private JComboBox<String> cbLargeurUnit;
+    private JSpinner spLongueur;
+    private JComboBox<String> cbLongueurUnit;
+    private JButton btAjouter;
+
+    public MeubleAddPanel(EditorPanel editorPanel) {
+        this.editorPanel = editorPanel;
+        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        setAlignmentX(Component.LEFT_ALIGNMENT);
+        setBackground(Color.WHITE);
+        setBorder(createTitledBorder("Ajouter un meuble"));
+        setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+
+        buildUI();
+    }
+
+    private void buildUI() {
+        // Type de meuble
+        JPanel typeRow = createRowWithLabel("Type");
+        String[] typesMeubles = {"Armoire", "Douche", "Toilette", "Bain", "Vanite"};
+        cbTypeMeuble = new JComboBox<>(typesMeubles);
+        cbTypeMeuble.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        cbTypeMeuble.addActionListener(e -> chargerDimensionsParDefaut());
+        typeRow.add(cbTypeMeuble, BorderLayout.EAST);
+        add(typeRow);
+        add(Box.createVerticalStrut(6));
+
+        // Largeur + unité
+        JPanel largeurRow = createRowWithLabel("Largeur");
+        spLargeur = createSpinner(24.0, 1.0, 5000.0, 0.5);
+        cbLargeurUnit = createUnitCombo();
+        largeurRow.add(createPair(spLargeur, cbLargeurUnit), BorderLayout.EAST);
+        add(largeurRow);
+        add(Box.createVerticalStrut(4));
+
+        // Longueur + unité
+        JPanel longueurRow = createRowWithLabel("Longueur");
+        spLongueur = createSpinner(24.0, 1.0, 5000.0, 0.5);
+        cbLongueurUnit = createUnitCombo();
+        longueurRow.add(createPair(spLongueur, cbLongueurUnit), BorderLayout.EAST);
+        add(longueurRow);
+        add(Box.createVerticalStrut(6));
+
+        // Bouton d'ajout
+        btAjouter = createPrimaryButton("+ Ajouter meuble", this::ajouterMeuble);
+        add(btAjouter);
+
+        // Charger les dimensions par défaut pour le type sélectionné
+        chargerDimensionsParDefaut();
+    }
+
+    private void chargerDimensionsParDefaut() {
+        String type = (String) cbTypeMeuble.getSelectedItem();
+        if (type != null) {
+            double[] dims = FormulaireAjoutMeuble.getDimensionsParDefaut(type);
+            spLongueur.setValue(dims[0]);  // longueur en pouces
+            spLargeur.setValue(dims[1]);   // largeur en pouces
+            cbLongueurUnit.setSelectedIndex(0); // pouces
+            cbLargeurUnit.setSelectedIndex(0);  // pouces
+        }
+    }
+
+    private void ajouterMeuble() {
+        try {
+            String type = (String) cbTypeMeuble.getSelectedItem();
+            if (type == null) {
+                JOptionPane.showMessageDialog(this, "Veuillez sélectionner un type de meuble.",
+                        "Erreur", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            double largeurPouces = convertirVersPouces(
+                    ((Number) spLargeur.getValue()).doubleValue(),
+                    (String) cbLargeurUnit.getSelectedItem());
+            double longueurPouces = convertirVersPouces(
+                    ((Number) spLongueur.getValue()).doubleValue(),
+                    (String) cbLongueurUnit.getSelectedItem());
+
+            if (largeurPouces <= 0 || longueurPouces <= 0) {
+                JOptionPane.showMessageDialog(this, "Les dimensions doivent être positives.",
+                        "Erreur", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            ControleurHeatMyFloor controleur = editorPanel.getControleur();
+            if (controleur != null) {
+                // Utiliser ajouterMeubleParType avec les dimensions personnalisées
+                // et centrer le meuble dans la pièce
+                org.example.domain.vue.IVuePiece piece = controleur.getPiece();
+                if (piece != null) {
+                    double x = Math.max(0, (piece.getLongueur() - largeurPouces) / 2.0);
+                    double y = Math.max(0, (piece.getLargeur() - longueurPouces) / 2.0);
+                    controleur.ajouterMeubleParType(type, x, y, largeurPouces, longueurPouces,
+                            Direction.Haut);
+                } else {
+                    // Fallback : utiliser ajouterMeubleCentre si pas de pièce
+                    controleur.ajouterMeubleCentre(type);
+                }
+                editorPanel.repaint();
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Erreur lors de l'ajout du meuble :\n" + ex.getMessage(),
+                    "Erreur", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private double convertirVersPouces(double valeur, String unite) {
+        switch (unite) {
+            case "Pieds":
+                return valeur * 12.0;
+            case "cm":
+                return cmVersPouces(valeur);
+            case "Pouces":
+            default:
+                return valeur;
+        }
+    }
+
+    // ====================== Helpers UI ======================
+
+    private TitledBorder createTitledBorder(String title) {
+        return BorderFactory.createTitledBorder(
+                BorderFactory.createLineBorder(new Color(200, 200, 200)),
+                title, TitledBorder.LEFT, TitledBorder.TOP,
+                new Font("Arial", Font.BOLD, 12)
+        );
+    }
+
+    private JPanel createRowWithLabel(String label) {
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.setOpaque(false);
+        JLabel ll = new JLabel(label);
+        ll.setBorder(new EmptyBorder(2, 8, 2, 8));
+        row.add(ll, BorderLayout.WEST);
+        return row;
+    }
+
+    private JPanel createPair(JComponent left, JComponent right) {
+        JPanel r = new JPanel();
+        r.setLayout(new BoxLayout(r, BoxLayout.X_AXIS));
+        r.setOpaque(false);
+        left.setMaximumSize(new Dimension(120, 28));
+        right.setMaximumSize(new Dimension(110, 28));
+        r.add(left);
+        r.add(Box.createHorizontalStrut(6));
+        r.add(right);
+        return r;
+    }
+
+    private JSpinner createSpinner(double value, double min, double max, double step) {
+        JSpinner sp = new JSpinner(new SpinnerNumberModel(value, min, max, step));
+        sp.setMaximumSize(new Dimension(120, 28));
+        return sp;
+    }
+
+    private JComboBox<String> createUnitCombo() {
+        JComboBox<String> cb = new JComboBox<>(new String[]{"Pouces", "Pieds", "cm"});
+        cb.setMaximumSize(new Dimension(110, 28));
+        return cb;
+    }
+
+    private JButton createPrimaryButton(String text, Runnable action) {
+        JButton b = new JButton(text);
+        b.addActionListener(e -> action.run());
+        b.setFocusPainted(false);
+        b.setBackground(new Color(70, 130, 180));
+        b.setForeground(Color.WHITE);
+        b.setFont(new Font("Arial", Font.BOLD, 12));
+        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        return b;
+    }
+}
+

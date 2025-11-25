@@ -10,4 +10,9 @@ public class SelectionCourante implements IVueSelection {
 
     @Override public boolean hasSelection() { return index >= 0; }
     @Override public int getIndex() { return index; }
+
+    @Override
+    public void selectionChangee(org.example.domain.services.SelectionCourante selection) {
+
+    }
 }

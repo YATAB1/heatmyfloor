@@ -1,7 +1,7 @@
 package org.example.GUI;
 
 import org.example.domain.vue.IVueMeuble;
-import org.example.domain.utils.ConvertisseurImperial;
+import org.example.domain.models.piece.ConvertisseurImperial;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
