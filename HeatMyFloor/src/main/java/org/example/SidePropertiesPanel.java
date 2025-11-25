@@ -48,6 +48,8 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
     private JSpinner spDrainX;
     private JSpinner spDrainY;
+    private JSpinner spDrainDiametre;
+
 
     private Object selectionCourante;
     private int indexMeubleDrain = -1;
@@ -299,6 +301,13 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         editorDrainY.getTextField().setToolTipText("Coordonnée Y relative au coin supérieur gauche du meuble");
         spDrainY.addChangeListener(e -> appliquerModifsDrain());
 
+        spDrainDiametre = new JSpinner(new SpinnerNumberModel(3.0, 0.5, 100.0, 0.1));
+        JSpinner.DefaultEditor editorDrainD = (JSpinner.DefaultEditor) spDrainDiametre.getEditor();
+        editorDrainD.getTextField().setHorizontalAlignment(JTextField.CENTER);
+        editorDrainD.getTextField().setToolTipText("Diamètre du drain (en pouces)");
+        spDrainDiametre.addChangeListener(e -> appliquerModifsDrain());
+
+
         cd.gridx = 0; cd.gridy = rowD;
         JLabel labelDrainX = new JLabel("X (\") :");
         labelDrainX.setToolTipText("Coordonnée X relative au coin supérieur gauche du meuble");
@@ -313,6 +322,16 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         panelDrain.add(labelDrainY, cd);
         cd.gridx = 1;
         panelDrain.add(spDrainY, cd);
+        rowD++;
+
+        cd.gridx = 0; cd.gridy = rowD;
+        JLabel labelDiam = new JLabel("Diamètre (\") :");
+        labelDiam.setToolTipText("Diamètre du drain");
+        panelDrain.add(labelDiam, cd);
+
+        cd.gridx = 1;
+        panelDrain.add(spDrainDiametre, cd);
+
 
         panelMeuble.setVisible(false);
         panelPiece.setVisible(false);
@@ -455,7 +474,17 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         double meubleLongueur = m.getLongueur();
                         double xRelatif = d.getX() - meubleX;
                         double yRelatif = d.getY() - meubleY;
-                        
+                        //double diametre = d.getDiametre();
+                        double maxDiam = Math.min(meubleLargeur, meubleLongueur);
+
+//                        // On met un modèle avec bornes
+//                        spDrainDiametre.setModel(new SpinnerNumberModel(
+//                                diametre,
+//                                0.5,           // min
+//                                maxDiam,       // max
+//                                0.1            // pas
+//                        ));
+
                         spDrainX.setModel(new SpinnerNumberModel(xRelatif, 0.0, meubleLargeur, 0.1));
                         spDrainY.setModel(new SpinnerNumberModel(yRelatif, 0.0, meubleLongueur, 0.1));
 
@@ -692,6 +721,15 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         try {
             double xRelatif = ((Number) spDrainX.getValue()).doubleValue();
             double yRelatif = ((Number) spDrainY.getValue()).doubleValue();
+            double diametre = ((Number) spDrainDiametre.getValue()).doubleValue();
+            if (diametre <= 0) {
+                JOptionPane.showMessageDialog(this,
+                        "Le diamètre doit être positif.",
+                        "Erreur",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
 
             if (controleur != null) {
                 IVueMeuble m = controleur.obtenirVueMeuble(indexMeuble);
@@ -711,6 +749,19 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 
                 double x = meubleX + xRelatif;
                 double y = meubleY + yRelatif;
+
+                // Le diamètre doit aussi rentrer dans le meuble
+                double maxDiam = Math.min(meubleLargeur, meubleLongueur);
+                if (diametre > maxDiam) {
+                    JOptionPane.showMessageDialog(this,
+                            "Le diamètre du drain est trop grand pour ce meuble.",
+                            "Erreur",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+
+                //controleur.changerDiametreDrainMeuble(indexMeuble, indexDrain, diametre);
+
 
                 controleur.deplacerDrainMeuble(indexMeuble, indexDrain, x, y);
 

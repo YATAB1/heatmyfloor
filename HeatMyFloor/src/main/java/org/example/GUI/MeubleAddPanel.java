@@ -284,6 +284,7 @@ public class MeubleAddPanel extends JPanel {
                     "Erreur", JOptionPane.ERROR_MESSAGE);
         }
     }
+
     private double convertirVersPouces(double valeur, String unite) {
         if (unite == null) return valeur;
         switch (unite) {
