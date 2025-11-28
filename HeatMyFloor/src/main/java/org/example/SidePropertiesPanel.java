@@ -18,6 +18,9 @@ import java.awt.event.FocusEvent;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
+import static org.example.domain.models.piece.ConvertisseurImperial.cmVersPouces;
+
+
 public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
     private final SelectionService selectionService;
@@ -45,6 +48,8 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
     private JSpinner spDrainX;
     private JSpinner spDrainY;
+    private JSpinner spDrainDiametre;
+
 
     private Object selectionCourante;
     private int indexMeubleDrain = -1;
@@ -53,6 +58,13 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     private JPanel panelMeuble;
     private JPanel panelPiece;
     private JPanel panelDrain;
+
+    // --- Unités du meuble ---
+    private JComboBox<String> cbMeubleXUnit;
+    private JComboBox<String> cbMeubleYUnit;
+    private JComboBox<String> cbMeubleLargeurUnit;
+    private JComboBox<String> cbMeubleLongueurUnit;
+
 
 
     public SidePropertiesPanel(SelectionService selectionService,
@@ -132,29 +144,88 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         txtMeubleLongueur = new JTextField(8);
         txtMeubleLongueur.setHorizontalAlignment(JTextField.CENTER);
 
+//        c.gridx = 0; c.gridy = row;
+//        panelMeuble.add(new JLabel("X (\") :"), c);
+//        c.gridx = 1;
+//        panelMeuble.add(spMeubleX, c);
+//        row++;
         c.gridx = 0; c.gridy = row;
         panelMeuble.add(new JLabel("X (\") :"), c);
         c.gridx = 1;
-        panelMeuble.add(spMeubleX, c);
+
+        cbMeubleXUnit = createUnitCombo();
+        JPanel xRight = new JPanel();
+        xRight.setOpaque(false);
+        xRight.setLayout(new BoxLayout(xRight, BoxLayout.X_AXIS));
+        xRight.add(spMeubleX);
+        xRight.add(Box.createHorizontalStrut(4));
+        xRight.add(cbMeubleXUnit);
+
+        panelMeuble.add(xRight, c);
         row++;
+
+//        c.gridx = 0; c.gridy = row;
+//        panelMeuble.add(new JLabel("Y (\") :"), c);
+//        c.gridx = 1;
+//        panelMeuble.add(spMeubleY, c);
+//        row++;
 
         c.gridx = 0; c.gridy = row;
         panelMeuble.add(new JLabel("Y (\") :"), c);
         c.gridx = 1;
-        panelMeuble.add(spMeubleY, c);
+
+        cbMeubleYUnit = createUnitCombo();
+        JPanel yRight = new JPanel();
+        yRight.setOpaque(false);
+        yRight.setLayout(new BoxLayout(yRight, BoxLayout.X_AXIS));
+        yRight.add(spMeubleY);
+        yRight.add(Box.createHorizontalStrut(4));
+        yRight.add(cbMeubleYUnit);
+
+        panelMeuble.add(yRight, c);
         row++;
 
+//        c.gridx = 0; c.gridy = row;
+//        panelMeuble.add(new JLabel("Largeur (\") :"), c);
+//        c.gridx = 1;
+//        panelMeuble.add(txtMeubleLargeur, c);
+//        row++;
         c.gridx = 0; c.gridy = row;
         panelMeuble.add(new JLabel("Largeur (\") :"), c);
         c.gridx = 1;
-        panelMeuble.add(txtMeubleLargeur, c);
+
+        cbMeubleLargeurUnit = createUnitCombo();
+        JPanel largRight = new JPanel();
+        largRight.setOpaque(false);
+        largRight.setLayout(new BoxLayout(largRight, BoxLayout.X_AXIS));
+        largRight.add(txtMeubleLargeur);
+        largRight.add(Box.createHorizontalStrut(4));
+        largRight.add(cbMeubleLargeurUnit);
+
+        panelMeuble.add(largRight, c);
         row++;
+
+//        c.gridx = 0; c.gridy = row;
+//        panelMeuble.add(new JLabel("Longueur (\") :"), c);
+//        c.gridx = 1;
+//        panelMeuble.add(txtMeubleLongueur, c);
+//        row++;
 
         c.gridx = 0; c.gridy = row;
         panelMeuble.add(new JLabel("Longueur (\") :"), c);
         c.gridx = 1;
-        panelMeuble.add(txtMeubleLongueur, c);
+
+        cbMeubleLongueurUnit = createUnitCombo();
+        JPanel longRight = new JPanel();
+        longRight.setOpaque(false);
+        longRight.setLayout(new BoxLayout(longRight, BoxLayout.X_AXIS));
+        longRight.add(txtMeubleLongueur);
+        longRight.add(Box.createHorizontalStrut(4));
+        longRight.add(cbMeubleLongueurUnit);
+
+        panelMeuble.add(longRight, c);
         row++;
+
 
         btnAppliquerMeuble = new JButton("Appliquer au meuble");
         btnAppliquerMeuble.addActionListener(e -> appliquerModifsMeuble());
@@ -230,6 +301,13 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         editorDrainY.getTextField().setToolTipText("Coordonnée Y relative au coin supérieur gauche du meuble");
         spDrainY.addChangeListener(e -> appliquerModifsDrain());
 
+        spDrainDiametre = new JSpinner(new SpinnerNumberModel(3.0, 0.5, 100.0, 0.1));
+        JSpinner.DefaultEditor editorDrainD = (JSpinner.DefaultEditor) spDrainDiametre.getEditor();
+        editorDrainD.getTextField().setHorizontalAlignment(JTextField.CENTER);
+        editorDrainD.getTextField().setToolTipText("Diamètre du drain (en pouces)");
+        spDrainDiametre.addChangeListener(e -> appliquerModifsDrain());
+
+
         cd.gridx = 0; cd.gridy = rowD;
         JLabel labelDrainX = new JLabel("X (\") :");
         labelDrainX.setToolTipText("Coordonnée X relative au coin supérieur gauche du meuble");
@@ -244,6 +322,16 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         panelDrain.add(labelDrainY, cd);
         cd.gridx = 1;
         panelDrain.add(spDrainY, cd);
+        rowD++;
+
+        cd.gridx = 0; cd.gridy = rowD;
+        JLabel labelDiam = new JLabel("Diamètre (\") :");
+        labelDiam.setToolTipText("Diamètre du drain");
+        panelDrain.add(labelDiam, cd);
+
+        cd.gridx = 1;
+        panelDrain.add(spDrainDiametre, cd);
+
 
         panelMeuble.setVisible(false);
         panelPiece.setVisible(false);
@@ -262,6 +350,24 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         JScrollPane.HORIZONTAL_SCROLLBAR_NEVER),
                 BorderLayout.CENTER);
     }
+
+    private JComboBox<String> createUnitCombo() {
+        return new JComboBox<>(new String[] { "Pouces", "Pieds", "cm" });
+    }
+
+    private double toPouces(double value, String unit) {
+        if (unit == null) return value;
+        switch (unit) {
+            case "Pieds":
+                return value * 12.0;
+            case "cm":
+                return cmVersPouces(value);
+            case "Pouces":
+            default:
+                return value;
+        }
+    }
+
 
     @Override
     public void onSelectionChanged(Object nouvelleSelection) {
@@ -307,6 +413,12 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             spMeubleY.setValue(m.getY());
             txtMeubleLargeur.setText(String.format("%.2f", m.getLargeur()));
             txtMeubleLongueur.setText(String.format("%.2f", m.getLongueur()));
+
+            if (cbMeubleXUnit != null) cbMeubleXUnit.setSelectedItem("Pouces");
+            if (cbMeubleYUnit != null) cbMeubleYUnit.setSelectedItem("Pouces");
+            if (cbMeubleLargeurUnit != null) cbMeubleLargeurUnit.setSelectedItem("Pouces");
+            if (cbMeubleLongueurUnit != null) cbMeubleLongueurUnit.setSelectedItem("Pouces");
+
 
             panelMeuble.setVisible(true);
 
@@ -362,7 +474,17 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         double meubleLongueur = m.getLongueur();
                         double xRelatif = d.getX() - meubleX;
                         double yRelatif = d.getY() - meubleY;
-                        
+                        //double diametre = d.getDiametre();
+                        double maxDiam = Math.min(meubleLargeur, meubleLongueur);
+
+//                        // On met un modèle avec bornes
+//                        spDrainDiametre.setModel(new SpinnerNumberModel(
+//                                diametre,
+//                                0.5,           // min
+//                                maxDiam,       // max
+//                                0.1            // pas
+//                        ));
+
                         spDrainX.setModel(new SpinnerNumberModel(xRelatif, 0.0, meubleLargeur, 0.1));
                         spDrainY.setModel(new SpinnerNumberModel(yRelatif, 0.0, meubleLongueur, 0.1));
 
@@ -401,10 +523,16 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 : -1;
 
         try {
-            double x = ((Number) spMeubleX.getValue()).doubleValue();
-            double y = ((Number) spMeubleY.getValue()).doubleValue();
-            double largeur = Double.parseDouble(txtMeubleLargeur.getText().trim().replace(',', '.'));
-            double longueur = Double.parseDouble(txtMeubleLongueur.getText().trim().replace(',', '.'));
+            double xVal = ((Number) spMeubleX.getValue()).doubleValue();
+            double yVal = ((Number) spMeubleY.getValue()).doubleValue();
+            double largVal = Double.parseDouble(txtMeubleLargeur.getText().trim().replace(',', '.'));
+            double longVal = Double.parseDouble(txtMeubleLongueur.getText().trim().replace(',', '.'));
+
+            // Conversion -> pouces
+            double x = toPouces(xVal, (String) cbMeubleXUnit.getSelectedItem());
+            double y = toPouces(yVal, (String) cbMeubleYUnit.getSelectedItem());
+            double largeur = toPouces(largVal, (String) cbMeubleLargeurUnit.getSelectedItem());
+            double longueur = toPouces(longVal, (String) cbMeubleLongueurUnit.getSelectedItem());
 
             if (largeur <= 0 || longueur <= 0) {
                 JOptionPane.showMessageDialog(this,
@@ -593,6 +721,15 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         try {
             double xRelatif = ((Number) spDrainX.getValue()).doubleValue();
             double yRelatif = ((Number) spDrainY.getValue()).doubleValue();
+            double diametre = ((Number) spDrainDiametre.getValue()).doubleValue();
+            if (diametre <= 0) {
+                JOptionPane.showMessageDialog(this,
+                        "Le diamètre doit être positif.",
+                        "Erreur",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
 
             if (controleur != null) {
                 IVueMeuble m = controleur.obtenirVueMeuble(indexMeuble);
@@ -612,6 +749,19 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 
                 double x = meubleX + xRelatif;
                 double y = meubleY + yRelatif;
+
+                // Le diamètre doit aussi rentrer dans le meuble
+                double maxDiam = Math.min(meubleLargeur, meubleLongueur);
+                if (diametre > maxDiam) {
+                    JOptionPane.showMessageDialog(this,
+                            "Le diamètre du drain est trop grand pour ce meuble.",
+                            "Erreur",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+
+                //controleur.changerDiametreDrainMeuble(indexMeuble, indexDrain, diametre);
+
 
                 controleur.deplacerDrainMeuble(indexMeuble, indexDrain, x, y);
 

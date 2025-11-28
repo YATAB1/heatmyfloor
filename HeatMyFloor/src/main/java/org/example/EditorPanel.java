@@ -410,6 +410,35 @@ public class EditorPanel extends JPanel {
         SwingUtilities.invokeLater(this::centrerVue);
     }
 
+    public void setPieceDimensionsPieds(double longueurPieds, double largeurPieds) {
+        double longueurPouces = longueurPieds * 12.0;
+        double largeurPouces  = largeurPieds  * 12.0;
+        setPieceDimensionsPouces(largeurPouces, longueurPouces);
+    }
+
+    // Crée une NOUVELLE pièce rectangulaire : efface meubles + éléments chauffants
+    public void nouvellePieceRectangulairePieds(double longueurFt, double largeurFt) {
+        if (controleur == null) return;
+        if (longueurFt <= 0 || largeurFt <= 0) return;
+
+        // 1) Effacer tous les éléments chauffants
+        var elems = controleur.listerElementsChauffants();
+        for (int i = elems.size() - 1; i >= 0; i--) {
+            controleur.supprimerElementChauffant(i);
+        }
+
+
+        // 2) Effacer tous les meubles
+        var meubles = controleur.listerMeubles();
+        for (int i = meubles.size() - 1; i >= 0; i--) {
+            controleur.supprimerMeuble(i);
+        }
+
+        // 3) Redéfinir la pièce avec les nouvelles dimensions (en pieds)
+        setPieceDimensionsPieds(longueurFt, largeurFt);
+    }
+
+
     public void ajouterMeuble(String type) {
         if (type == null || controleur == null) return;
 
