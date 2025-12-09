@@ -38,16 +38,7 @@ public class App {
     }
 
     private static void startup() {
-        // Afficher la fenêtre de démarrage
-        StartupWindow startupWindow = new StartupWindow(null);
-        StartupWindow.StartupResult result = startupWindow.showDialog();
-        
-        if (result == StartupWindow.StartupResult.CANCEL) {
-            System.exit(0);
-            return;
-        }
-        
-        // Créer la fenêtre principale
+        // Créer la fenêtre principale d'abord
         JFrame frame = new JFrame("HeatMyFloor - Éditeur de planchers chauffants");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -106,7 +97,16 @@ public class App {
         frame.add(contentPanel);
         frame.setVisible(true);
 
-        // Traiter le résultat de la fenêtre de démarrage après que la fenêtre soit visible
+        // Afficher la fenêtre de démarrage par-dessus la fenêtre principale
+        StartupWindow startupWindow = new StartupWindow(frame);
+        StartupWindow.StartupResult result = startupWindow.showDialog();
+        
+        // Traiter le résultat de la fenêtre de démarrage
+        if (result == StartupWindow.StartupResult.CANCEL) {
+            System.exit(0);
+            return;
+        }
+        
         SwingUtilities.invokeLater(() -> {
             if (result == StartupWindow.StartupResult.CREATE_REGULAR) {
                 // Créer une pièce régulière
@@ -162,13 +162,6 @@ public class App {
         saveItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK));
         saveItem.addActionListener(e -> handleSave());
         fileMenu.add(saveItem);
-
-        fileMenu.addSeparator();
-
-        JMenuItem exportPdfItem = new JMenuItem("Exporter en PDF");
-        exportPdfItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_E, InputEvent.CTRL_DOWN_MASK));
-        exportPdfItem.addActionListener(e -> handleExportPDF());
-        fileMenu.add(exportPdfItem);
 
         fileMenu.addSeparator();
         JMenuItem exportPngItem = new JMenuItem("Exporter en PNG");
@@ -552,46 +545,6 @@ public class App {
                 );
                 e.printStackTrace();
             }
-        }
-    }
-
-    private static void handleExportPDF() {
-        if (editorPanel == null) {
-            return;
-        }
-
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Exporter le plancher en PDF");
-        chooser.setSelectedFile(new File("plancher.pdf"));
-
-        int result = chooser.showSaveDialog(editorPanel);
-        if (result != JFileChooser.APPROVE_OPTION) {
-            return; // l'utilisateur a annulé
-        }
-
-        File file = chooser.getSelectedFile();
-        // S'assurer qu'il y a bien l'extension .pdf
-        String name = file.getName().toLowerCase();
-        if (!name.endsWith(".pdf")) {
-            file = new File(file.getParentFile(), file.getName() + ".pdf");
-        }
-
-            try {
-            editorPanel.exportAsPdf(file);
-            JOptionPane.showMessageDialog(
-                    editorPanel,
-                    "Export PDF réussi :\n" + file.getAbsolutePath(),
-                    "Export PDF",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
-        } catch (IOException ex) {
-            ex.printStackTrace();
-            JOptionPane.showMessageDialog(
-                    editorPanel,
-                    "Erreur lors de l'export PDF :\n" + ex.getMessage(),
-                        "Erreur",
-                        JOptionPane.ERROR_MESSAGE
-                );
         }
     }
 

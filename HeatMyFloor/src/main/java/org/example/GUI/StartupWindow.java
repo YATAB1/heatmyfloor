@@ -16,8 +16,8 @@ import static org.example.domain.models.piece.ConvertisseurImperial.*;
  * Utilise CardLayout pour éviter les popups.
  */
 public class StartupWindow extends JDialog {
-    private static final int WINDOW_WIDTH = 600;
-    private static final int WINDOW_HEIGHT = 500;
+    private static final int WINDOW_WIDTH = 450;
+    private static final int WINDOW_HEIGHT = 350;
     
     private StartupResult result = null;
     

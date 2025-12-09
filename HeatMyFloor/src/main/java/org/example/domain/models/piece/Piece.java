@@ -107,9 +107,11 @@ public class Piece {
      */
     public boolean contientRectangle(double x, double y, double largeur, double longueur) {
         if (forme == FormePiece.RECTANGULAIRE) {
-            return x >= 0 && y >= 0 && 
-                   (x + largeur) <= getLongueur() && 
-                   (y + longueur) <= getLargeur();
+            // Permettre le collage exact aux murs (<= avec tolérance pour erreurs d'arrondi)
+            double tolerance = 0.001; // Tolérance de 0.001 pouce pour les erreurs d'arrondi
+            return x >= -tolerance && y >= -tolerance && 
+                   (x + largeur) <= getLongueur() + tolerance && 
+                   (y + longueur) <= getLargeur() + tolerance;
         } else {
             // Pour les pièces irrégulières, vérifier plusieurs points :
             // - Les 4 coins
@@ -170,10 +172,129 @@ public class Piece {
         
         return inside;
     }
+    
+    /**
+     * Vérifie si un point est dans le polygone OU sur un bord du polygone.
+     * Permet aux meubles de coller aux murs.
+     */
+    private boolean pointDansOuSurPolygone(double px, double py) {
+        if (sommets == null || sommets.size() < 3) return false;
+        
+        // D'abord vérifier si le point est dans le polygone
+        if (pointDansPolygone(px, py)) {
+            return true;
+        }
+        
+        // Si le point n'est pas dans le polygone, vérifier s'il est sur un bord
+        double tolerance = 0.001; // Tolérance de 0.001 pouce pour les erreurs d'arrondi
+        for (int i = 0; i < sommets.size(); i++) {
+            Point p1 = sommets.get(i);
+            Point p2 = sommets.get((i + 1) % sommets.size());
+            
+            // Calculer la distance du point à ce segment
+            double dist = distancePointSegment(px, py, p1.getX(), p1.getY(), p2.getX(), p2.getY());
+            if (dist <= tolerance) {
+                return true; // Le point est sur ce bord
+            }
+        }
+        
+        return false;
+    }
+    
+    /**
+     * Calcule la distance d'un point à un segment de ligne.
+     */
+    private double distancePointSegment(double px, double py, double x1, double y1, double x2, double y2) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double length2 = dx * dx + dy * dy;
+        
+        if (length2 == 0) {
+            // Segment dégénéré (point)
+            return Math.sqrt(Math.pow(px - x1, 2) + Math.pow(py - y1, 2));
+        }
+        
+        double t = ((px - x1) * dx + (py - y1) * dy) / length2;
+        t = Math.max(0, Math.min(1, t)); // Clamp entre 0 et 1
+        
+        double projX = x1 + t * dx;
+        double projY = y1 + t * dy;
+        
+        return Math.sqrt(Math.pow(px - projX, 2) + Math.pow(py - projY, 2));
+    }
+    
+    /**
+     * Projette un point sur le bord le plus proche du polygone.
+     * Retourne les coordonnées du point projeté.
+     */
+    private double[] projeterPointSurBordPolygone(double px, double py) {
+        if (sommets == null || sommets.size() < 2) {
+            return new double[]{px, py};
+        }
+        
+        double minDistance = Double.MAX_VALUE;
+        double bestX = px;
+        double bestY = py;
+        
+        for (int i = 0; i < sommets.size(); i++) {
+            Point p1 = sommets.get(i);
+            Point p2 = sommets.get((i + 1) % sommets.size());
+            
+            // Projeter le point sur ce segment
+            double[] proj = projeterPointSurSegment(px, py, p1.getX(), p1.getY(), p2.getX(), p2.getY());
+            double projX = proj[0];
+            double projY = proj[1];
+            
+            // Vérifier que la projection est sur le segment (pas seulement sur la ligne)
+            if (projX >= Math.min(p1.getX(), p2.getX()) && projX <= Math.max(p1.getX(), p2.getX()) &&
+                projY >= Math.min(p1.getY(), p2.getY()) && projY <= Math.max(p1.getY(), p2.getY())) {
+                double dist = Math.sqrt(Math.pow(px - projX, 2) + Math.pow(py - projY, 2));
+                if (dist < minDistance) {
+                    minDistance = dist;
+                    bestX = projX;
+                    bestY = projY;
+                }
+            }
+        }
+        
+        return new double[]{bestX, bestY};
+    }
+    
+    /**
+     * Projette un point sur un segment de ligne.
+     */
+    private double[] projeterPointSurSegment(double px, double py, double x1, double y1, double x2, double y2) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double length2 = dx * dx + dy * dy;
+        
+        if (length2 == 0) {
+            return new double[]{x1, y1};
+        }
+        
+        double t = ((px - x1) * dx + (py - y1) * dy) / length2;
+        t = Math.max(0, Math.min(1, t)); // Clamp entre 0 et 1
+        
+        return new double[]{x1 + t * dx, y1 + t * dy};
+    }
+    
+    /**
+     * Vérifie si une position de meuble (coin bas-gauche) a tous ses 4 coins dans ou sur le polygone.
+     */
+    private boolean estPositionValide(double x, double y, double largeur, double longueur) {
+        return pointDansOuSurPolygone(x, y) &&
+               pointDansOuSurPolygone(x + largeur, y) &&
+               pointDansOuSurPolygone(x + largeur, y + longueur) &&
+               pointDansOuSurPolygone(x, y + longueur);
+    }
 
     /**
      * Contraint un rectangle à rester à l'intérieur de la pièce.
      * Pour les pièces irrégulières, essaie de trouver une position valide proche.
+     * 
+     * TODO: Edge case connu - Si deux coins du meuble sont entre les sommets d'une "montagne" 
+     * (concavité du polygone), le meuble peut sortir de la pièce. À traiter.
+     * 
      * @param x coordonnée X proposée
      * @param y coordonnée Y proposée
      * @param largeur largeur du rectangle
@@ -182,20 +303,44 @@ public class Piece {
      */
     public double[] contraindreRectangle(double x, double y, double largeur, double longueur) {
         if (forme == FormePiece.RECTANGULAIRE) {
-            double maxX = Math.max(0, getLongueur() - largeur);
-            double maxY = Math.max(0, getLargeur() - longueur);
-            return new double[]{
-                Math.max(0, Math.min(x, maxX)),
-                Math.max(0, Math.min(y, maxY))
-            };
+            // Pour les pièces rectangulaires, vérifier d'abord si la position est valide
+            if (x >= 0 && y >= 0 && (x + largeur) <= getLongueur() && (y + longueur) <= getLargeur()) {
+                return new double[]{x, y};
+            }
+            // Pour les pièces rectangulaires, clamp simple
+            double longueurPiece = getLongueur();
+            double largeurPiece = getLargeur();
+            double maxX = longueurPiece - largeur;
+            double maxY = largeurPiece - longueur;
+            
+            double xFinal;
+            if (maxX < 0) {
+                xFinal = Math.max(0, x); // Meuble trop large, coller au mur gauche
+            } else {
+                xFinal = Math.max(0, Math.min(x, maxX)); // Permettre de 0 à maxX
+            }
+            
+            double yFinal;
+            if (maxY < 0) {
+                yFinal = Math.max(0, y); // Meuble trop long, coller au mur inférieur
+            } else {
+                yFinal = Math.max(0, Math.min(y, maxY)); // Permettre de 0 à maxY
+            }
+            
+            return new double[]{xFinal, yFinal};
         } else {
-            // Pour les pièces irrégulières, chercher la position la plus proche valide
-            // On essaie d'abord la position proposée
-            if (contientRectangle(x, y, largeur, longueur)) {
+            // Pour les pièces irrégulières, vérifier que tous les 4 coins sont dans ou sur le polygone
+            // Vérifier si la position proposée a tous ses coins dans ou sur le polygone
+            boolean bgValide = pointDansOuSurPolygone(x, y);
+            boolean bdValide = pointDansOuSurPolygone(x + largeur, y);
+            boolean hdValide = pointDansOuSurPolygone(x + largeur, y + longueur);
+            boolean hgValide = pointDansOuSurPolygone(x, y + longueur);
+            
+            if (bgValide && bdValide && hdValide && hgValide) {
                 return new double[]{x, y};
             }
             
-            // Calculer le bounding box de la pièce
+            // Calculer le bounding box une seule fois
             double minX = sommets.get(0).getX();
             double maxX = sommets.get(0).getX();
             double minY = sommets.get(0).getY();
@@ -207,50 +352,53 @@ public class Piece {
                 maxY = Math.max(maxY, p.getY());
             }
             
-            // Clamp aux limites du bounding box
-            double clampedX = Math.max(minX, Math.min(x, maxX - largeur));
-            double clampedY = Math.max(minY, Math.min(y, maxY - longueur));
-            
-            // Si c'est valide, retourner
-            if (contientRectangle(clampedX, clampedY, largeur, longueur)) {
-                return new double[]{clampedX, clampedY};
+            // Essayer de projeter chaque coin invalide individuellement
+            if (!bgValide) {
+                double[] proj = projeterPointSurBordPolygone(x, y);
+                if (estPositionValide(proj[0], proj[1], largeur, longueur)) {
+                    return new double[]{proj[0], proj[1]};
+                }
             }
-            
-            // Sinon, chercher une position valide en essayant différentes positions
-            // On essaie de déplacer progressivement vers l'intérieur
-            double step = Math.min(largeur, longueur) / 10.0;
-            for (double offset = 0; offset < Math.max(maxX - minX, maxY - minY); offset += step) {
-                // Essayer différentes directions
-                double[][] directions = {
-                    {clampedX - offset, clampedY},
-                    {clampedX + offset, clampedY},
-                    {clampedX, clampedY - offset},
-                    {clampedX, clampedY + offset},
-                    {clampedX - offset, clampedY - offset},
-                    {clampedX + offset, clampedY + offset}
-                };
-                
-                for (double[] dir : directions) {
-                    double testX = dir[0];
-                    double testY = dir[1];
-                    if (testX >= minX && testY >= minY && 
-                        testX + largeur <= maxX && testY + longueur <= maxY &&
-                        contientRectangle(testX, testY, largeur, longueur)) {
-                        return new double[]{testX, testY};
-                    }
+            if (!bdValide) {
+                double[] proj = projeterPointSurBordPolygone(x + largeur, y);
+                double testX = proj[0] - largeur;
+                double testY = proj[1];
+                if (estPositionValide(testX, testY, largeur, longueur)) {
+                    return new double[]{testX, testY};
+                }
+            }
+            if (!hdValide) {
+                double[] proj = projeterPointSurBordPolygone(x + largeur, y + longueur);
+                double testX = proj[0] - largeur;
+                double testY = proj[1] - longueur;
+                if (estPositionValide(testX, testY, largeur, longueur)) {
+                    return new double[]{testX, testY};
+                }
+            }
+            if (!hgValide) {
+                double[] proj = projeterPointSurBordPolygone(x, y + longueur);
+                double testX = proj[0];
+                double testY = proj[1] - longueur;
+                if (estPositionValide(testX, testY, largeur, longueur)) {
+                    return new double[]{testX, testY};
                 }
             }
             
-            // Si on ne trouve rien, retourner la position clampée (même si invalide)
+            // Si aucune projection individuelle ne fonctionne, clamp au bounding box
+            double clampedX = Math.max(minX, Math.min(x, maxX - largeur));
+            double clampedY = Math.max(minY, Math.min(y, maxY - longueur));
+            
+            // Vérifier si la position clampée est valide
+            if (estPositionValide(clampedX, clampedY, largeur, longueur)) {
+                return new double[]{clampedX, clampedY};
+            }
+            
+            // En dernier recours, retourner la position clampée
             return new double[]{clampedX, clampedY};
         }
     }
 
-    // Piece.java  (dans package org.example.domain.models.piece)
-
-// ... contenu actuel de la classe Piece ...
-
-    // ==== Passerelles pour les tests (conversions d’unités) ====
+    // ==== Passerelles pour les tests (conversions d'unités) ====
 
     /** 2 pieds -> 24 pouces */
     public static double piedsVersPouces(int pieds) {
