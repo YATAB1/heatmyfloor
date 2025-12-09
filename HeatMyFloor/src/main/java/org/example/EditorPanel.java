@@ -1088,30 +1088,13 @@ public class EditorPanel extends JPanel {
             g2.setColor(new Color(0, 50, 150));
             g2.setStroke(new BasicStroke(2f));
             g2.drawOval(x - rayon, y - rayon, rayon * 2, rayon * 2);
-
-            // Numéro du point
-            g2.setColor(Color.WHITE);
-            g2.setFont(new Font("Arial", Font.BOLD, 10));
-            FontMetrics fm = g2.getFontMetrics();
-            String num = String.valueOf(i + 1);
-            int textX = x - fm.stringWidth(num) / 2;
-            int textY = y + fm.getAscent() / 2 - 1;
-            g2.drawString(num, textX, textY);
         }
 
-        // Afficher un message d'aide
+        // Afficher un message d'aide uniquement si moins de 3 points
         if (sommetsEnCours.size() < 3) {
             g2.setColor(new Color(200, 0, 0, 200));
             g2.setFont(new Font("Arial", Font.BOLD, 14));
-            String msg = "Cliquez pour ajouter des points (minimum 3). Double-cliquez pour terminer.";
-            FontMetrics fm = g2.getFontMetrics();
-            int msgX = (getWidth() - fm.stringWidth(msg)) / 2;
-            int msgY = 30;
-            g2.drawString(msg, msgX, msgY);
-        } else {
-            g2.setColor(new Color(0, 150, 0, 200));
-            g2.setFont(new Font("Arial", Font.BOLD, 14));
-            String msg = "Double-cliquez pour finaliser la pièce (" + sommetsEnCours.size() + " points)";
+            String msg = "Cliquez pour ajouter des points (minimum 3).";
             FontMetrics fm = g2.getFontMetrics();
             int msgX = (getWidth() - fm.stringWidth(msg)) / 2;
             int msgY = 30;

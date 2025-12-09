@@ -58,7 +58,8 @@ public class ToolPanel extends JPanel {
         this.editorPanel = editorPanel;
 
         setLayout(new BorderLayout());
-        setPreferredSize(new Dimension(320, 600));
+        setPreferredSize(new Dimension(350, 600));
+        setMinimumSize(new Dimension(300, 400));
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -157,7 +158,7 @@ public class ToolPanel extends JPanel {
         p.add(Box.createVerticalStrut(8));
         
         // Bouton : créer une pièce irrégulière en mode interactif
-        JButton btCreerIrreguliere = secondaryButton("Créer pièce irrégulière (interactif)", () -> {
+        JButton btCreerIrreguliere = secondaryButton("Créer pièce irrégulière", () -> {
             // Activer directement le mode (pas de popup de confirmation)
             editorPanel.activerModeCreationPieceIrreguliere();
             refreshPieceCreationPanel();
@@ -194,6 +195,7 @@ public class ToolPanel extends JPanel {
         pieceCreationStatusLabel.setFont(new Font("Arial", Font.PLAIN, 11));
         pieceCreationStatusLabel.setForeground(new Color(100, 100, 100));
         pieceCreationStatusLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        pieceCreationStatusLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(pieceCreationStatusLabel);
 
         p.add(Box.createVerticalStrut(4));
@@ -204,22 +206,27 @@ public class ToolPanel extends JPanel {
                 "• Échap : annuler<br>" +
                 "• Minimum 3 points requis</small></html>");
         instructionLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        instructionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(instructionLabel);
 
         JLabel warningLabel = new JLabel("<html><small><font color='orange'>" +
                 "⚠ Attention : La création effacera tous les meubles et éléments chauffants actuels.</font></small></html>");
         warningLabel.setBorder(new EmptyBorder(4, 8, 8, 8));
+        warningLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(warningLabel);
 
         p.add(Box.createVerticalStrut(4));
 
         JPanel buttonPanel = new JPanel(new GridLayout(2, 1, 4, 4));
         buttonPanel.setOpaque(false);
+        buttonPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         btFinaliserPiece = new JButton("Finaliser la pièce");
         btFinaliserPiece.setBackground(new Color(70, 150, 70));
         btFinaliserPiece.setForeground(Color.WHITE);
         btFinaliserPiece.setFont(new Font("Arial", Font.BOLD, 11));
+        btFinaliserPiece.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btFinaliserPiece.setMaximumSize(new Dimension(314, 32));
         btFinaliserPiece.addActionListener(e -> {
             if (editorPanel.finaliserCreationPieceIrreguliere()) {
                 refreshPieceCreationPanel();
@@ -231,6 +238,8 @@ public class ToolPanel extends JPanel {
         btAnnulerPiece.setBackground(new Color(200, 100, 100));
         btAnnulerPiece.setForeground(Color.WHITE);
         btAnnulerPiece.setFont(new Font("Arial", Font.PLAIN, 11));
+        btAnnulerPiece.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btAnnulerPiece.setMaximumSize(new Dimension(314, 32));
         btAnnulerPiece.addActionListener(e -> {
             editorPanel.annulerModeCreationPieceIrreguliere();
             refreshPieceCreationPanel();
@@ -294,11 +303,15 @@ public class ToolPanel extends JPanel {
         p.add(Box.createVerticalStrut(6));
 
         // Choix du mur
+        JPanel murRow = rowWithLabel("Mur");
         cbAddMur = new JComboBox<>(new String[]{
                 "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
         });
-        cbAddMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
-        p.add(cbAddMur);
+        cbAddMur.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cbAddMur.setPreferredSize(new Dimension(200, 28));
+        cbAddMur.setMaximumSize(new Dimension(310, 28));
+        murRow.add(cbAddMur, BorderLayout.EAST);
+        p.add(murRow);
         p.add(Box.createVerticalStrut(6));
 
         JButton add = primaryButton("+ Ajouter élément", this::ajouterElementChauffant);
@@ -347,8 +360,10 @@ public class ToolPanel extends JPanel {
 
         // Meuble (actuellement non utilisé, mais prêt si besoin)
         selectionMeuble.setLayout(new BoxLayout(selectionMeuble, BoxLayout.Y_AXIS));
+        selectionMeuble.setAlignmentX(Component.LEFT_ALIGNMENT);
         selectionMeuble.setBorder(titledBorder("Sélection — Meuble (pouces)"));
         selectionMeuble.setBackground(Color.WHITE);
+        selectionMeuble.setMaximumSize(new Dimension(330, Integer.MAX_VALUE));
         spMeubleLargeur  = spinner(24.0, 1.0, 5000.0, 0.5);
         spMeubleLongueur = spinner(24.0, 1.0, 5000.0, 0.5);
         selectionMeuble.add(row("Largeur", spMeubleLargeur));
@@ -357,6 +372,7 @@ public class ToolPanel extends JPanel {
         selectionMeuble.add(Box.createVerticalStrut(6));
         JPanel mBtns = new JPanel(new GridLayout(1, 2, 8, 0));
         mBtns.setOpaque(false);
+        mBtns.setAlignmentX(Component.LEFT_ALIGNMENT);
         btMeubleApply  = primaryButton("Appliquer", this::appliquerMeuble);
         btMeubleDelete = dangerButton("Supprimer", this::supprimerMeuble);
         mBtns.add(btMeubleApply);
@@ -365,8 +381,10 @@ public class ToolPanel extends JPanel {
 
         // Élément chauffant
         selectionElem.setLayout(new BoxLayout(selectionElem, BoxLayout.Y_AXIS));
+        selectionElem.setAlignmentX(Component.LEFT_ALIGNMENT);
         selectionElem.setBorder(titledBorder("Sélection — Élément chauffant"));
         selectionElem.setBackground(Color.WHITE);
+        selectionElem.setMaximumSize(new Dimension(330, Integer.MAX_VALUE));
 
         JPanel offRow = rowWithLabel("Offset");
         spSelOffset = spinner(0.0, 0.0, 5000.0, 0.5);
@@ -393,13 +411,16 @@ public class ToolPanel extends JPanel {
         cbSelMur = new JComboBox<>(new String[]{
                 "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
         });
-        cbSelMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        cbSelMur.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cbSelMur.setPreferredSize(new Dimension(200, 28));
+        cbSelMur.setMaximumSize(new Dimension(310, 28));
         murRow.add(cbSelMur, BorderLayout.EAST);
         selectionElem.add(murRow);
         selectionElem.add(Box.createVerticalStrut(6));
 
         JPanel eBtns = new JPanel(new GridLayout(1, 2, 8, 0));
         eBtns.setOpaque(false);
+        eBtns.setAlignmentX(Component.LEFT_ALIGNMENT);
         btElemApply  = primaryButton("Appliquer", this::appliquerElement);
         btElemDelete = dangerButton("Supprimer", this::supprimerElement);
         eBtns.add(btElemApply);
@@ -531,7 +552,8 @@ public class ToolPanel extends JPanel {
         p.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.setBackground(Color.WHITE);
         p.setBorder(titledBorder(title));
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) = 330
+        p.setMaximumSize(new Dimension(330, Integer.MAX_VALUE));
         return p;
     }
 
@@ -546,6 +568,7 @@ public class ToolPanel extends JPanel {
     private JPanel row(String label, JComponent field) {
         JPanel row = new JPanel(new BorderLayout(6, 0));
         row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel ll = new JLabel(label);
         ll.setBorder(new EmptyBorder(2, 8, 2, 8));
         row.add(ll, BorderLayout.WEST);
@@ -556,6 +579,7 @@ public class ToolPanel extends JPanel {
     private JPanel rowWithLabel(String label) {
         JPanel row = new JPanel(new BorderLayout(6, 0));
         row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel ll = new JLabel(label);
         ll.setBorder(new EmptyBorder(2, 8, 2, 8));
         row.add(ll, BorderLayout.WEST);
@@ -566,7 +590,12 @@ public class ToolPanel extends JPanel {
         JPanel r = new JPanel();
         r.setLayout(new BoxLayout(r, BoxLayout.X_AXIS));
         r.setOpaque(false);
+        r.setAlignmentX(Component.LEFT_ALIGNMENT);
+        left.setAlignmentX(Component.LEFT_ALIGNMENT);
+        right.setAlignmentX(Component.LEFT_ALIGNMENT);
+        left.setPreferredSize(new Dimension(100, 28));
         left.setMaximumSize(new Dimension(120, 28));
+        right.setPreferredSize(new Dimension(90, 28));
         right.setMaximumSize(new Dimension(110, 28));
         r.add(left);
         r.add(Box.createHorizontalStrut(6));
@@ -576,12 +605,16 @@ public class ToolPanel extends JPanel {
 
     private JSpinner spinner(double value, double min, double max, double step) {
         JSpinner sp = new JSpinner(new SpinnerNumberModel(value, min, max, step));
+        sp.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sp.setPreferredSize(new Dimension(100, 28));
         sp.setMaximumSize(new Dimension(120, 28));
         return sp;
     }
 
     private JComboBox<String> unitCombo() {
         JComboBox<String> cb = new JComboBox<>(new String[]{"Pouces", "Pieds", "cm"});
+        cb.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cb.setPreferredSize(new Dimension(90, 28));
         cb.setMaximumSize(new Dimension(110, 28));
         return cb;
     }
@@ -602,7 +635,10 @@ public class ToolPanel extends JPanel {
         b.setBackground(new Color(70, 130, 180));
         b.setForeground(Color.WHITE);
         b.setFont(new Font("Arial", Font.BOLD, 12));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) - bordures panneau (~16) = ~314
+        b.setMaximumSize(new Dimension(314, 32));
+        b.setPreferredSize(new Dimension(Math.min(314, b.getPreferredSize().width), 32));
         return b;
     }
 
@@ -613,7 +649,10 @@ public class ToolPanel extends JPanel {
         b.setBackground(new Color(100, 150, 200));
         b.setForeground(Color.WHITE);
         b.setFont(new Font("Arial", Font.PLAIN, 11));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) - bordures panneau (~16) = ~314
+        b.setMaximumSize(new Dimension(314, 32));
+        b.setPreferredSize(new Dimension(Math.min(314, b.getPreferredSize().width), 32));
         return b;
     }
 
@@ -624,7 +663,10 @@ public class ToolPanel extends JPanel {
         b.setBackground(new Color(200, 70, 70));
         b.setForeground(Color.WHITE);
         b.setFont(new Font("Arial", Font.BOLD, 12));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) - bordures panneau (~16) = ~314
+        b.setMaximumSize(new Dimension(314, 32));
+        b.setPreferredSize(new Dimension(Math.min(314, b.getPreferredSize().width), 32));
         return b;
     }
 

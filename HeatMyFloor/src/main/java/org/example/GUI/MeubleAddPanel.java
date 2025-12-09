@@ -43,7 +43,8 @@ public class MeubleAddPanel extends JPanel {
         setAlignmentX(Component.LEFT_ALIGNMENT);
         setBackground(Color.WHITE);
         setBorder(createTitledBorder("Ajouter un meuble"));
-        setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) = 330
+        setMaximumSize(new Dimension(330, Integer.MAX_VALUE));
 
         buildUI();
     }
@@ -52,7 +53,9 @@ public class MeubleAddPanel extends JPanel {
         // Type de meuble
         JPanel typeRow = createRowWithLabel("Type");
         cbTypeMeuble = new JComboBox<>(TypeMeuble.values());
-        cbTypeMeuble.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        cbTypeMeuble.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cbTypeMeuble.setPreferredSize(new Dimension(200, 28));
+        cbTypeMeuble.setMaximumSize(new Dimension(310, 28));
         cbTypeMeuble.addActionListener(e -> chargerDimensionsParDefaut());
         typeRow.add(cbTypeMeuble, BorderLayout.EAST);
         add(typeRow);
@@ -311,6 +314,7 @@ public class MeubleAddPanel extends JPanel {
     private JPanel createRowWithLabel(String label) {
         JPanel row = new JPanel(new BorderLayout(6, 0));
         row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel ll = new JLabel(label);
         ll.setBorder(new EmptyBorder(2, 8, 2, 8));
         row.add(ll, BorderLayout.WEST);
@@ -321,7 +325,12 @@ public class MeubleAddPanel extends JPanel {
         JPanel r = new JPanel();
         r.setLayout(new BoxLayout(r, BoxLayout.X_AXIS));
         r.setOpaque(false);
+        r.setAlignmentX(Component.LEFT_ALIGNMENT);
+        left.setAlignmentX(Component.LEFT_ALIGNMENT);
+        right.setAlignmentX(Component.LEFT_ALIGNMENT);
+        left.setPreferredSize(new Dimension(100, 28));
         left.setMaximumSize(new Dimension(120, 28));
+        right.setPreferredSize(new Dimension(90, 28));
         right.setMaximumSize(new Dimension(110, 28));
         r.add(left);
         r.add(Box.createHorizontalStrut(6));
@@ -331,12 +340,16 @@ public class MeubleAddPanel extends JPanel {
 
     private JSpinner createSpinner(double value, double min, double max, double step) {
         JSpinner sp = new JSpinner(new SpinnerNumberModel(value, min, max, step));
+        sp.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sp.setPreferredSize(new Dimension(100, 28));
         sp.setMaximumSize(new Dimension(120, 28));
         return sp;
     }
 
     private JComboBox<String> createUnitCombo() {
         JComboBox<String> cb = new JComboBox<>(new String[]{"Pouces", "Pieds", "cm"});
+        cb.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cb.setPreferredSize(new Dimension(90, 28));
         cb.setMaximumSize(new Dimension(110, 28));
         return cb;
     }
@@ -348,7 +361,10 @@ public class MeubleAddPanel extends JPanel {
         b.setBackground(new Color(70, 130, 180));
         b.setForeground(Color.WHITE);
         b.setFont(new Font("Arial", Font.BOLD, 12));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) - bordures panneau (~16) = ~314
+        b.setMaximumSize(new Dimension(314, 32));
+        b.setPreferredSize(new Dimension(Math.min(314, b.getPreferredSize().width), 32));
         return b;
     }
 }
