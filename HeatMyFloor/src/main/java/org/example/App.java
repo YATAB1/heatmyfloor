@@ -92,6 +92,9 @@ public class App {
 
         // Panneau de droite (infos de sélection)
         SidePropertiesPanel sidePropertiesPanel = new SidePropertiesPanel(selectionService, controleur,editorPanel,gestionnaireAnnulation);
+        
+        // Écouter les changements de sélection de point pour mettre à jour la sidebar
+        editorPanel.addPointSelectionListener(() -> sidePropertiesPanel.mettreÀJourPointSélectionné());
 
         JPanel mainPanel = new JPanel(new BorderLayout());
 

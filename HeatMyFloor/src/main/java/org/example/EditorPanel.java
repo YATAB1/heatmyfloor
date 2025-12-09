@@ -77,6 +77,12 @@ public class EditorPanel extends JPanel {
     // --- Mode création pièce irrégulière ---
     private boolean enModeCreationPieceIrreguliere = false;
     private java.util.List<org.example.domain.models.piece.Point> sommetsEnCours = new ArrayList<>();
+    private Integer pointEnDrag = null; // Index du point en cours de déplacement
+    private Integer arêteSurvolée = null; // Index de l'arête survolée (entre i et i+1)
+    private Integer pointSurvolé = null; // Index du point survolé
+    private Integer pointSélectionné = null; // Index du point sélectionné pour édition
+    private double positionCurseurSurArêteX = 0; // Position X du curseur projetée sur l'arête (en pouces)
+    private double positionCurseurSurArêteY = 0; // Position Y du curseur projetée sur l'arête (en pouces)
 
     // === Listeners de sélection ===
     public interface ElementSelectionListener { void onElementSelectionChanged(int newIndex); }
@@ -96,6 +102,16 @@ public class EditorPanel extends JPanel {
     private void notifierPieceCreationListeners() {
         for (PieceCreationListener l : pieceCreationListeners) {
             l.onPieceCreationUpdate();
+        }
+    }
+    
+    // === Listener pour la sélection de point ===
+    public interface PointSelectionListener { void onPointSelectionChanged(); }
+    private final List<PointSelectionListener> pointSelectionListeners = new ArrayList<>();
+    public void addPointSelectionListener(PointSelectionListener l) { if (l != null) pointSelectionListeners.add(l); }
+    private void notifierPointSelectionListeners() {
+        for (PointSelectionListener l : pointSelectionListeners) {
+            l.onPointSelectionChanged();
         }
     }
 
@@ -166,13 +182,35 @@ public class EditorPanel extends JPanel {
         // Gestion clics / drag
         addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
-                if (SwingUtilities.isRightMouseButton(e)) {
-                        // En mode création, clic droit supprime le dernier point
-                    if (enModeCreationPieceIrreguliere && !sommetsEnCours.isEmpty()) {
-                        sommetsEnCours.remove(sommetsEnCours.size() - 1);
-                        notifierPieceCreationListeners();
-                        repaint();
-                        return;
+                    if (SwingUtilities.isRightMouseButton(e)) {
+                        // En mode création, clic droit supprime le point le plus proche (si au moins 4 points)
+                        // OU permet le panning si on ne clique pas sur un point
+                    if (enModeCreationPieceIrreguliere && sommetsEnCours.size() > 4) {
+                        double xPouces = screenToWorldX(e.getX());
+                        double yPouces = screenToWorldY(e.getY());
+                        double ppi = pixelsParPouce();
+                        double seuil = 8.0 / ppi;
+                        
+                        // Trouver le point le plus proche
+                        int pointProche = -1;
+                        double minDist = Double.MAX_VALUE;
+                        for (int i = 0; i < sommetsEnCours.size(); i++) {
+                            org.example.domain.models.piece.Point p = sommetsEnCours.get(i);
+                            double dist = Math.sqrt(Math.pow(xPouces - p.getX(), 2) + Math.pow(yPouces - p.getY(), 2));
+                            if (dist < seuil && dist < minDist) {
+                                minDist = dist;
+                                pointProche = i;
+                            }
+                        }
+                        
+                        if (pointProche >= 0) {
+                            // Supprimer le point
+                            sommetsEnCours.remove(pointProche);
+                            notifierPieceCreationListeners();
+                            repaint();
+                            return;
+                        }
+                        // Si on ne clique pas sur un point, permettre le panning
                     }
                     enModePan = true;
                     lastPanX = e.getX();
@@ -184,13 +222,62 @@ public class EditorPanel extends JPanel {
 
                     // Mode création pièce irrégulière : priorité absolue
                     if (enModeCreationPieceIrreguliere) {
-                        // Clic simple pour ajouter un point
-                        if (e.getClickCount() == 1) {
-                            sommetsEnCours.add(new org.example.domain.models.piece.Point(xPouces, yPouces));
-                            repaint();
-                            // Notifier les listeners de création
-                            notifierPieceCreationListeners();
+                        double ppi = pixelsParPouce();
+                        double seuil = 8.0 / ppi; // 8 pixels de tolérance en pouces
+                        
+                        // 1) Vérifier si on clique sur un point existant
+                        Integer pointCliqué = null;
+                        for (int i = 0; i < sommetsEnCours.size(); i++) {
+                            org.example.domain.models.piece.Point p = sommetsEnCours.get(i);
+                            double dist = Math.sqrt(Math.pow(xPouces - p.getX(), 2) + Math.pow(yPouces - p.getY(), 2));
+                            if (dist <= seuil) {
+                                pointCliqué = i;
+                                break;
+                            }
                         }
+                        
+                        if (pointCliqué != null) {
+                            // Ctrl+clic pour sélectionner le point pour édition
+                            if (e.isControlDown()) {
+                                pointSélectionné = pointCliqué;
+                                notifierPointSelectionListeners();
+                                repaint();
+                                return;
+                            } else {
+                                // Clic normal pour le drag
+                                pointEnDrag = pointCliqué;
+                                dragStartX = xPouces;
+                                dragStartY = yPouces;
+                                return;
+                            }
+                        }
+                        
+                        // 2) Vérifier si on clique sur une arête (pour ajouter un point)
+                        Integer arêteIndex = trouverArêteProche(xPouces, yPouces, seuil);
+                        if (arêteIndex != null) {
+                            // Insérer un nouveau point à la position projetée du curseur sur l'arête
+                            int idx1 = arêteIndex;
+                            int idx2 = (arêteIndex + 1) % sommetsEnCours.size();
+                            org.example.domain.models.piece.Point p1 = sommetsEnCours.get(idx1);
+                            org.example.domain.models.piece.Point p2 = sommetsEnCours.get(idx2);
+                            
+                            // Projeter le point du curseur sur l'arête
+                            double[] proj = projeterPointSurLigne(xPouces, yPouces, 
+                                    p1.getX(), p1.getY(), p2.getX(), p2.getY());
+                            int nouvelIndex = idx1 + 1;
+                            sommetsEnCours.add(nouvelIndex, new org.example.domain.models.piece.Point(proj[0], proj[1]));
+                            
+                            // Mettre immédiatement le nouveau point en mode drag pour permettre le déplacement
+                            pointEnDrag = nouvelIndex;
+                            dragStartX = proj[0];
+                            dragStartY = proj[1];
+                            
+                            notifierPieceCreationListeners();
+                            repaint();
+                            return;
+                        }
+                        
+                        // 3) Si on ne clique ni sur un point ni sur une arête, ne rien faire
                         return;
                     }
 
@@ -330,6 +417,12 @@ public class EditorPanel extends JPanel {
             }
 
             @Override public void mouseReleased(MouseEvent e) {
+                // Réinitialiser le drag de point en mode création
+                if (enModeCreationPieceIrreguliere && pointEnDrag != null) {
+                    pointEnDrag = null;
+                    return;
+                }
+                
                 if (SwingUtilities.isRightMouseButton(e)) {
                     enModePan = false;
                 } else if (SwingUtilities.isLeftMouseButton(e)) {
@@ -367,10 +460,61 @@ public class EditorPanel extends JPanel {
         addMouseMotionListener(new MouseMotionAdapter() {
             @Override public void mouseMoved(MouseEvent e) {
                 updateCoordLabel(e.getX(), e.getY());
+                
+                // Mettre à jour l'arête survolée et le point survolé en mode création
+                if (enModeCreationPieceIrreguliere) {
+                    double xPouces = screenToWorldX(e.getX());
+                    double yPouces = screenToWorldY(e.getY());
+                    double ppi = pixelsParPouce();
+                    double seuil = 8.0 / ppi;
+                    
+                    // D'abord vérifier si on survole un point
+                    pointSurvolé = null;
+                    for (int i = 0; i < sommetsEnCours.size(); i++) {
+                        org.example.domain.models.piece.Point p = sommetsEnCours.get(i);
+                        double dist = Math.sqrt(Math.pow(xPouces - p.getX(), 2) + Math.pow(yPouces - p.getY(), 2));
+                        if (dist <= seuil) {
+                            pointSurvolé = i;
+                            break;
+                        }
+                    }
+                    
+                    // Si on ne survole pas un point, vérifier les arêtes
+                    if (pointSurvolé == null) {
+                        arêteSurvolée = trouverArêteProche(xPouces, yPouces, seuil);
+                        // Calculer la position projetée du curseur sur l'arête
+                        if (arêteSurvolée != null) {
+                            int idx1 = arêteSurvolée;
+                            int idx2 = (arêteSurvolée + 1) % sommetsEnCours.size();
+                            org.example.domain.models.piece.Point p1 = sommetsEnCours.get(idx1);
+                            org.example.domain.models.piece.Point p2 = sommetsEnCours.get(idx2);
+                            
+                            // Projeter le point du curseur sur l'arête
+                            double[] proj = projeterPointSurLigne(xPouces, yPouces, 
+                                    p1.getX(), p1.getY(), p2.getX(), p2.getY());
+                            positionCurseurSurArêteX = proj[0];
+                            positionCurseurSurArêteY = proj[1];
+                        }
+                    } else {
+                        arêteSurvolée = null;
+                    }
+                    repaint();
+                }
             }
 
             @Override public void mouseDragged(MouseEvent e) {
                 updateCoordLabel(e.getX(), e.getY());
+                
+                // Gérer le drag d'un point en mode création
+                if (enModeCreationPieceIrreguliere && pointEnDrag != null) {
+                    double xPouces = screenToWorldX(e.getX());
+                    double yPouces = screenToWorldY(e.getY());
+                    sommetsEnCours.get(pointEnDrag).setX(xPouces);
+                    sommetsEnCours.get(pointEnDrag).setY(yPouces);
+                    notifierPieceCreationListeners();
+                    repaint();
+                    return;
+                }
 
                 if (SwingUtilities.isRightMouseButton(e) && enModePan) {
                     int dx = e.getX() - lastPanX;
@@ -689,11 +833,20 @@ public class EditorPanel extends JPanel {
 
     /**
      * Active le mode création de pièce irrégulière.
-     * L'utilisateur peut cliquer pour placer des points, double-cliquer pour terminer.
+     * Initialise avec 4 points formant un rectangle par défaut.
      */
     public void activerModeCreationPieceIrreguliere() {
         enModeCreationPieceIrreguliere = true;
         sommetsEnCours.clear();
+        // Initialiser avec 4 points formant un rectangle (120x96 pouces = 10x8 pieds)
+        double largeur = 120.0; // 10 pieds
+        double longueur = 96.0;  // 8 pieds
+        sommetsEnCours.add(new org.example.domain.models.piece.Point(0, 0));
+        sommetsEnCours.add(new org.example.domain.models.piece.Point(longueur, 0));
+        sommetsEnCours.add(new org.example.domain.models.piece.Point(longueur, largeur));
+        sommetsEnCours.add(new org.example.domain.models.piece.Point(0, largeur));
+        pointEnDrag = null;
+        arêteSurvolée = null;
         notifierPieceCreationListeners();
         repaint();
     }
@@ -704,7 +857,12 @@ public class EditorPanel extends JPanel {
     public void annulerModeCreationPieceIrreguliere() {
         enModeCreationPieceIrreguliere = false;
         sommetsEnCours.clear();
+        pointEnDrag = null;
+        arêteSurvolée = null;
+        pointSurvolé = null;
+        pointSélectionné = null;
         notifierPieceCreationListeners();
+        notifierPointSelectionListeners();
         repaint();
     }
 
@@ -726,6 +884,11 @@ public class EditorPanel extends JPanel {
         nouvellePieceIrreguliere(new ArrayList<>(sommetsEnCours));
         enModeCreationPieceIrreguliere = false;
         sommetsEnCours.clear();
+        pointEnDrag = null;
+        arêteSurvolée = null;
+        pointSurvolé = null;
+        pointSélectionné = null;
+        notifierPointSelectionListeners();
         return true;
     }
 
@@ -741,6 +904,35 @@ public class EditorPanel extends JPanel {
      */
     public int getNombreSommetsEnCours() {
         return sommetsEnCours.size();
+    }
+    
+    /**
+     * Obtient l'index du point sélectionné pour édition.
+     */
+    public Integer getPointSélectionnéIndex() {
+        return pointSélectionné;
+    }
+    
+    /**
+     * Obtient le point sélectionné pour édition.
+     */
+    public org.example.domain.models.piece.Point getPointSélectionné() {
+        if (pointSélectionné != null && pointSélectionné >= 0 && pointSélectionné < sommetsEnCours.size()) {
+            return sommetsEnCours.get(pointSélectionné);
+        }
+        return null;
+    }
+    
+    /**
+     * Définit la position du point sélectionné.
+     */
+    public void setPositionPointSélectionné(double x, double y) {
+        if (pointSélectionné != null && pointSélectionné >= 0 && pointSélectionné < sommetsEnCours.size()) {
+            sommetsEnCours.get(pointSélectionné).setX(x);
+            sommetsEnCours.get(pointSélectionné).setY(y);
+            notifierPieceCreationListeners();
+            repaint();
+        }
     }
 
     public void centrerVue() {
@@ -1043,27 +1235,23 @@ public class EditorPanel extends JPanel {
 
         // Dessiner les segments entre les points
         if (sommetsEnCours.size() > 1) {
-            g2.setColor(new Color(100, 150, 255, 180));
-            g2.setStroke(new BasicStroke(2f));
-            for (int i = 0; i < sommetsEnCours.size() - 1; i++) {
+            for (int i = 0; i < sommetsEnCours.size(); i++) {
+                int j = (i + 1) % sommetsEnCours.size();
                 org.example.domain.models.piece.Point p1 = sommetsEnCours.get(i);
-                org.example.domain.models.piece.Point p2 = sommetsEnCours.get(i + 1);
+                org.example.domain.models.piece.Point p2 = sommetsEnCours.get(j);
                 int x1 = (int) Math.round(viewOffsetX + p1.getX() * ppi);
                 int y1 = (int) Math.round(viewOffsetY + p1.getY() * ppi);
                 int x2 = (int) Math.round(viewOffsetX + p2.getX() * ppi);
                 int y2 = (int) Math.round(viewOffsetY + p2.getY() * ppi);
-                g2.drawLine(x1, y1, x2, y2);
-            }
-            // Si on a au moins 3 points, dessiner aussi le segment vers le premier point (prévisualisation)
-            if (sommetsEnCours.size() >= 3) {
-                org.example.domain.models.piece.Point p1 = sommetsEnCours.get(sommetsEnCours.size() - 1);
-                org.example.domain.models.piece.Point p2 = sommetsEnCours.get(0);
-                int x1 = (int) Math.round(viewOffsetX + p1.getX() * ppi);
-                int y1 = (int) Math.round(viewOffsetY + p1.getY() * ppi);
-                int x2 = (int) Math.round(viewOffsetX + p2.getX() * ppi);
-                int y2 = (int) Math.round(viewOffsetY + p2.getY() * ppi);
-                g2.setColor(new Color(100, 150, 255, 120));
-                g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0, new float[]{5, 5}, 0));
+                
+                // Mettre en évidence l'arête survolée
+                if (arêteSurvolée != null && arêteSurvolée == i) {
+                    g2.setColor(new Color(255, 200, 0, 220));
+                    g2.setStroke(new BasicStroke(4f));
+                } else {
+                    g2.setColor(new Color(100, 150, 255, 180));
+                    g2.setStroke(new BasicStroke(2f));
+                }
                 g2.drawLine(x1, y1, x2, y2);
             }
         }
@@ -1075,31 +1263,128 @@ public class EditorPanel extends JPanel {
             int x = (int) Math.round(viewOffsetX + p.getX() * ppi);
             int y = (int) Math.round(viewOffsetY + p.getY() * ppi);
             int rayon = 6;
+            
+            boolean estSurvolé = (pointSurvolé != null && pointSurvolé == i);
+            boolean estSélectionné = (pointSélectionné != null && pointSélectionné == i);
 
-            // Cercle extérieur
-            g2.setColor(new Color(100, 150, 255, 200));
+            if (estSurvolé || estSélectionné) {
+                // Point survolé ou sélectionné en jaune
+                g2.setColor(new Color(255, 220, 0, 200));
+                g2.fillOval(x - rayon - 2, y - rayon - 2, (rayon + 2) * 2, (rayon + 2) * 2);
+                g2.setColor(new Color(255, 200, 0));
+                g2.fillOval(x - rayon, y - rayon, rayon * 2, rayon * 2);
+                g2.setColor(new Color(200, 150, 0));
+                g2.setStroke(new BasicStroke(estSélectionné ? 3f : 2f));
+                g2.drawOval(x - rayon, y - rayon, rayon * 2, rayon * 2);
+            } else {
+                // Point normal en bleu
+                g2.setColor(new Color(100, 150, 255, 200));
+                g2.fillOval(x - rayon - 2, y - rayon - 2, (rayon + 2) * 2, (rayon + 2) * 2);
+                g2.setColor(new Color(50, 100, 200));
+                g2.fillOval(x - rayon, y - rayon, rayon * 2, rayon * 2);
+                g2.setColor(new Color(0, 50, 150));
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawOval(x - rayon, y - rayon, rayon * 2, rayon * 2);
+            }
+        }
+        
+        // Dessiner un aperçu transparent du point à ajouter si on survole une arête
+        if (arêteSurvolée != null && arêteSurvolée >= 0 && arêteSurvolée < sommetsEnCours.size()) {
+            // Utiliser la position projetée du curseur sur l'arête
+            int x = (int) Math.round(viewOffsetX + positionCurseurSurArêteX * ppi);
+            int y = (int) Math.round(viewOffsetY + positionCurseurSurArêteY * ppi);
+            int rayon = 6;
+            
+            // Dessiner un point transparent (aperçu)
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f));
+            g2.setColor(new Color(100, 150, 255, 150));
             g2.fillOval(x - rayon - 2, y - rayon - 2, (rayon + 2) * 2, (rayon + 2) * 2);
-
-            // Cercle intérieur
-            g2.setColor(new Color(50, 100, 200));
+            g2.setColor(new Color(50, 100, 200, 150));
             g2.fillOval(x - rayon, y - rayon, rayon * 2, rayon * 2);
-
-            // Bordure
-            g2.setColor(new Color(0, 50, 150));
+            g2.setColor(new Color(0, 50, 150, 150));
             g2.setStroke(new BasicStroke(2f));
             g2.drawOval(x - rayon, y - rayon, rayon * 2, rayon * 2);
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1.0f));
         }
 
-        // Afficher un message d'aide uniquement si moins de 3 points
-        if (sommetsEnCours.size() < 3) {
-            g2.setColor(new Color(200, 0, 0, 200));
-            g2.setFont(new Font("Arial", Font.BOLD, 14));
-            String msg = "Cliquez pour ajouter des points (minimum 3).";
-            FontMetrics fm = g2.getFontMetrics();
-            int msgX = (getWidth() - fm.stringWidth(msg)) / 2;
-            int msgY = 30;
-            g2.drawString(msg, msgX, msgY);
+        // Afficher un message d'aide
+        g2.setColor(new Color(50, 50, 50, 200));
+        g2.setFont(new Font("Arial", Font.PLAIN, 12));
+        String msg = "Cliquez sur une arête pour ajouter un point | Glissez un point pour le déplacer";
+        FontMetrics fm = g2.getFontMetrics();
+        int msgX = (getWidth() - fm.stringWidth(msg)) / 2;
+        int msgY = 30;
+        g2.drawString(msg, msgX, msgY);
+    }
+
+    /**
+     * Trouve l'arête la plus proche d'un point donné.
+     * @param xPouces coordonnée X en pouces
+     * @param yPouces coordonnée Y en pouces
+     * @param seuil distance maximale en pouces
+     * @return l'index de l'arête (entre i et i+1) ou null si aucune arête n'est proche
+     */
+    private Integer trouverArêteProche(double xPouces, double yPouces, double seuil) {
+        if (sommetsEnCours.size() < 2) return null;
+        
+        double minDist = Double.MAX_VALUE;
+        Integer arêteProche = null;
+        
+        for (int i = 0; i < sommetsEnCours.size(); i++) {
+            int j = (i + 1) % sommetsEnCours.size();
+            org.example.domain.models.piece.Point p1 = sommetsEnCours.get(i);
+            org.example.domain.models.piece.Point p2 = sommetsEnCours.get(j);
+            
+            // Calculer la distance du point à la ligne (p1, p2)
+            double dist = distancePointLigne(xPouces, yPouces, p1.getX(), p1.getY(), p2.getX(), p2.getY());
+            
+            // Vérifier que le point projeté est entre p1 et p2
+            double dx = p2.getX() - p1.getX();
+            double dy = p2.getY() - p1.getY();
+            double t = ((xPouces - p1.getX()) * dx + (yPouces - p1.getY()) * dy) / (dx * dx + dy * dy);
+            
+            if (dist < seuil && dist < minDist && t >= 0 && t <= 1) {
+                minDist = dist;
+                arêteProche = i;
+            }
         }
+        
+        return arêteProche;
+    }
+    
+    /**
+     * Calcule la distance d'un point à une ligne.
+     */
+    private double distancePointLigne(double px, double py, double x1, double y1, double x2, double y2) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        if (dx == 0 && dy == 0) {
+            // Les deux points sont identiques
+            return Math.sqrt(Math.pow(px - x1, 2) + Math.pow(py - y1, 2));
+        }
+        double t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
+        t = Math.max(0, Math.min(1, t)); // Clamp entre 0 et 1
+        double projX = x1 + t * dx;
+        double projY = y1 + t * dy;
+        return Math.sqrt(Math.pow(px - projX, 2) + Math.pow(py - projY, 2));
+    }
+    
+    /**
+     * Projette un point sur une ligne et retourne les coordonnées du point projeté.
+     * @return tableau [x, y] du point projeté
+     */
+    private double[] projeterPointSurLigne(double px, double py, double x1, double y1, double x2, double y2) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        if (dx == 0 && dy == 0) {
+            // Les deux points sont identiques
+            return new double[]{x1, y1};
+        }
+        double t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
+        t = Math.max(0, Math.min(1, t)); // Clamp entre 0 et 1 pour rester sur le segment
+        double projX = x1 + t * dx;
+        double projY = y1 + t * dy;
+        return new double[]{projX, projY};
     }
 
     private void drawInfo(Graphics2D g2) {

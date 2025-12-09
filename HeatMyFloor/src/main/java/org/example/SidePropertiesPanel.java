@@ -58,6 +58,14 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     private JPanel panelMeuble;
     private JPanel panelPiece;
     private JPanel panelDrain;
+    private JPanel panelPoint;
+    
+    // --- Champs pour l'édition de point ---
+    private JSpinner spPointX;
+    private JSpinner spPointY;
+    private JComboBox<String> cbPointXUnit;
+    private JComboBox<String> cbPointYUnit;
+    private JButton btnAppliquerPoint;
 
     // --- Unités du meuble ---
     private JComboBox<String> cbMeubleXUnit;
@@ -339,10 +347,68 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
         // Assemblage
         contenu.add(panelMeuble);
+        // ========= PANEL POINT (pour pièce irrégulière) =========
+        panelPoint = new JPanel();
+        panelPoint.setOpaque(false);
+        panelPoint.setLayout(new GridBagLayout());
+        panelPoint.setBorder(BorderFactory.createTitledBorder("Point sélectionné"));
+        panelPoint.setVisible(false);
+
+        GridBagConstraints cpt = new GridBagConstraints();
+        cpt.insets = new Insets(2, 2, 2, 2);
+        cpt.anchor = GridBagConstraints.WEST;
+        cpt.fill = GridBagConstraints.HORIZONTAL;
+        cpt.weightx = 1.0;
+
+        int rowPt = 0;
+
+        spPointX = new JSpinner(new SpinnerNumberModel(0.0, -10000.0, 10000.0, 0.1));
+        JSpinner.DefaultEditor editorPtX = (JSpinner.DefaultEditor) spPointX.getEditor();
+        editorPtX.getTextField().setHorizontalAlignment(JTextField.CENTER);
+
+        spPointY = new JSpinner(new SpinnerNumberModel(0.0, -10000.0, 10000.0, 0.1));
+        JSpinner.DefaultEditor editorPtY = (JSpinner.DefaultEditor) spPointY.getEditor();
+        editorPtY.getTextField().setHorizontalAlignment(JTextField.CENTER);
+
+        cbPointXUnit = createUnitCombo();
+        JPanel ptXRight = new JPanel();
+        ptXRight.setOpaque(false);
+        ptXRight.setLayout(new BoxLayout(ptXRight, BoxLayout.X_AXIS));
+        ptXRight.add(spPointX);
+        ptXRight.add(Box.createHorizontalStrut(4));
+        ptXRight.add(cbPointXUnit);
+
+        cpt.gridx = 0; cpt.gridy = rowPt;
+        panelPoint.add(new JLabel("X :"), cpt);
+        cpt.gridx = 1;
+        panelPoint.add(ptXRight, cpt);
+        rowPt++;
+
+        cbPointYUnit = createUnitCombo();
+        JPanel ptYRight = new JPanel();
+        ptYRight.setOpaque(false);
+        ptYRight.setLayout(new BoxLayout(ptYRight, BoxLayout.X_AXIS));
+        ptYRight.add(spPointY);
+        ptYRight.add(Box.createHorizontalStrut(4));
+        ptYRight.add(cbPointYUnit);
+
+        cpt.gridx = 0; cpt.gridy = rowPt;
+        panelPoint.add(new JLabel("Y :"), cpt);
+        cpt.gridx = 1;
+        panelPoint.add(ptYRight, cpt);
+        rowPt++;
+
+        btnAppliquerPoint = new JButton("Appliquer");
+        btnAppliquerPoint.addActionListener(e -> appliquerModifsPoint());
+        cpt.gridx = 0; cpt.gridy = rowPt; cpt.gridwidth = 2;
+        panelPoint.add(btnAppliquerPoint, cpt);
+
         contenu.add(Box.createVerticalStrut(15));
         contenu.add(panelPiece);
         contenu.add(Box.createVerticalStrut(15));
         contenu.add(panelDrain);
+        contenu.add(Box.createVerticalStrut(15));
+        contenu.add(panelPoint);
 
         add(new JScrollPane(
                         contenu,
@@ -367,6 +433,62 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 return value;
         }
     }
+    
+    /**
+     * Met à jour l'affichage du panneau de point quand un point est sélectionné.
+     */
+    public void mettreÀJourPointSélectionné() {
+        if (editorPanel == null) return;
+        
+        Integer indexPoint = editorPanel.getPointSélectionnéIndex();
+        org.example.domain.models.piece.Point point = editorPanel.getPointSélectionné();
+        
+        if (indexPoint != null && point != null) {
+            titreSelectionLabel.setText("Sélection : point #" + (indexPoint + 1));
+            typeLabel.setText("Type : point de pièce irrégulière");
+            posLabel.setText(String.format("Position : x=%.1f\", y=%.1f\"", point.getX(), point.getY()));
+            dimLabel.setText("Mode : création pièce irrégulière");
+            
+            spPointX.setValue(point.getX());
+            spPointY.setValue(point.getY());
+            if (cbPointXUnit != null) cbPointXUnit.setSelectedItem("Pouces");
+            if (cbPointYUnit != null) cbPointYUnit.setSelectedItem("Pouces");
+            
+            if (panelPoint != null) panelPoint.setVisible(true);
+            
+            revalidate();
+            repaint();
+        } else {
+            if (panelPoint != null) panelPoint.setVisible(false);
+        }
+    }
+    
+    /**
+     * Applique les modifications de position du point sélectionné.
+     */
+    private void appliquerModifsPoint() {
+        if (editorPanel == null) return;
+        
+        Integer indexPoint = editorPanel.getPointSélectionnéIndex();
+        if (indexPoint == null) return;
+        
+        try {
+            double xPouces = toPouces(((Number) spPointX.getValue()).doubleValue(),
+                    (String) cbPointXUnit.getSelectedItem());
+            double yPouces = toPouces(((Number) spPointY.getValue()).doubleValue(),
+                    (String) cbPointYUnit.getSelectedItem());
+            
+            editorPanel.setPositionPointSélectionné(xPouces, yPouces);
+            
+            // Mettre à jour l'affichage
+            mettreÀJourPointSélectionné();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Erreur lors de la modification du point : " + ex.getMessage(),
+                    "Erreur",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
 
 
     @Override
@@ -377,6 +499,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         if (panelMeuble != null) panelMeuble.setVisible(false);
         if (panelPiece != null) panelPiece.setVisible(false);
         if (panelDrain != null) panelDrain.setVisible(false);
+        if (panelPoint != null) panelPoint.setVisible(false);
         
         if (nouvelleSelection == null || !(nouvelleSelection instanceof ControleurHeatMyFloor.ResultatRechercheDrain)) {
             indexMeubleDrain = -1;
