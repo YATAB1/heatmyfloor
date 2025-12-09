@@ -48,6 +48,12 @@ public class ToolPanel extends JPanel {
     private JComboBox<String> cbAddProfondeurUnit;
     private JComboBox<String> cbAddMur;
 
+    // Panneau de contrôle création pièce irrégulière
+    private JPanel pieceCreationControlPanel;
+    private JLabel pieceCreationStatusLabel;
+    private JButton btFinaliserPiece;
+    private JButton btAnnulerPiece;
+
     public ToolPanel(EditorPanel editorPanel) {
         this.editorPanel = editorPanel;
 
@@ -89,10 +95,14 @@ public class ToolPanel extends JPanel {
 
         content.add(Box.createVerticalGlue());
 
-        // Synchronisation avec la sélection d’élément chauffant dans l’EditorPanel
+        // Synchronisation avec la sélection d'élément chauffant dans l'EditorPanel
         editorPanel.addElementSelectionListener(idx -> refreshSelectionUI());
 
+        // Synchronisation avec la création de pièce irrégulière
+        editorPanel.addPieceCreationListener(() -> refreshPieceCreationPanel());
+
         refreshSelectionUI();
+        refreshPieceCreationPanel();
     }
 
     /* ====================== Sections ====================== */
@@ -143,6 +153,20 @@ public class ToolPanel extends JPanel {
             editorPanel.nouvellePieceRectangulairePieds(longueurFt, largeurFt);
         });
         p.add(btCreer);
+        
+        p.add(Box.createVerticalStrut(8));
+        
+        // Bouton : créer une pièce irrégulière en mode interactif
+        JButton btCreerIrreguliere = secondaryButton("Créer pièce irrégulière (interactif)", () -> {
+            // Activer directement le mode (pas de popup de confirmation)
+            editorPanel.activerModeCreationPieceIrreguliere();
+            refreshPieceCreationPanel();
+        });
+        p.add(btCreerIrreguliere);
+        
+        // Panneau de contrôle pour la création de pièce irrégulière
+        pieceCreationControlPanel = createPieceCreationControlPanel();
+        p.add(pieceCreationControlPanel);
 
         return p;
     }
@@ -156,6 +180,88 @@ public class ToolPanel extends JPanel {
             case "Pieds":
             default:
                 return value;
+        }
+    }
+
+    /**
+     * Crée le panneau de contrôle pour la création de pièce irrégulière.
+     */
+    private JPanel createPieceCreationControlPanel() {
+        JPanel p = titledBox("Création pièce irrégulière");
+        p.setVisible(false); // Caché par défaut
+
+        pieceCreationStatusLabel = new JLabel("Mode création activé");
+        pieceCreationStatusLabel.setFont(new Font("Arial", Font.PLAIN, 11));
+        pieceCreationStatusLabel.setForeground(new Color(100, 100, 100));
+        pieceCreationStatusLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        p.add(pieceCreationStatusLabel);
+
+        p.add(Box.createVerticalStrut(4));
+
+        JLabel instructionLabel = new JLabel("<html><small>" +
+                "• Clic gauche : ajouter un point<br>" +
+                "• Clic droit : supprimer dernier point<br>" +
+                "• Échap : annuler<br>" +
+                "• Minimum 3 points requis</small></html>");
+        instructionLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        p.add(instructionLabel);
+
+        JLabel warningLabel = new JLabel("<html><small><font color='orange'>" +
+                "⚠ Attention : La création effacera tous les meubles et éléments chauffants actuels.</font></small></html>");
+        warningLabel.setBorder(new EmptyBorder(4, 8, 8, 8));
+        p.add(warningLabel);
+
+        p.add(Box.createVerticalStrut(4));
+
+        JPanel buttonPanel = new JPanel(new GridLayout(2, 1, 4, 4));
+        buttonPanel.setOpaque(false);
+
+        btFinaliserPiece = new JButton("Finaliser la pièce");
+        btFinaliserPiece.setBackground(new Color(70, 150, 70));
+        btFinaliserPiece.setForeground(Color.WHITE);
+        btFinaliserPiece.setFont(new Font("Arial", Font.BOLD, 11));
+        btFinaliserPiece.addActionListener(e -> {
+            if (editorPanel.finaliserCreationPieceIrreguliere()) {
+                refreshPieceCreationPanel();
+            }
+        });
+        buttonPanel.add(btFinaliserPiece);
+
+        btAnnulerPiece = new JButton("Annuler");
+        btAnnulerPiece.setBackground(new Color(200, 100, 100));
+        btAnnulerPiece.setForeground(Color.WHITE);
+        btAnnulerPiece.setFont(new Font("Arial", Font.PLAIN, 11));
+        btAnnulerPiece.addActionListener(e -> {
+            editorPanel.annulerModeCreationPieceIrreguliere();
+            refreshPieceCreationPanel();
+        });
+        buttonPanel.add(btAnnulerPiece);
+
+        p.add(buttonPanel);
+
+        return p;
+    }
+
+    /**
+     * Met à jour l'affichage du panneau de création de pièce irrégulière.
+     */
+    private void refreshPieceCreationPanel() {
+        if (pieceCreationControlPanel == null) return;
+
+        boolean enModeCreation = editorPanel.estEnModeCreationPieceIrreguliere();
+        pieceCreationControlPanel.setVisible(enModeCreation);
+
+        if (enModeCreation) {
+            int nbPoints = editorPanel.getNombreSommetsEnCours();
+            if (nbPoints < 3) {
+                pieceCreationStatusLabel.setText("<html>Points : <b>" + nbPoints + "</b> / 3 minimum<br>" +
+                        "<font color='red'>Ajoutez " + (3 - nbPoints) + " point(s) supplémentaire(s)</font></html>");
+                btFinaliserPiece.setEnabled(false);
+            } else {
+                pieceCreationStatusLabel.setText("<html>Points : <b>" + nbPoints + "</b><br>" +
+                        "<font color='green'>Prêt à finaliser</font></html>");
+                btFinaliserPiece.setEnabled(true);
+            }
         }
     }
 
@@ -496,6 +602,17 @@ public class ToolPanel extends JPanel {
         b.setBackground(new Color(70, 130, 180));
         b.setForeground(Color.WHITE);
         b.setFont(new Font("Arial", Font.BOLD, 12));
+        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        return b;
+    }
+
+    private JButton secondaryButton(String text, Runnable action) {
+        JButton b = new JButton(text);
+        b.addActionListener(e -> action.run());
+        b.setFocusPainted(false);
+        b.setBackground(new Color(100, 150, 200));
+        b.setForeground(Color.WHITE);
+        b.setFont(new Font("Arial", Font.PLAIN, 11));
         b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         return b;
     }

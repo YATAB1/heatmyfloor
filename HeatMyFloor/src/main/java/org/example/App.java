@@ -6,6 +6,7 @@ import org.example.domain.models.projet.Projet;
 import org.example.domain.services.GestionnaireAnnulation;
 import org.example.domain.services.ServicePersistance;
 import org.example.domain.services.SelectionService;
+import org.example.GUI.StartupWindow;
 
 
 import javax.swing.*;
@@ -37,6 +38,16 @@ public class App {
     }
 
     private static void startup() {
+        // Afficher la fenêtre de démarrage
+        StartupWindow startupWindow = new StartupWindow(null);
+        StartupWindow.StartupResult result = startupWindow.showDialog();
+        
+        if (result == StartupWindow.StartupResult.CANCEL) {
+            System.exit(0);
+            return;
+        }
+        
+        // Créer la fenêtre principale
         JFrame frame = new JFrame("HeatMyFloor - Éditeur de planchers chauffants");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -92,8 +103,34 @@ public class App {
         frame.add(contentPanel);
         frame.setVisible(true);
 
-        // Centrer la vue sur la pièce après que la fenêtre soit visible
+        // Traiter le résultat de la fenêtre de démarrage après que la fenêtre soit visible
         SwingUtilities.invokeLater(() -> {
+            if (result == StartupWindow.StartupResult.CREATE_REGULAR) {
+                // Créer une pièce régulière
+                double longueur = startupWindow.getLongueurPouces();
+                double largeur = startupWindow.getLargeurPouces();
+                Projet nouveauProjet = new Projet(new Piece(longueur, largeur));
+                controleur.chargerProjet(nouveauProjet);
+                fichierCourant = null;
+                editorPanel.setPieceDimensionsPouces(largeur, longueur);
+            } else if (result == StartupWindow.StartupResult.CREATE_IRREGULAR) {
+                // Créer une pièce irrégulière
+                java.util.List<org.example.domain.models.piece.Point> sommets = startupWindow.getSommetsIrreguliers();
+                if (sommets != null && sommets.size() >= 3) {
+                    // Mode dialogue : utiliser les sommets du dialogue
+                    editorPanel.nouvellePieceIrreguliere(sommets);
+                    fichierCourant = null;
+                } else {
+                    // Mode interactif : activer le mode création
+                    editorPanel.activerModeCreationPieceIrreguliere();
+                    fichierCourant = null;
+                }
+            } else if (result == StartupWindow.StartupResult.OPEN_EXISTING) {
+                // Ouvrir un fichier existant
+                handleOpen();
+            }
+
+            // Centrer la vue sur la pièce
             if (editorPanel != null) {
                 editorPanel.centrerVue();
             }

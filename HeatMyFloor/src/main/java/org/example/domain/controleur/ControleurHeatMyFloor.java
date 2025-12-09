@@ -59,10 +59,41 @@ public class ControleurHeatMyFloor {
         return new VuePiece(p.getLargeur(), p.getLongueur());
     }
 
+    /**
+     * Obtient la forme de la pièce (RECTANGULAIRE ou IRREGULIERE).
+     * @return la forme de la pièce, ou null si aucune pièce n'existe
+     */
+    public org.example.domain.models.piece.FormePiece getFormePiece() {
+        Piece p = projet.getPiece();
+        if (p == null) return null;
+        return p.getForme();
+    }
+
+    /**
+     * Obtient les sommets de la pièce (pour les pièces irrégulières).
+     * @return la liste des sommets, ou null si aucune pièce n'existe
+     */
+    public java.util.List<org.example.domain.models.piece.Point> getSommetsPiece() {
+        Piece p = projet.getPiece();
+        if (p == null) return null;
+        return p.getSommets();
+    }
+
     public void definirPiece(double longueur, double largeur) {
         if (longueur <= 0 || largeur <= 0)
             throw new IllegalArgumentException("Dimensions de pièce invalides.");
         projet.setPiece(new Piece(longueur, largeur));
+        recadrerTousLesMeublesDansLaPiece();
+    }
+
+    /**
+     * Définit une pièce irrégulière à partir d'une liste de sommets.
+     * @param sommets la liste des sommets de la pièce (minimum 3)
+     */
+    public void definirPieceIrreguliere(java.util.List<org.example.domain.models.piece.Point> sommets) {
+        if (sommets == null || sommets.size() < 3)
+            throw new IllegalArgumentException("Une pièce irrégulière doit avoir au moins 3 sommets.");
+        projet.setPiece(new Piece(sommets));
         recadrerTousLesMeublesDansLaPiece();
     }
 
@@ -75,8 +106,10 @@ public class ControleurHeatMyFloor {
         if (largeur <= 0 || longueur <= 0)
             throw new IllegalArgumentException("Dimensions de meuble invalides.");
 
-        double nx = clamp(x, 0, Math.max(0, p.getLongueur() - largeur));
-        double ny = clamp(y, 0, Math.max(0, p.getLargeur() - longueur));
+        // Utiliser la méthode de Piece pour contraindre le rectangle
+        double[] pos = p.contraindreRectangle(x, y, largeur, longueur);
+        double nx = pos[0];
+        double ny = pos[1];
 
         Meuble m = new Armoire(nx, ny, largeur, longueur, direction);
         projet.addMeuble(m);
@@ -90,8 +123,10 @@ public class ControleurHeatMyFloor {
         if (largeur <= 0 || longueur <= 0)
             throw new IllegalArgumentException("Dimensions de meuble invalides.");
 
-        double nx = clamp(x, 0, Math.max(0, p.getLongueur() - largeur));
-        double ny = clamp(y, 0, Math.max(0, p.getLargeur() - longueur));
+        // Utiliser la méthode de Piece pour contraindre le rectangle
+        double[] pos = p.contraindreRectangle(x, y, largeur, longueur);
+        double nx = pos[0];
+        double ny = pos[1];
 
         Meuble m = creerMeubleParType(type, nx, ny, largeur, longueur, direction);
         if (m == null)
@@ -106,7 +141,10 @@ public class ControleurHeatMyFloor {
                 (org.example.domain.models.meubles.MeubleAvecDrain) m;
             double centreX = nx + largeur / 2.0;
             double centreY = ny + longueur / 2.0;
-            mDrain.ajouterDrain(new org.example.domain.models.meubles.Drain(centreX, centreY));
+            // Vérifier que le drain est dans la pièce avant de l'ajouter
+            if (p.contient(new org.example.domain.models.piece.Point(centreX, centreY))) {
+                mDrain.ajouterDrain(new org.example.domain.models.meubles.Drain(centreX, centreY));
+            }
         }
         
         return toVue(m);
@@ -121,8 +159,31 @@ public class ControleurHeatMyFloor {
         double largeur = dims[0];
         double longueur = dims[1];
 
-        double x = clamp((p.getLongueur() - largeur) / 2.0, 0, Math.max(0, p.getLongueur() - largeur));
-        double y = clamp((p.getLargeur() - longueur) / 2.0, 0, Math.max(0, p.getLargeur() - longueur));
+        // Pour les pièces irrégulières, calculer le centre du bounding box
+        double x, y;
+        if (p.getForme() == org.example.domain.models.piece.FormePiece.IRREGULIERE) {
+            java.util.List<org.example.domain.models.piece.Point> sommets = p.getSommets();
+            if (sommets != null && !sommets.isEmpty()) {
+                double minX = sommets.get(0).getX();
+                double maxX = sommets.get(0).getX();
+                double minY = sommets.get(0).getY();
+                double maxY = sommets.get(0).getY();
+                for (org.example.domain.models.piece.Point pt : sommets) {
+                    minX = Math.min(minX, pt.getX());
+                    maxX = Math.max(maxX, pt.getX());
+                    minY = Math.min(minY, pt.getY());
+                    maxY = Math.max(maxY, pt.getY());
+                }
+                x = (minX + maxX - largeur) / 2.0;
+                y = (minY + maxY - longueur) / 2.0;
+            } else {
+                x = 0;
+                y = 0;
+            }
+        } else {
+            x = (p.getLongueur() - largeur) / 2.0;
+            y = (p.getLargeur() - longueur) / 2.0;
+        }
 
         return ajouterMeubleParType(type, x, y, largeur, longueur, Direction.Haut);
     }
@@ -140,11 +201,10 @@ public class ControleurHeatMyFloor {
         double ancienX = m.getX();
         double ancienY = m.getY();
 
-        double maxX = Math.max(0, p.getLongueur() - m.getLargeur());
-        double maxY = Math.max(0, p.getLargeur() - m.getLongueur());
-
-        double xFinal = clamp(nouveauX, 0, maxX);
-        double yFinal = clamp(nouveauY, 0, maxY);
+        // Utiliser la méthode de Piece pour contraindre le rectangle
+        double[] pos = p.contraindreRectangle(nouveauX, nouveauY, m.getLargeur(), m.getLongueur());
+        double xFinal = pos[0];
+        double yFinal = pos[1];
 
         m.setX(xFinal);
         m.setY(yFinal);
@@ -178,14 +238,49 @@ public class ControleurHeatMyFloor {
         if (nouvelleLargeur <= 0 || nouvelleLongueur <= 0)
             throw new IllegalArgumentException("Dimensions de meuble invalides.");
 
-        double maxLargeur  = Math.max(0, p.getLongueur() - m.getX());
-        double maxLongueur = Math.max(0, p.getLargeur()  - m.getY());
-
-        double largeurFinale = clamp(nouvelleLargeur, 1, maxLargeur);
-        double longueurFinale = clamp(nouvelleLongueur, 1, maxLongueur);
-
-        m.setLargeur(largeurFinale);
-        m.setLongueur(longueurFinale);
+        // Pour les pièces rectangulaires, utiliser la logique simple
+        if (p.getForme() == org.example.domain.models.piece.FormePiece.RECTANGULAIRE) {
+            double maxLargeur  = Math.max(0, p.getLongueur() - m.getX());
+            double maxLongueur = Math.max(0, p.getLargeur()  - m.getY());
+            double largeurFinale = clamp(nouvelleLargeur, 1, maxLargeur);
+            double longueurFinale = clamp(nouvelleLongueur, 1, maxLongueur);
+            m.setLargeur(largeurFinale);
+            m.setLongueur(longueurFinale);
+            
+            // Recontraindre la position après redimensionnement
+            double[] pos = p.contraindreRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale);
+            m.setX(pos[0]);
+            m.setY(pos[1]);
+        } else {
+            // Pour les pièces irrégulières, essayer différentes tailles et trouver la plus grande valide
+            double largeurFinale = nouvelleLargeur;
+            double longueurFinale = nouvelleLongueur;
+            
+            // Réduire progressivement si nécessaire jusqu'à trouver une taille valide
+            double step = Math.min(nouvelleLargeur, nouvelleLongueur) / 20.0;
+            while (!p.contientRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale) && 
+                   (largeurFinale > 1 || longueurFinale > 1)) {
+                if (largeurFinale > nouvelleLargeur * 0.5) {
+                    largeurFinale = Math.max(1, largeurFinale - step);
+                }
+                if (longueurFinale > nouvelleLongueur * 0.5) {
+                    longueurFinale = Math.max(1, longueurFinale - step);
+                }
+                if (largeurFinale <= nouvelleLargeur * 0.5 && longueurFinale <= nouvelleLongueur * 0.5) {
+                    break;
+                }
+            }
+            
+            // Si toujours invalide, contraindre la position aussi
+            if (!p.contientRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale)) {
+                double[] pos = p.contraindreRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale);
+                m.setX(pos[0]);
+                m.setY(pos[1]);
+            }
+            
+            m.setLargeur(largeurFinale);
+            m.setLongueur(longueurFinale);
+        }
     }
 
     public void supprimerMeuble(int index) {
@@ -323,10 +418,10 @@ public class ControleurHeatMyFloor {
     private void recadrerTousLesMeublesDansLaPiece() {
         Piece p = requirePiece();
         for (Meuble m : projet.getMeubles()) {
-            double maxX = Math.max(0, p.getLongueur() - m.getLargeur());
-            double maxY = Math.max(0, p.getLargeur()  - m.getLongueur());
-            m.setX(clamp(m.getX(), 0, maxX));
-            m.setY(clamp(m.getY(), 0, maxY));
+            // Utiliser la méthode de Piece pour contraindre le rectangle
+            double[] pos = p.contraindreRectangle(m.getX(), m.getY(), m.getLargeur(), m.getLongueur());
+            m.setX(pos[0]);
+            m.setY(pos[1]);
         }
     }
 
