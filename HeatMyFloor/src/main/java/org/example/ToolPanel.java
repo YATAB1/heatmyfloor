@@ -104,6 +104,7 @@ public class ToolPanel extends JPanel {
 
         refreshSelectionUI();
         refreshPieceCreationPanel();
+        remplirListeMurs(); // Remplir les listes de murs au démarrage
     }
 
     /* ====================== Sections ====================== */
@@ -152,6 +153,7 @@ public class ToolPanel extends JPanel {
 
             // crée la nouvelle pièce (efface meubles + éléments, etc.)
             editorPanel.nouvellePieceRectangulairePieds(longueurFt, largeurFt);
+            remplirListeMurs(); // Mettre à jour la liste des murs
         });
         p.add(btCreer);
         
@@ -230,6 +232,7 @@ public class ToolPanel extends JPanel {
         btFinaliserPiece.addActionListener(e -> {
             if (editorPanel.finaliserCreationPieceIrreguliere()) {
                 refreshPieceCreationPanel();
+                remplirListeMurs(); // Mettre à jour la liste des murs après création
             }
         });
         buttonPanel.add(btFinaliserPiece);
@@ -304,14 +307,14 @@ public class ToolPanel extends JPanel {
 
         // Choix du mur
         JPanel murRow = rowWithLabel("Mur");
-        cbAddMur = new JComboBox<>(new String[]{
-                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
-        });
+        cbAddMur = new JComboBox<>();
         cbAddMur.setAlignmentX(Component.LEFT_ALIGNMENT);
         cbAddMur.setPreferredSize(new Dimension(200, 28));
         cbAddMur.setMaximumSize(new Dimension(310, 28));
         murRow.add(cbAddMur, BorderLayout.EAST);
         p.add(murRow);
+        // Remplir les murs disponibles
+        remplirListeMurs();
         p.add(Box.createVerticalStrut(6));
 
         JButton add = primaryButton("+ Ajouter élément", this::ajouterElementChauffant);
@@ -408,9 +411,7 @@ public class ToolPanel extends JPanel {
         selectionElem.add(Box.createVerticalStrut(4));
 
         JPanel murRow = rowWithLabel("Mur");
-        cbSelMur = new JComboBox<>(new String[]{
-                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
-        });
+        cbSelMur = new JComboBox<>();
         cbSelMur.setAlignmentX(Component.LEFT_ALIGNMENT);
         cbSelMur.setPreferredSize(new Dimension(200, 28));
         cbSelMur.setMaximumSize(new Dimension(310, 28));
@@ -523,6 +524,56 @@ public class ToolPanel extends JPanel {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Modification impossible : " + ex.getMessage(),
                     "Erreur", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Remplit les combo boxes de sélection de murs avec les murs disponibles de la pièce.
+     * Fonctionne pour les pièces rectangulaires et irrégulières.
+     */
+    private void remplirListeMurs() {
+        ControleurHeatMyFloor c = editorPanel.getControleur();
+        if (c == null) {
+            // Pas de contrôleur, vider les listes
+            if (cbAddMur != null) {
+                cbAddMur.removeAllItems();
+            }
+            if (cbSelMur != null) {
+                cbSelMur.removeAllItems();
+            }
+            return;
+        }
+
+        java.util.List<org.example.domain.models.piece.Mur> murs = c.listerMurs();
+        
+        // Remplir cbAddMur
+        if (cbAddMur != null) {
+            int selectedIndex = cbAddMur.getSelectedIndex();
+            cbAddMur.removeAllItems();
+            for (int i = 0; i < murs.size(); i++) {
+                cbAddMur.addItem("Mur " + i);
+            }
+            // Restaurer la sélection si possible
+            if (selectedIndex >= 0 && selectedIndex < murs.size()) {
+                cbAddMur.setSelectedIndex(selectedIndex);
+            } else if (murs.size() > 0) {
+                cbAddMur.setSelectedIndex(0);
+            }
+        }
+
+        // Remplir cbSelMur
+        if (cbSelMur != null) {
+            int selectedIndex = cbSelMur.getSelectedIndex();
+            cbSelMur.removeAllItems();
+            for (int i = 0; i < murs.size(); i++) {
+                cbSelMur.addItem("Mur " + i);
+            }
+            // Restaurer la sélection si possible
+            if (selectedIndex >= 0 && selectedIndex < murs.size()) {
+                cbSelMur.setSelectedIndex(selectedIndex);
+            } else if (murs.size() > 0) {
+                cbSelMur.setSelectedIndex(0);
+            }
         }
     }
 

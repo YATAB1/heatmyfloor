@@ -31,6 +31,7 @@ public class App {
     private static GestionnaireAnnulation gestionnaireAnnulation;
     private static ControleurHeatMyFloor controleur;
     private static File fichierCourant;
+    private static JFrame mainFrame;
 
 
     public static void main(String[] args) {
@@ -39,17 +40,17 @@ public class App {
 
     private static void startup() {
         // Créer la fenêtre principale d'abord
-        JFrame frame = new JFrame("HeatMyFloor - Éditeur de planchers chauffants");
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        mainFrame = new JFrame("HeatMyFloor - Éditeur de planchers chauffants");
+        mainFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
         // Configuration de la taille de la fenêtre
-        frame.setSize(1400, 900);
-        frame.setMinimumSize(new Dimension(800, 600));
-        frame.setLocationRelativeTo(null);
-        frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
+        mainFrame.setSize(1400, 900);
+        mainFrame.setMinimumSize(new Dimension(800, 600));
+        mainFrame.setLocationRelativeTo(null);
+        mainFrame.setExtendedState(JFrame.MAXIMIZED_BOTH);
 
         JMenuBar menuBar = createMenuBar();
-        frame.setJMenuBar(menuBar);
+        mainFrame.setJMenuBar(menuBar);
 
         JPanel contentPanel = new JPanel(new BorderLayout());
 
@@ -94,11 +95,11 @@ public class App {
         mainPanel.add(sidePropertiesPanel, BorderLayout.EAST);
         contentPanel.add(mainPanel, BorderLayout.CENTER);
 
-        frame.add(contentPanel);
-        frame.setVisible(true);
+        mainFrame.add(contentPanel);
+        mainFrame.setVisible(true);
 
         // Afficher la fenêtre de démarrage par-dessus la fenêtre principale
-        StartupWindow startupWindow = new StartupWindow(frame);
+        StartupWindow startupWindow = new StartupWindow(mainFrame);
         StartupWindow.StartupResult result = startupWindow.showDialog();
         
         // Traiter le résultat de la fenêtre de démarrage
@@ -115,6 +116,7 @@ public class App {
                 Projet nouveauProjet = new Projet(new Piece(longueur, largeur));
                 controleur.chargerProjet(nouveauProjet);
                 fichierCourant = null;
+                mettreAJourTitreFenetre();
                 editorPanel.setPieceDimensionsPouces(largeur, longueur);
             } else if (result == StartupWindow.StartupResult.CREATE_IRREGULAR) {
                 // Créer une pièce irrégulière
@@ -128,6 +130,7 @@ public class App {
                     editorPanel.activerModeCreationPieceIrreguliere();
                     fichierCourant = null;
                 }
+                mettreAJourTitreFenetre();
             } else if (result == StartupWindow.StartupResult.OPEN_EXISTING) {
                 // Ouvrir un fichier existant
                 handleOpen();
@@ -158,10 +161,15 @@ public class App {
 
         fileMenu.addSeparator();
 
-        JMenuItem saveItem = new JMenuItem("Sauvegarder");
+        JMenuItem saveItem = new JMenuItem("Enregistrer");
         saveItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK));
         saveItem.addActionListener(e -> handleSave());
         fileMenu.add(saveItem);
+
+        JMenuItem saveAsItem = new JMenuItem("Enregistrer sous..");
+        saveAsItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
+        saveAsItem.addActionListener(e -> handleSaveAs());
+        fileMenu.add(saveAsItem);
 
         fileMenu.addSeparator();
         JMenuItem exportPngItem = new JMenuItem("Exporter en PNG");
@@ -199,9 +207,23 @@ public class App {
     }
 
     private static void handleConfiguration() {
-        JFrame parentFrame = (JFrame) SwingUtilities.getWindowAncestor(editorPanel);
-        org.example.GUI.ConfigurationWindow configWindow = new org.example.GUI.ConfigurationWindow(parentFrame);
+        org.example.GUI.ConfigurationWindow configWindow = new org.example.GUI.ConfigurationWindow(mainFrame);
         configWindow.afficher();
+    }
+    
+    /**
+     * Met à jour le titre de la fenêtre principale avec le nom du fichier courant.
+     */
+    private static void mettreAJourTitreFenetre() {
+        if (mainFrame == null) return;
+        
+        String titreBase = "HeatMyFloor - Éditeur de planchers chauffants";
+        if (fichierCourant != null) {
+            String nomFichier = fichierCourant.getName();
+            mainFrame.setTitle(titreBase + " - " + nomFichier);
+        } else {
+            mainFrame.setTitle(titreBase);
+        }
     }
 
     private static JToolBar createToolBar() {
@@ -417,6 +439,7 @@ public class App {
             Projet nouveauProjet = new Projet(new Piece(144, 96));
             controleur.chargerProjet(nouveauProjet);
             fichierCourant = null;
+            mettreAJourTitreFenetre();
 
             // Mettre à jour les dimensions de la pièce dans l'EditorPanel
             editorPanel.setPieceDimensionsPouces(96, 144);
@@ -430,8 +453,9 @@ public class App {
     private static void handleOpen() {
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setDialogTitle("Ouvrir un projet");
+        // Mettre .hmf en premier pour qu'il soit le filtre par défaut
         fileChooser.setFileFilter(new FileNameExtensionFilter("Fichiers HeatMyFloor (*.hmf)", "hmf"));
-        fileChooser.setFileFilter(new FileNameExtensionFilter("Fichiers JSON (*.json)", "json"));
+        fileChooser.addChoosableFileFilter(new FileNameExtensionFilter("Fichiers JSON (*.json)", "json"));
 
         // Si un fichier est déjà ouvert, commencer dans le même répertoire
         if (fichierCourant != null) {
@@ -447,15 +471,10 @@ public class App {
                 Projet projet = ServicePersistance.charger(fichier);
                 controleur.chargerProjet(projet);
                 fichierCourant = fichier;
+                mettreAJourTitreFenetre();
 
-                // Mettre à jour les dimensions de la pièce dans l'EditorPanel
-                var vuePiece = controleur.getPiece();
-                if (vuePiece != null) {
-                    editorPanel.setPieceDimensionsPouces(vuePiece.getLargeur(), vuePiece.getLongueur());
-                }
-
-                // Rafraîchir l'affichage
-                editorPanel.repaint();
+                // Initialiser l'affichage de la pièce (gère rectangulaire et irrégulière)
+                editorPanel.initialiserAffichagePiece();
 
                 JOptionPane.showMessageDialog(
                         null,
@@ -481,6 +500,7 @@ public class App {
             try {
                 Projet projet = controleur.obtenirProjet();
                 ServicePersistance.sauvegarder(projet, fichierCourant);
+                mettreAJourTitreFenetre();
 
                 JOptionPane.showMessageDialog(
                         null,
@@ -520,15 +540,37 @@ public class App {
         if (resultat == JFileChooser.APPROVE_OPTION) {
             File fichier = fileChooser.getSelectedFile();
 
+            // Déterminer l'extension selon le filtre sélectionné
+            javax.swing.filechooser.FileFilter filtreSelectionne = fileChooser.getFileFilter();
+            String extension = ".hmf"; // par défaut
+            if (filtreSelectionne instanceof FileNameExtensionFilter) {
+                FileNameExtensionFilter filter = (FileNameExtensionFilter) filtreSelectionne;
+                String[] extensions = filter.getExtensions();
+                if (extensions.length > 0) {
+                    extension = "." + extensions[0];
+                }
+            }
+            
             // Ajouter l'extension si elle n'est pas présente
             if (!fichier.getName().endsWith(".hmf") && !fichier.getName().endsWith(".json")) {
-                fichier = new File(fichier.getParent(), fichier.getName() + ".hmf");
+                fichier = new File(fichier.getParent(), fichier.getName() + extension);
+            } else {
+                // Si l'extension existe mais ne correspond pas au filtre, la remplacer
+                String nomFichier = fichier.getName();
+                if (nomFichier.endsWith(".hmf") && extension.equals(".json")) {
+                    fichier = new File(fichier.getParent(), 
+                        nomFichier.substring(0, nomFichier.length() - 4) + ".json");
+                } else if (nomFichier.endsWith(".json") && extension.equals(".hmf")) {
+                    fichier = new File(fichier.getParent(), 
+                        nomFichier.substring(0, nomFichier.length() - 5) + ".hmf");
+                }
             }
 
             try {
                 Projet projet = controleur.obtenirProjet();
                 ServicePersistance.sauvegarder(projet, fichier);
                 fichierCourant = fichier;
+                mettreAJourTitreFenetre();
 
                 JOptionPane.showMessageDialog(
                         null,

@@ -57,6 +57,7 @@ public class ServicePersistance {
     private static class ProjetData {
         PieceData piece;
         List<MeubleData> meubles = new ArrayList<>();
+        List<ElementChauffantData> elementsChauffants = new ArrayList<>();
     }
 
     private static class PieceData {
@@ -86,6 +87,13 @@ public class ServicePersistance {
         double y;
     }
 
+    private static class ElementChauffantData {
+        int indexMur;
+        double offset;
+        double longueurMurale;
+        double profondeur;
+    }
+
     // ========== Conversion Projet <-> Data ==========
 
     private static ProjetData convertirVersData(Projet projet) {
@@ -99,6 +107,11 @@ public class ServicePersistance {
         List<Meuble> meubles = projet.getMeubles();
         for (Meuble meuble : meubles) {
             data.meubles.add(convertirMeubleVersData(meuble));
+        }
+        
+        List<org.example.domain.models.chauffants.ElementChauffantMur> elements = projet.getElementsChauffants();
+        for (org.example.domain.models.chauffants.ElementChauffantMur element : elements) {
+            data.elementsChauffants.add(convertirElementChauffantVersData(element));
         }
         
         return data;
@@ -147,6 +160,15 @@ public class ServicePersistance {
         return data;
     }
 
+    private static ElementChauffantData convertirElementChauffantVersData(org.example.domain.models.chauffants.ElementChauffantMur element) {
+        ElementChauffantData data = new ElementChauffantData();
+        data.indexMur = element.getIndexMur();
+        data.offset = element.getOffset();
+        data.longueurMurale = element.getLongueurMurale();
+        data.profondeur = element.getProfondeur();
+        return data;
+    }
+
     private static Projet convertirDepuisData(ProjetData data) {
         Projet projet = new Projet();
         
@@ -160,23 +182,36 @@ public class ServicePersistance {
             projet.addMeuble(meuble);
         }
         
+        // Charger les éléments chauffants après la pièce (car ils ont besoin de la pièce pour être créés)
+        Piece pieceChargee = projet.getPiece();
+        if (pieceChargee != null) {
+            for (ElementChauffantData elementData : data.elementsChauffants) {
+                org.example.domain.models.chauffants.ElementChauffantMur element = convertirElementChauffantDepuisData(elementData, pieceChargee);
+                projet.addElementChauffant(element);
+            }
+        }
+        
         return projet;
     }
 
     private static Piece convertirPieceDepuisData(PieceData data) {
-        if (data.forme == null || data.forme.equals("RECTANGULAIRE")) {
-            // Pièce rectangulaire
-            double longueur = data.longueur > 0 ? data.longueur : 144.0;
-            double largeur = data.largeur > 0 ? data.largeur : 96.0;
-            return new Piece(longueur, largeur);
-        } else {
+        // Vérifier si c'est une pièce irrégulière (a des sommets et forme IRREGULIERE)
+        if (data.forme != null && data.forme.equals("IRREGULIERE") && 
+            data.sommets != null && !data.sommets.isEmpty()) {
             // Pièce irrégulière
             List<Point> sommets = new ArrayList<>();
             for (PointData pointData : data.sommets) {
                 sommets.add(new Point(pointData.x, pointData.y));
             }
-            return new Piece(sommets);
+            // Vérifier qu'on a au moins 3 sommets pour créer une pièce valide
+            if (sommets.size() >= 3) {
+                return new Piece(sommets);
+            }
         }
+        // Pièce rectangulaire (par défaut ou si les données irrégulières sont invalides)
+        double longueur = data.longueur > 0 ? data.longueur : 144.0;
+        double largeur = data.largeur > 0 ? data.largeur : 96.0;
+        return new Piece(longueur, largeur);
     }
 
     private static Meuble convertirMeubleDepuisData(MeubleData data) {
@@ -220,6 +255,17 @@ public class ServicePersistance {
         }
     }
 
+    private static org.example.domain.models.chauffants.ElementChauffantMur convertirElementChauffantDepuisData(
+            ElementChauffantData data, Piece piece) {
+        return new org.example.domain.models.chauffants.ElementChauffantMur(
+            data.indexMur,
+            data.offset,
+            data.longueurMurale,
+            data.profondeur,
+            piece
+        );
+    }
+
     // ========== Sérialisation JSON manuelle ==========
 
     private static String serialiserJSON(ProjetData dto) {
@@ -241,6 +287,18 @@ public class ServicePersistance {
             json.append("    ");
             json.append(serialiserMeuble(dto.meubles.get(i)));
             if (i < dto.meubles.size() - 1) {
+                json.append(",");
+            }
+            json.append("\n");
+        }
+        json.append("  ],\n");
+        
+        // Éléments chauffants
+        json.append("  \"elementsChauffants\": [\n");
+        for (int i = 0; i < dto.elementsChauffants.size(); i++) {
+            json.append("    ");
+            json.append(serialiserElementChauffant(dto.elementsChauffants.get(i)));
+            if (i < dto.elementsChauffants.size() - 1) {
                 json.append(",");
             }
             json.append("\n");
@@ -290,6 +348,17 @@ public class ServicePersistance {
         return json.toString();
     }
 
+    private static String serialiserElementChauffant(ElementChauffantData element) {
+        StringBuilder json = new StringBuilder();
+        json.append("{\n");
+        json.append("      \"indexMur\": ").append(element.indexMur).append(",\n");
+        json.append("      \"offset\": ").append(element.offset).append(",\n");
+        json.append("      \"longueurMurale\": ").append(element.longueurMurale).append(",\n");
+        json.append("      \"profondeur\": ").append(element.profondeur).append("\n");
+        json.append("    }");
+        return json.toString();
+    }
+
     private static String escapeJSON(String str) {
         if (str == null) return "null";
         return str.replace("\\", "\\\\")
@@ -329,6 +398,17 @@ public class ServicePersistance {
                 int arrayEnd = trouverFinTableau(json, arrayStart);
                 String arrayJson = json.substring(arrayStart + 1, arrayEnd);
                 dto.meubles = deserialiserMeubles(arrayJson);
+            }
+        }
+        
+        // Extraire les éléments chauffants
+        int elementsStart = json.indexOf("\"elementsChauffants\":");
+        if (elementsStart >= 0) {
+            int arrayStart = json.indexOf("[", elementsStart);
+            if (arrayStart >= 0) {
+                int arrayEnd = trouverFinTableau(json, arrayStart);
+                String arrayJson = json.substring(arrayStart + 1, arrayEnd);
+                dto.elementsChauffants = deserialiserElementsChauffants(arrayJson);
             }
         }
         
@@ -447,6 +527,30 @@ public class ServicePersistance {
         }
         
         return points;
+    }
+
+    private static List<ElementChauffantData> deserialiserElementsChauffants(String json) throws IOException {
+        List<ElementChauffantData> elements = new ArrayList<>();
+        
+        int pos = 0;
+        while (pos < json.length()) {
+            int objStart = json.indexOf("{", pos);
+            if (objStart < 0) break;
+            
+            int objEnd = trouverFinObjet(json, objStart);
+            String objJson = json.substring(objStart, objEnd + 1);
+            
+            ElementChauffantData element = new ElementChauffantData();
+            element.indexMur = (int) extraireValeurDouble(objJson, "indexMur");
+            element.offset = extraireValeurDouble(objJson, "offset");
+            element.longueurMurale = extraireValeurDouble(objJson, "longueurMurale");
+            element.profondeur = extraireValeurDouble(objJson, "profondeur");
+            elements.add(element);
+            
+            pos = objEnd + 1;
+        }
+        
+        return elements;
     }
 
     private static String extraireValeurString(String json, String cle) {

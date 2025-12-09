@@ -79,6 +79,16 @@ public class ControleurHeatMyFloor {
         return p.getSommets();
     }
 
+    /**
+     * Obtient tous les murs de la pièce (rectangulaire ou irrégulière).
+     * @return une liste de murs, ou une liste vide si aucune pièce n'existe
+     */
+    public java.util.List<org.example.domain.models.piece.Mur> listerMurs() {
+        Piece p = projet.getPiece();
+        if (p == null) return new java.util.ArrayList<>();
+        return p.getMurs();
+    }
+
     public void definirPiece(double longueur, double largeur) {
         if (longueur <= 0 || largeur <= 0)
             throw new IllegalArgumentException("Dimensions de pièce invalides.");

@@ -16,6 +16,8 @@ import java.util.List;
 
 import java.io.File;
 import java.io.IOException;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 
 public class EditorPanel extends JPanel {
     private static final int GRID_SIZE_PX = 20;          // 1 case = 20 px
@@ -83,6 +85,13 @@ public class EditorPanel extends JPanel {
     public void addMeubleSelectionListener(MeubleSelectionListener l) { if (l != null) meubleSelectionListeners.add(l); }
     public void removeMeubleSelectionListener(MeubleSelectionListener l) { meubleSelectionListeners.remove(l); }
 
+    /** Helper pour notifier les listeners d'un changement de sélection */
+    private <T> void notifierListeners(List<T> listeners, java.util.function.Consumer<T> action) {
+        for (T listener : listeners) {
+            action.accept(listener);
+        }
+    }
+
     public interface PieceCreationListener { void onPieceCreationUpdate(); }
     private final List<PieceCreationListener> pieceCreationListeners = new ArrayList<>();
     public void addPieceCreationListener(PieceCreationListener l) { 
@@ -111,13 +120,11 @@ public class EditorPanel extends JPanel {
         }
     }
 
-    /** Met à jour la sélection d’élément chauffant et notifie les listeners. */
+    /** Met à jour la sélection d'élément chauffant et notifie les listeners. */
     public void setElementSelectionIndex(int idx) {
         if (this.elementSelectionneIndex != idx) {
             this.elementSelectionneIndex = idx;
-            for (ElementSelectionListener l : elementSelectionListeners) {
-                l.onElementSelectionChanged(idx);
-            }
+            notifierListeners(elementSelectionListeners, l -> l.onElementSelectionChanged(idx));
         }
         repaint();
     }
@@ -126,9 +133,7 @@ public class EditorPanel extends JPanel {
     public void setMeubleSelectionIndex(int idx) {
         if (this.meubleSelectionneIndex != idx) {
             this.meubleSelectionneIndex = idx;
-            for (MeubleSelectionListener l : meubleSelectionListeners) {
-                l.onMeubleSelectionChanged(idx);
-            }
+            notifierListeners(meubleSelectionListeners, l -> l.onMeubleSelectionChanged(idx));
         }
         repaint();
     }
@@ -169,7 +174,7 @@ public class EditorPanel extends JPanel {
         addKeyListener(new java.awt.event.KeyAdapter() {
             @Override
             public void keyPressed(java.awt.event.KeyEvent e) {
-                if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ESCAPE && irregularRoomHandler.isActive()) {
+                if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ESCAPE && estEnModeCreation()) {
                     annulerModeCreationPieceIrreguliere();
                 }
             }
@@ -178,34 +183,32 @@ public class EditorPanel extends JPanel {
         // Gestion clics / drag
         addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
-                    if (SwingUtilities.isRightMouseButton(e)) {
+                if (SwingUtilities.isRightMouseButton(e)) {
                         // En mode création, clic droit supprime le point le plus proche (si au moins 4 points)
                         // OU permet le panning si on ne clique pas sur un point
-                        if (irregularRoomHandler.isActive()) {
-                            double xPouces = screenToWorldX(e.getX());
-                            double yPouces = screenToWorldY(e.getY());
-                            double ppi = pixelsParPouce();
-                            double seuil = 8.0 / ppi;
+                        if (estEnModeCreation()) {
+                            double[] coords = mouseToWorldCoords(e);
+                            double seuil = calculerSeuilSelection();
                             
-                            boolean handled = irregularRoomHandler.handleMousePressed(xPouces, yPouces, true, false, seuil);
+                            boolean handled = irregularRoomHandler.handleMousePressed(coords[0], coords[1], true, false, seuil);
                             if (handled) {
                                 repaint();
                                 return;
                             }
                             // Si on ne clique pas sur un point, permettre le panning
                         }
-                        enModePan = true;
-                        lastPanX = e.getX();
-                        lastPanY = e.getY();
-                    }
-                    else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
-                        double xPouces = screenToWorldX(e.getX());
-                        double yPouces = screenToWorldY(e.getY());
+                    enModePan = true;
+                    lastPanX = e.getX();
+                    lastPanY = e.getY();
+                }
+                else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
+                        double[] coords = mouseToWorldCoords(e);
+                        double xPouces = coords[0];
+                        double yPouces = coords[1];
 
                         // Mode création pièce irrégulière : priorité absolue
-                        if (irregularRoomHandler.isActive()) {
-                            double ppi = pixelsParPouce();
-                            double seuil = 8.0 / ppi; // 8 pixels de tolérance en pouces
+                        if (estEnModeCreation()) {
+                            double seuil = calculerSeuilSelection();
                             
                             boolean handled = irregularRoomHandler.handleMousePressed(xPouces, yPouces, false, e.isControlDown(), seuil);
                             if (handled) {
@@ -261,13 +264,8 @@ public class EditorPanel extends JPanel {
                         if (indexElem >= 0) {
                             // sélection visuelle + synchronisation ToolPanel
                             setElementSelectionIndex(indexElem);
-                            // on enlève la sélection de meuble éventuelle
-                            setMeubleSelectionIndex(-1);
-                            // on enlève la sélection de drain éventuelle
-                            drainSelectionne = null;
-                            if (selectionService != null && selectionService.getSelectionCourante() instanceof ControleurHeatMyFloor.ResultatRechercheDrain) {
-                                selectionService.clearSelection();
-                            }
+                            // on enlève la sélection de meuble et drain éventuelles
+                            effacerToutesSelections(true);
 
                             if ("delete".equals(outilActif)) {
                                 try {
@@ -300,9 +298,8 @@ public class EditorPanel extends JPanel {
                                 }
                                 // sélection visuelle
                                 setMeubleSelectionIndex(index);
-                                // plus d'élément chauffant sélectionné
+                                // plus d'élément chauffant sélectionné, on enlève la sélection de drain éventuelle
                                 setElementSelectionIndex(-1);
-                                // on enlève la sélection de drain éventuelle
                                 drainSelectionne = null;
 
                                 if ("delete".equals(outilActif)) {
@@ -327,12 +324,7 @@ public class EditorPanel extends JPanel {
                                 }
                             } else {
                                 // 4) Clic dans la pièce mais ni meuble, ni élément, ni drain
-                                drainSelectionne = null;
-                                setElementSelectionIndex(-1);
-                                setMeubleSelectionIndex(-1);
-                                if (selectionService != null && selectionService.getSelectionCourante() instanceof ControleurHeatMyFloor.ResultatRechercheDrain) {
-                                    selectionService.clearSelection();
-                                }
+                                effacerToutesSelections(true);
                                 repaint();
 
                                 Rectangle rectPiece = pieceRectPixels();
@@ -355,7 +347,7 @@ public class EditorPanel extends JPanel {
 
             @Override public void mouseReleased(MouseEvent e) {
                 // Réinitialiser le drag de point en mode création
-                if (irregularRoomHandler.isActive()) {
+                if (estEnModeCreation()) {
                     irregularRoomHandler.handleMouseReleased();
                     return;
                 }
@@ -399,12 +391,10 @@ public class EditorPanel extends JPanel {
                 updateCoordLabel(e.getX(), e.getY());
                 
                 // Mettre à jour l'arête survolée et le point survolé en mode création
-                if (irregularRoomHandler.isActive()) {
-                    double xPouces = screenToWorldX(e.getX());
-                    double yPouces = screenToWorldY(e.getY());
-                    double ppi = pixelsParPouce();
-                    double seuil = 8.0 / ppi;
-                    irregularRoomHandler.handleMouseMoved(xPouces, yPouces, seuil);
+                if (estEnModeCreation()) {
+                    double[] coords = mouseToWorldCoords(e);
+                    double seuil = calculerSeuilSelection();
+                    irregularRoomHandler.handleMouseMoved(coords[0], coords[1], seuil);
                     repaint();
                 }
             }
@@ -413,10 +403,9 @@ public class EditorPanel extends JPanel {
                 updateCoordLabel(e.getX(), e.getY());
                 
                 // Gérer le drag d'un point en mode création
-                if (irregularRoomHandler.isActive()) {
-                    double xPouces = screenToWorldX(e.getX());
-                    double yPouces = screenToWorldY(e.getY());
-                    irregularRoomHandler.handleMouseDragged(xPouces, yPouces);
+                if (estEnModeCreation()) {
+                    double[] coords = mouseToWorldCoords(e);
+                    irregularRoomHandler.handleMouseDragged(coords[0], coords[1]);
                     repaint();
                     return;
                 }
@@ -517,18 +506,8 @@ public class EditorPanel extends JPanel {
         if (controleur == null) return;
         if (longueurFt <= 0 || largeurFt <= 0) return;
 
-        // 1) Effacer tous les éléments chauffants
-        var elems = controleur.listerElementsChauffants();
-        for (int i = elems.size() - 1; i >= 0; i--) {
-            controleur.supprimerElementChauffant(i);
-        }
-
-
-        // 2) Effacer tous les meubles
-        var meubles = controleur.listerMeubles();
-        for (int i = meubles.size() - 1; i >= 0; i--) {
-            controleur.supprimerMeuble(i);
-        }
+        // 1) Effacer tous les éléments chauffants et meubles
+        effacerTousElementsEtMeubles();
 
         // 3) Redéfinir la pièce avec les nouvelles dimensions (en pieds)
         setPieceDimensionsPieds(longueurFt, largeurFt);
@@ -542,34 +521,18 @@ public class EditorPanel extends JPanel {
         // 1) Centrer les sommets à l'origine (0,0)
         java.util.List<org.example.domain.models.piece.Point> sommetsCentres = centrerSommetsAOrigine(sommets);
 
-        // 2) Effacer tous les éléments chauffants
-        var elems = controleur.listerElementsChauffants();
-        for (int i = elems.size() - 1; i >= 0; i--) {
-            controleur.supprimerElementChauffant(i);
-        }
-
-        // 3) Effacer tous les meubles
-        var meubles = controleur.listerMeubles();
-        for (int i = meubles.size() - 1; i >= 0; i--) {
-            controleur.supprimerMeuble(i);
-        }
+        // 2) Effacer tous les éléments chauffants et meubles
+        effacerTousElementsEtMeubles();
 
         // 4) Redéfinir la pièce avec les sommets centrés
         controleur.definirPieceIrreguliere(sommetsCentres);
         
         // 5) Calculer les dimensions du bounding box pour l'affichage
-        double minX = sommetsCentres.get(0).getX();
-        double maxX = sommetsCentres.get(0).getX();
-        double minY = sommetsCentres.get(0).getY();
-        double maxY = sommetsCentres.get(0).getY();
-        for (org.example.domain.models.piece.Point p : sommetsCentres) {
-            minX = Math.min(minX, p.getX());
-            maxX = Math.max(maxX, p.getX());
-            minY = Math.min(minY, p.getY());
-            maxY = Math.max(maxY, p.getY());
+        double[] bbox = calculerBoundingBox(sommetsCentres);
+        if (bbox != null) {
+            this.pieceLongueurPouces = bbox[1] - bbox[0]; // maxX - minX
+            this.pieceLargeurPouces = bbox[3] - bbox[2];  // maxY - minY
         }
-        this.pieceLongueurPouces = maxX - minX;
-        this.pieceLargeurPouces = maxY - minY;
         
         // 6) Mettre à jour la sélection
         org.example.domain.vue.IVuePiece vuePiece = controleur.getPiece();
@@ -614,8 +577,9 @@ public class EditorPanel extends JPanel {
 
     /**
      * Centre la vue sur une pièce irrégulière en calculant le centre du polygone.
+     * Méthode publique pour permettre l'initialisation après chargement.
      */
-    private void centrerVueIrreguliere() {
+    public void centrerVueIrreguliere() {
         if (controleur == null) return;
         
         org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
@@ -636,20 +600,6 @@ public class EditorPanel extends JPanel {
         double centreX = sommeX / sommets.size();
         double centreY = sommeY / sommets.size();
 
-        // Calculer les dimensions du polygone (bounding box)
-        double minX = sommets.get(0).getX();
-        double maxX = sommets.get(0).getX();
-        double minY = sommets.get(0).getY();
-        double maxY = sommets.get(0).getY();
-        for (org.example.domain.models.piece.Point p : sommets) {
-            minX = Math.min(minX, p.getX());
-            maxX = Math.max(maxX, p.getX());
-            minY = Math.min(minY, p.getY());
-            maxY = Math.max(maxY, p.getY());
-        }
-        double largeur = maxX - minX;
-        double hauteur = maxY - minY;
-
         // Centrer la vue sur le centre du polygone
         int width = getWidth();
         int height = getHeight();
@@ -666,9 +616,51 @@ public class EditorPanel extends JPanel {
     }
 
     /**
-     * Ajuste le zoom pour afficher une pièce irrégulière complète.
+     * Initialise l'affichage de la pièce après chargement.
+     * Gère à la fois les pièces rectangulaires et irrégulières.
      */
-    private void ajusterZoomPourAfficherPieceIrreguliere() {
+    public void initialiserAffichagePiece() {
+        if (controleur == null) return;
+        
+        org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
+        if (forme == null) return;
+        
+        org.example.domain.vue.IVuePiece vuePiece = controleur.getPiece();
+        if (vuePiece == null) return;
+        
+        if (forme == org.example.domain.models.piece.FormePiece.IRREGULIERE) {
+            // Pour les pièces irrégulières, calculer le bounding box
+            java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
+            if (sommets != null && !sommets.isEmpty()) {
+                double[] bbox = calculerBoundingBox(sommets);
+                if (bbox != null) {
+                    double largeur = bbox[1] - bbox[0]; // maxX - minX
+                    double hauteur = bbox[3] - bbox[2]; // maxY - minY
+                    this.pieceLongueurPouces = largeur;
+                    this.pieceLargeurPouces = hauteur;
+                }
+            }
+            ajusterZoomPourAfficherPieceIrreguliere();
+            SwingUtilities.invokeLater(this::centrerVueIrreguliere);
+        } else {
+            // Pièce rectangulaire
+            this.pieceLargeurPouces = vuePiece.getLargeur();
+            this.pieceLongueurPouces = vuePiece.getLongueur();
+            ajusterZoomPourAfficherPiece();
+            SwingUtilities.invokeLater(this::centrerVue);
+        }
+        
+        if (selectionService != null) {
+            selectionService.setSelectionCourante(vuePiece);
+        }
+        repaint();
+    }
+    
+    /**
+     * Ajuste le zoom pour afficher une pièce irrégulière complète.
+     * Méthode publique pour permettre l'initialisation après chargement.
+     */
+    public void ajusterZoomPourAfficherPieceIrreguliere() {
         if (controleur == null) return;
         
         org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
@@ -681,19 +673,16 @@ public class EditorPanel extends JPanel {
         if (sommets == null || sommets.isEmpty()) return;
 
         // Calculer les dimensions du polygone (bounding box)
-        double minX = sommets.get(0).getX();
-        double maxX = sommets.get(0).getX();
-        double minY = sommets.get(0).getY();
-        double maxY = sommets.get(0).getY();
-        for (org.example.domain.models.piece.Point p : sommets) {
-            minX = Math.min(minX, p.getX());
-            maxX = Math.max(maxX, p.getX());
-            minY = Math.min(minY, p.getY());
-            maxY = Math.max(maxY, p.getY());
-        }
-        double largeur = maxX - minX;
-        double hauteur = maxY - minY;
+        double[] bbox = calculerBoundingBox(sommets);
+        if (bbox == null) return;
+        double largeur = bbox[1] - bbox[0]; // maxX - minX
+        double hauteur = bbox[3] - bbox[2]; // maxY - minY
 
+        calculerEtAppliquerZoom(largeur, hauteur);
+    }
+    
+    /** Calcule et applique le zoom optimal pour afficher des dimensions données */
+    private void calculerEtAppliquerZoom(double largeurPouces, double hauteurPouces) {
         int panelW = getWidth();
         int panelH = getHeight();
         if (panelW <= 0 || panelH <= 0) return;
@@ -704,8 +693,8 @@ public class EditorPanel extends JPanel {
         if (dispoW <= 0 || dispoH <= 0) return;
 
         double basePpi = GRID_SIZE_PX / POUCES_PAR_CASE;
-        double pieceWPx = largeur * basePpi;
-        double pieceHPx = hauteur * basePpi;
+        double pieceWPx = largeurPouces * basePpi;
+        double pieceHPx = hauteurPouces * basePpi;
 
         if (pieceWPx <= 0 || pieceHPx <= 0) return;
 
@@ -731,7 +720,6 @@ public class EditorPanel extends JPanel {
             CommandeAjouterMeuble cmd = new CommandeAjouterMeuble(controleur, m);
             gestionnaireAnnulation.enregistrer(cmd);
         }
-
         repaint();
     }
 
@@ -838,12 +826,13 @@ public class EditorPanel extends JPanel {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         drawPiece(g2);                // 1) pièce
+        drawMurs(g2);                 // 1.5) numéros des murs
         drawGridInsidePiece(g2);      // 2) grille
         drawElementsChauffants(g2);   // 3) éléments chauffants (sous les meubles)
         drawMeubles(g2);              // 4) meubles
         drawDrains(g2);               // 5) drains
         // 6) points en cours de création
-        if (irregularRoomHandler.isActive()) {
+        if (estEnModeCreation()) {
             irregularRoomRenderer.render(g2, viewOffsetX, viewOffsetY, pixelsParPouce());
         }
         drawInfo(g2);
@@ -851,12 +840,7 @@ public class EditorPanel extends JPanel {
     }
 
     private void drawPiece(Graphics2D g2) {
-        if (controleur == null) return;
-
-        // Ne pas afficher la pièce existante si on est en mode création de pièce irrégulière
-        if (irregularRoomHandler.isActive()) {
-            return;
-        }
+        if (controleur == null || estEnModeCreation()) return;
 
         org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
         if (forme == null) return;
@@ -865,32 +849,26 @@ public class EditorPanel extends JPanel {
 
         if (forme == org.example.domain.models.piece.FormePiece.RECTANGULAIRE) {
             // Pièce rectangulaire : dessin comme avant
-            Rectangle r = pieceRectPixels();
+        Rectangle r = pieceRectPixels();
 
-            Composite old = g2.getComposite();
-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.08f));
-            g2.setColor(Color.BLACK);
-            g2.fill(r);
-            g2.setComposite(old);
+        Composite old = g2.getComposite();
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.08f));
+        g2.setColor(Color.BLACK);
+        g2.fill(r);
+        g2.setComposite(old);
 
-            g2.setColor(new Color(120, 120, 120));
-            g2.setStroke(new BasicStroke(2f));
-            g2.draw(r);
+        g2.setColor(new Color(120, 120, 120));
+        g2.setStroke(new BasicStroke(2f));
+        g2.draw(r);
         } else if (forme == org.example.domain.models.piece.FormePiece.IRREGULIERE) {
             // Pièce irrégulière : dessin du polygone
             java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
             if (sommets == null || sommets.isEmpty()) return;
 
             // Convertir les sommets en coordonnées écran
-            int[] xPoints = new int[sommets.size()];
-            int[] yPoints = new int[sommets.size()];
-            for (int i = 0; i < sommets.size(); i++) {
-                org.example.domain.models.piece.Point p = sommets.get(i);
-                xPoints[i] = (int) Math.round(viewOffsetX + p.getX() * ppi);
-                yPoints[i] = (int) Math.round(viewOffsetY + p.getY() * ppi);
-            }
-
-            java.awt.Polygon poly = new java.awt.Polygon(xPoints, yPoints, sommets.size());
+            int[][] coords = convertirPointsEnEcran(sommets);
+            if (coords == null) return;
+            java.awt.Polygon poly = new java.awt.Polygon(coords[0], coords[1], sommets.size());
 
             // Remplir le polygone
             Composite old = g2.getComposite();
@@ -906,11 +884,80 @@ public class EditorPanel extends JPanel {
         }
     }
 
+    /**
+     * Dessine les numéros des murs près de chaque mur pour faciliter l'identification.
+     */
+    private void drawMurs(Graphics2D g2) {
+        if (controleur == null || estEnModeCreation()) return;
+
+        java.util.List<org.example.domain.models.piece.Mur> murs = controleur.listerMurs();
+        if (murs == null || murs.isEmpty()) return;
+
+        double ppi = pixelsParPouce();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        // Style pour les numéros
+        Font font = getFont();
+        if (font == null) font = new Font("Arial", Font.BOLD, 12);
+        g2.setFont(font.deriveFont(Font.BOLD, (float) Math.max(10, 12 * zoomLevel)));
+        FontMetrics fm = g2.getFontMetrics();
+
+        for (int i = 0; i < murs.size(); i++) {
+            org.example.domain.models.piece.Mur mur = murs.get(i);
+            org.example.domain.models.piece.Point debut = mur.getDebut();
+            org.example.domain.models.piece.Point fin = mur.getFin();
+
+            // Calculer le point milieu du mur
+            double midX = (debut.getX() + fin.getX()) / 2.0;
+            double midY = (debut.getY() + fin.getY()) / 2.0;
+
+            // Convertir en coordonnées écran
+            int screenX = (int) Math.round(viewOffsetX + midX * ppi);
+            int screenY = (int) Math.round(viewOffsetY + midY * ppi);
+
+            // Calculer la direction perpendiculaire pour décaler le numéro vers l'extérieur
+            double dx = fin.getX() - debut.getX();
+            double dy = fin.getY() - debut.getY();
+            double length = Math.sqrt(dx * dx + dy * dy);
+            
+            if (length > 0) {
+                // Vecteur perpendiculaire normalisé (tourné de 90°)
+                double perpX = -dy / length;
+                double perpY = dx / length;
+                
+                // Décaler de 15 pixels vers l'extérieur
+                double offsetPixels = 15.0 / ppi;
+                double offsetX = midX + perpX * offsetPixels;
+                double offsetY = midY + perpY * offsetPixels;
+                
+                screenX = (int) Math.round(viewOffsetX + offsetX * ppi);
+                screenY = (int) Math.round(viewOffsetY + offsetY * ppi);
+            }
+
+            // Dessiner un fond semi-transparent pour le numéro
+            String numStr = String.valueOf(i);
+            int textWidth = fm.stringWidth(numStr);
+            int textHeight = fm.getAscent();
+            int padding = 4;
+            
+            g2.setColor(new Color(255, 255, 255, 200));
+            g2.fillRoundRect(screenX - textWidth / 2 - padding, 
+                           screenY - textHeight / 2 - padding,
+                           textWidth + padding * 2,
+                           textHeight + padding * 2,
+                           4, 4);
+            
+            // Dessiner le numéro
+            g2.setColor(new Color(50, 50, 50));
+            g2.drawString(numStr, 
+                         screenX - textWidth / 2,
+                         screenY + textHeight / 2 - fm.getDescent());
+        }
+    }
+
     private void drawGridInsidePiece(Graphics2D g2) {
         // Ne pas afficher la grille de la pièce existante si on est en mode création de pièce irrégulière
-        if (irregularRoomHandler.isActive()) {
-            return;
-        }
+        if (estEnModeCreation()) return;
 
         Shape oldClip = g2.getClip();
         
@@ -922,15 +969,9 @@ public class EditorPanel extends JPanel {
                 // Pour les pièces irrégulières, utiliser le polygone comme clip
                 java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
                 if (sommets != null && !sommets.isEmpty()) {
-                    double ppi = pixelsParPouce();
-                    int[] xPoints = new int[sommets.size()];
-                    int[] yPoints = new int[sommets.size()];
-                    for (int i = 0; i < sommets.size(); i++) {
-                        org.example.domain.models.piece.Point p = sommets.get(i);
-                        xPoints[i] = (int) Math.round(viewOffsetX + p.getX() * ppi);
-                        yPoints[i] = (int) Math.round(viewOffsetY + p.getY() * ppi);
-                    }
-                    clipShape = new java.awt.Polygon(xPoints, yPoints, sommets.size());
+                    int[][] coords = convertirPointsEnEcran(sommets);
+                    if (coords == null) return;
+                    clipShape = new java.awt.Polygon(coords[0], coords[1], sommets.size());
                 } else {
                     // Pas de sommets, ne pas dessiner de grille
                     return;
@@ -981,10 +1022,7 @@ public class EditorPanel extends JPanel {
     }
 
     private void drawElementsChauffants(Graphics2D g2) {
-        if (controleur == null) return;
-        
-        // Ne pas afficher les éléments chauffants si on est en mode création de pièce irrégulière
-        if (irregularRoomHandler.isActive()) return;
+        if (controleur == null || estEnModeCreation()) return;
 
         double ppi = pixelsParPouce();
         java.util.List<IVueElementChauffant> elems = controleur.listerElementsChauffants();
@@ -1020,10 +1058,7 @@ public class EditorPanel extends JPanel {
     }
 
     private void drawMeubles(Graphics2D g2) {
-        if (controleur == null) return;
-        
-        // Ne pas afficher les meubles si on est en mode création de pièce irrégulière
-        if (irregularRoomHandler.isActive()) return;
+        if (controleur == null || estEnModeCreation()) return;
 
         double ppi = pixelsParPouce();
         java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
@@ -1126,10 +1161,7 @@ public class EditorPanel extends JPanel {
     }
 
     private void drawDrains(Graphics2D g2) {
-        if (controleur == null) return;
-        
-        // Ne pas afficher les drains si on est en mode création de pièce irrégulière
-        if (irregularRoomHandler.isActive()) return;
+        if (controleur == null || estEnModeCreation()) return;
 
         double ppi = pixelsParPouce();
         java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
@@ -1184,8 +1216,8 @@ public class EditorPanel extends JPanel {
         g2.setFont(new Font("Arial", Font.PLAIN, 12));
         g2.drawString("Mode: " + currentMode, 10, 20);
         g2.drawString("Zoom: " + String.format("%.0f%%", zoomLevel * 100), 10, 40);
-        if (!irregularRoomHandler.isActive()) {
-            g2.drawString("Ctrl + Molette pour zoomer | Clic droit = panning", 10, 60);
+        if (!estEnModeCreation()) {
+        g2.drawString("Ctrl + Molette pour zoomer | Clic droit = panning", 10, 60);
         }
     }
 
@@ -1193,13 +1225,110 @@ public class EditorPanel extends JPanel {
     private double pixelsParPouce() { return zoomLevel * GRID_SIZE_PX / POUCES_PAR_CASE; }
     private double screenToWorldX(int sx) { return (sx - viewOffsetX) / pixelsParPouce(); }
     private double screenToWorldY(int sy) { return (sy - viewOffsetY) / pixelsParPouce(); }
+    
+    /** Convertit les coordonnées de la souris en coordonnées monde (pouces) */
+    private double[] mouseToWorldCoords(MouseEvent e) {
+        return new double[]{screenToWorldX(e.getX()), screenToWorldY(e.getY())};
+    }
+    
+    /** Calcule le seuil de sélection pour le mode création (8 pixels en pouces) */
+    private double calculerSeuilSelection() {
+        return 8.0 / pixelsParPouce();
+    }
+    
+    /** Vérifie si on est en mode création et retourne true si oui (pour early return) */
+    private boolean estEnModeCreation() {
+        return irregularRoomHandler.isActive();
+    }
+    
+    /**
+     * Calcule le bounding box (minX, maxX, minY, maxY) d'une liste de points.
+     * @return tableau [minX, maxX, minY, maxY] ou null si la liste est vide
+     */
+    private double[] calculerBoundingBox(java.util.List<org.example.domain.models.piece.Point> points) {
+        if (points == null || points.isEmpty()) return null;
+        
+        double minX = points.get(0).getX();
+        double maxX = points.get(0).getX();
+        double minY = points.get(0).getY();
+        double maxY = points.get(0).getY();
+        
+        for (org.example.domain.models.piece.Point p : points) {
+            minX = Math.min(minX, p.getX());
+            maxX = Math.max(maxX, p.getX());
+            minY = Math.min(minY, p.getY());
+            maxY = Math.max(maxY, p.getY());
+        }
+        
+        return new double[]{minX, maxX, minY, maxY};
+    }
+    
+    /**
+     * Efface tous les éléments chauffants et meubles de la pièce.
+     */
+    private void effacerTousElementsEtMeubles() {
+        if (controleur == null) return;
+        
+        var elems = controleur.listerElementsChauffants();
+        for (int i = elems.size() - 1; i >= 0; i--) {
+            controleur.supprimerElementChauffant(i);
+        }
+        
+        var meubles = controleur.listerMeubles();
+        for (int i = meubles.size() - 1; i >= 0; i--) {
+            controleur.supprimerMeuble(i);
+        }
+    }
+    
+    /**
+     * Convertit une liste de points en coordonnées écran (pixels).
+     * @return tableau de deux tableaux [xPoints[], yPoints[]] ou null si la liste est vide
+     */
+    private int[][] convertirPointsEnEcran(java.util.List<org.example.domain.models.piece.Point> points) {
+        if (points == null || points.isEmpty()) return null;
+        
+        double ppi = pixelsParPouce();
+        int[] xPoints = new int[points.size()];
+        int[] yPoints = new int[points.size()];
+        
+        for (int i = 0; i < points.size(); i++) {
+            org.example.domain.models.piece.Point p = points.get(i);
+            xPoints[i] = (int) Math.round(viewOffsetX + p.getX() * ppi);
+            yPoints[i] = (int) Math.round(viewOffsetY + p.getY() * ppi);
+        }
+        
+        return new int[][]{xPoints, yPoints};
+    }
+    
+    /**
+     * Efface toutes les sélections (drain, élément, meuble).
+     * @param clearSelectionService si true, efface aussi la sélection du service
+     */
+    private void effacerToutesSelections(boolean clearSelectionService) {
+        drainSelectionne = null;
+        setElementSelectionIndex(-1);
+        setMeubleSelectionIndex(-1);
+        if (clearSelectionService && selectionService != null) {
+            if (selectionService.getSelectionCourante() instanceof ControleurHeatMyFloor.ResultatRechercheDrain) {
+                selectionService.clearSelection();
+            }
+        }
+    }
     private void updateCoordLabel(int sx, int sy) {
         if (coordLabel == null) return;
 
         double xPouces = screenToWorldX(sx);
         double yPouces = screenToWorldY(sy);
 
-        coordLabel.setText(String.format("x = %.1f\",  y = %.1f\"", xPouces, yPouces));
+        // Utiliser OptionsApplication pour afficher dans l'unité sélectionnée
+        OptionsApplication.UniteImperiale unite = OptionsApplication.getUniteCourante();
+        double xConverti = OptionsApplication.convertirDepuisPouces(xPouces, unite);
+        double yConverti = OptionsApplication.convertirDepuisPouces(yPouces, unite);
+        
+        String symbole = unite == OptionsApplication.UniteImperiale.POUCES ? "\"" : 
+                        unite == OptionsApplication.UniteImperiale.PIEDS ? "ft" : "cm";
+        
+        coordLabel.setText(String.format("x = %.1f %s,  y = %.1f %s", xConverti, symbole, yConverti, symbole));
     }
 
     private Rectangle pieceRectPixels() {
@@ -1209,22 +1338,17 @@ public class EditorPanel extends JPanel {
             if (forme == org.example.domain.models.piece.FormePiece.IRREGULIERE) {
                 java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
                 if (sommets != null && !sommets.isEmpty()) {
-                    double minX = sommets.get(0).getX();
-                    double maxX = sommets.get(0).getX();
-                    double minY = sommets.get(0).getY();
-                    double maxY = sommets.get(0).getY();
-                    for (org.example.domain.models.piece.Point p : sommets) {
-                        minX = Math.min(minX, p.getX());
-                        maxX = Math.max(maxX, p.getX());
-                        minY = Math.min(minY, p.getY());
-                        maxY = Math.max(maxY, p.getY());
+                    double[] bbox = calculerBoundingBox(sommets);
+                    if (bbox == null) {
+                        // Fallback to rectangular piece - continue to default case below
+                    } else {
+                        double ppi = pixelsParPouce();
+                        int x = (int) Math.round(viewOffsetX + bbox[0] * ppi); // minX
+                        int y = (int) Math.round(viewOffsetY + bbox[2] * ppi); // minY
+                        int w = (int) Math.round((bbox[1] - bbox[0]) * ppi);   // maxX - minX
+                        int h = (int) Math.round((bbox[3] - bbox[2]) * ppi);   // maxY - minY
+                        return new Rectangle(x, y, w, h);
                     }
-                    double ppi = pixelsParPouce();
-                    int x = (int) Math.round(viewOffsetX + minX * ppi);
-                    int y = (int) Math.round(viewOffsetY + minY * ppi);
-                    int w = (int) Math.round((maxX - minX) * ppi);
-                    int h = (int) Math.round((maxY - minY) * ppi);
-                    return new Rectangle(x, y, w, h);
                 }
             }
         }
@@ -1235,7 +1359,108 @@ public class EditorPanel extends JPanel {
     }
 
     public void exportAsPng(File file) throws IOException {
-        ExportManager.exportAsPng(this, file);
+        // Calculer les dimensions de la pièce
+        double largeurPouces, hauteurPouces;
+        double minX = 0, minY = 0;
+        
+        if (controleur == null) {
+            // Pas de pièce, exporter l'état actuel
+            ExportManager.exportAsPng(this, file);
+            return;
+        }
+
+        org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
+        if (forme == null) {
+            ExportManager.exportAsPng(this, file);
+            return;
+        }
+        
+        if (forme == org.example.domain.models.piece.FormePiece.RECTANGULAIRE) {
+            largeurPouces = pieceLongueurPouces;
+            hauteurPouces = pieceLargeurPouces;
+        } else {
+            // Pièce irrégulière
+            java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
+            if (sommets == null || sommets.isEmpty()) {
+                ExportManager.exportAsPng(this, file);
+                return;
+            }
+            double[] bbox = calculerBoundingBox(sommets);
+            if (bbox == null) {
+                ExportManager.exportAsPng(this, file);
+                return;
+            }
+            minX = bbox[0];
+            minY = bbox[2];
+            largeurPouces = bbox[1] - bbox[0]; // maxX - minX
+            hauteurPouces = bbox[3] - bbox[2]; // maxY - minY
+        }
+        
+        // Calculer le zoom optimal pour voir toute la pièce avec une marge
+        int margin = 40; // marge en pixels
+        int imageWidth = 1200; // largeur de l'image en pixels
+        int imageHeight = 800; // hauteur de l'image en pixels
+        
+        double basePpi = GRID_SIZE_PX / POUCES_PAR_CASE;
+        double pieceWPx = largeurPouces * basePpi;
+        double pieceHPx = hauteurPouces * basePpi;
+        
+        if (pieceWPx <= 0 || pieceHPx <= 0) {
+            ExportManager.exportAsPng(this, file);
+            return;
+        }
+
+        double zoomX = (imageWidth - 2 * margin) / pieceWPx;
+        double zoomY = (imageHeight - 2 * margin) / pieceHPx;
+        double exportZoom = Math.min(zoomX, zoomY);
+        exportZoom = Math.max(0.05, exportZoom);
+        
+        // Calculer l'offset pour centrer la pièce
+        double exportPpi = exportZoom * basePpi;
+        double pieceWPxZoomed = largeurPouces * exportPpi;
+        double pieceHPxZoomed = hauteurPouces * exportPpi;
+        
+        int exportOffsetX = (int) Math.round((imageWidth - pieceWPxZoomed) / 2.0 - minX * exportPpi);
+        int exportOffsetY = (int) Math.round((imageHeight - pieceHPxZoomed) / 2.0 - minY * exportPpi);
+        
+        // Sauvegarder l'état actuel
+        double oldZoom = zoomLevel;
+        int oldOffsetX = viewOffsetX;
+        int oldOffsetY = viewOffsetY;
+        
+        try {
+            // Créer l'image
+            BufferedImage image = new BufferedImage(imageWidth, imageHeight, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g2 = image.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            // Fond blanc
+            g2.setColor(Color.WHITE);
+            g2.fillRect(0, 0, imageWidth, imageHeight);
+            
+            // Appliquer temporairement le zoom et offset pour l'export
+            zoomLevel = exportZoom;
+            viewOffsetX = exportOffsetX;
+            viewOffsetY = exportOffsetY;
+            
+            // Dessiner sans les infos UI (utiliser les méthodes de dessin avec dimensions personnalisées)
+            drawPieceForExport(g2, imageWidth, imageHeight);
+            drawGridInsidePieceForExport(g2, imageWidth, imageHeight);
+            drawElementsChauffantsForExport(g2);
+            drawMeublesForExport(g2);
+            drawDrainsForExport(g2);
+            // Ne pas appeler drawInfo(g2) pour cacher les infos UI
+
+        g2.dispose();
+
+            // Sauvegarder l'image
+        ImageIO.write(image, "png", file);
+        } finally {
+            // Restaurer l'état
+            zoomLevel = oldZoom;
+            viewOffsetX = oldOffsetX;
+            viewOffsetY = oldOffsetY;
+        }
     }
 
     private static double clamp(double v, double min, double max) {
@@ -1243,21 +1468,17 @@ public class EditorPanel extends JPanel {
     }
 
     /**
-     * Convertit (x,y) souris → offset le long du mur d’un élément.
+     * Convertit (x,y) souris → offset le long du mur d'un élément.
      * Hypothèse : pièce rectangulaire alignée aux axes.
      * 0: haut, 1: droite, 2: bas, 3: gauche.
      */
     private double offsetDepuisSouris(IVueElementChauffant e, double xPouces, double yPouces) {
         int mur = e.getIndexMur() % 4;
-        switch (mur) {
-            case 0: // haut y=0
-            case 2: // bas y=H
-                return clamp(xPouces, 0, pieceLongueurPouces - e.getLongueurMurale());
-            case 1: // droite x=L
-            case 3: // gauche x=0
-            default:
-                return clamp(yPouces, 0, pieceLargeurPouces - e.getLongueurMurale());
-        }
+        // Murs horizontaux (haut/bas) : utiliser X, murs verticaux (droite/gauche) : utiliser Y
+        boolean estHorizontal = (mur == 0 || mur == 2);
+        double coord = estHorizontal ? xPouces : yPouces;
+        double limite = estHorizontal ? pieceLongueurPouces : pieceLargeurPouces;
+        return clamp(coord, 0, limite - e.getLongueurMurale());
     }
 
     public void recentrerPieceDansVue() {
@@ -1272,30 +1493,75 @@ public class EditorPanel extends JPanel {
         viewOffsetY = (canvasH - pieceH) / 2;
     }
 
+    // ======================== Méthodes de dessin pour l'export ========================
+    
+    private void drawPieceForExport(Graphics2D g2, int imageWidth, int imageHeight) {
+        if (controleur == null || estEnModeCreation()) return;
+        drawPiece(g2); // Réutiliser la méthode existante
+    }
+    
+    private void drawGridInsidePieceForExport(Graphics2D g2, int imageWidth, int imageHeight) {
+        if (estEnModeCreation()) return;
+        
+        Shape oldClip = g2.getClip();
+        
+        Shape clipShape = null;
+        if (controleur != null) {
+            org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
+            if (forme == org.example.domain.models.piece.FormePiece.IRREGULIERE) {
+                java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
+                if (sommets == null || sommets.isEmpty()) return;
+                int[][] coords = convertirPointsEnEcran(sommets);
+                if (coords == null) return;
+                clipShape = new java.awt.Polygon(coords[0], coords[1], sommets.size());
+            } else {
+                clipShape = pieceRectPixels();
+            }
+        } else {
+            clipShape = pieceRectPixels();
+        }
+        
+        if (clipShape == null) return;
+        
+        java.awt.geom.Area clipArea = new java.awt.geom.Area(clipShape);
+        java.awt.Rectangle bounds = new java.awt.Rectangle(0, 0, imageWidth, imageHeight);
+        java.awt.geom.Area windowArea = new java.awt.geom.Area(bounds);
+        clipArea.intersect(windowArea);
+        g2.setClip(clipArea);
+        
+        int step = (int) Math.round(GRID_SIZE_PX * zoomLevel);
+        if (step < 2) step = 2;
+        
+        int startX = ((viewOffsetX % step) + step) % step;
+        int startY = ((viewOffsetY % step) + step) % step;
+        
+        g2.setColor(gridColor);
+        g2.setStroke(new BasicStroke(1f));
+        
+        for (int x = startX; x < imageWidth; x += step) {
+            g2.drawLine(x, 0, x, imageHeight);
+        }
+        for (int y = startY; y < imageHeight; y += step) {
+            g2.drawLine(0, y, imageWidth, y);
+        }
+        
+        g2.setClip(oldClip);
+    }
+    
+    private void drawElementsChauffantsForExport(Graphics2D g2) {
+        drawElementsChauffants(g2); // Réutiliser la méthode existante
+    }
+    
+    private void drawMeublesForExport(Graphics2D g2) {
+        drawMeubles(g2); // Réutiliser la méthode existante
+    }
+    
+    private void drawDrainsForExport(Graphics2D g2) {
+        drawDrains(g2); // Réutiliser la méthode existante
+    }
+
     private void ajusterZoomPourAfficherPiece() {
-        int panelW = getWidth();
-        int panelH = getHeight();
-        if (panelW <= 0 || panelH <= 0) return;
-
-        int margin = 80;
-        int dispoW = panelW - margin;
-        int dispoH = panelH - margin;
-        if (dispoW <= 0 || dispoH <= 0) return;
-
-        double basePpi = GRID_SIZE_PX / POUCES_PAR_CASE;
-        double pieceWPx = pieceLongueurPouces * basePpi;
-        double pieceHPx = pieceLargeurPouces  * basePpi;
-
-        if (pieceWPx <= 0 || pieceHPx <= 0) return;
-
-        double zoomX = dispoW / pieceWPx;
-        double zoomY = dispoH / pieceHPx;
-
-        double newZoom = Math.min(zoomX, zoomY);
-        newZoom = Math.max(0.05, newZoom);
-
-        zoomLevel = newZoom;
-
+        calculerEtAppliquerZoom(pieceLongueurPouces, pieceLargeurPouces);
         recentrerPieceDansVue();
     }
 
