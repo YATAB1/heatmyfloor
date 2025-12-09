@@ -6,7 +6,8 @@ import org.example.domain.models.projet.Projet;
 import org.example.domain.services.GestionnaireAnnulation;
 import org.example.domain.services.ServicePersistance;
 import org.example.domain.services.SelectionService;
-
+import javax.swing.JPopupMenu;
+import javax.swing.JMenuItem;
 
 import javax.swing.*;
 import java.awt.*;
@@ -26,6 +27,9 @@ public class App {
     private static ToolPanel toolPanel;
     private static JToggleButton editionModeButton;
     private static JToggleButton visualisationModeButton;
+    private static JButton deleteFilButton;
+
+    private static JLabel filInfoLabel;
 
     private static GestionnaireAnnulation gestionnaireAnnulation;
     private static ControleurHeatMyFloor controleur;
@@ -84,6 +88,10 @@ public class App {
 
         JPanel mainPanel = new JPanel(new BorderLayout());
 
+
+        filInfoLabel = new JLabel("Aucun fil défini");
+        filInfoLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        mainPanel.add(filInfoLabel, BorderLayout.NORTH);
         mainPanel.add(toolPanel, BorderLayout.WEST);
         mainPanel.add(editorPanel, BorderLayout.CENTER);
         mainPanel.add(sidePropertiesPanel, BorderLayout.EAST);
@@ -265,7 +273,27 @@ public class App {
         toolsGroup.add(deadZoneButton);
         toolbar.add(deadZoneButton);
 
+        // --- Séparateur avant le menu "Fil" ---
+        toolbar.add(Box.createHorizontalStrut(15));
+        toolbar.addSeparator();
+        toolbar.add(Box.createHorizontalStrut(10));
 
+        // Bouton "Fil" façon onglet Word
+        JButton filButton = new JButton("Fil");
+        filButton.setFocusPainted(false);
+        filButton.setPreferredSize(new Dimension(80, 35));
+        filButton.setFont(new Font("Arial", Font.BOLD, 12));
+        filButton.setToolTipText("Options du fil chauffant");
+
+        // Petit menu qui s'ouvre sous le bouton
+        JPopupMenu filMenu = createFilMenu();
+
+        filButton.addActionListener(e -> {
+            Component c = (Component) e.getSource();
+            filMenu.show(c, 0, c.getHeight());
+        });
+
+        toolbar.add(filButton);
 
         toolbar.add(Box.createHorizontalGlue());
         return toolbar;
@@ -593,5 +621,60 @@ public class App {
                         JOptionPane.ERROR_MESSAGE
                 );
         }
+    }
+    // Menu qui apparaît quand on clique sur le bouton "Fil"
+    private static JPopupMenu createFilMenu() {
+        JPopupMenu menu = new JPopupMenu();
+
+        // 1) Infos du fil (pour l'instant, simple popup)
+        JMenuItem infoItem = new JMenuItem("Infos du fil");
+        infoItem.addActionListener(e -> {
+            if (controleur != null && controleur.aUnFil()) {
+                double longueur = controleur.getFil().getLongueurTotalePouces();
+                JOptionPane.showMessageDialog(
+                        null,
+                        String.format("Longueur du fil : %.2f pouces", longueur),
+                        "Fil chauffant",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+            } else {
+                JOptionPane.showMessageDialog(
+                        null,
+                        "Aucun fil n'est défini pour l'instant.",
+                        "Fil chauffant",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+            }
+        });
+        menu.add(infoItem);
+
+        // 2) Supprimer le fil
+        JMenuItem deleteItem = new JMenuItem("Supprimer le fil");
+        deleteItem.addActionListener(e -> {
+            if (controleur != null) {
+                controleur.supprimerFil();
+            }
+            if (editorPanel != null) {
+                editorPanel.repaint();
+            }
+        });
+        menu.add(deleteItem);
+        // 3) Générer un fil de TEST (ligne simple pour démo)
+        JMenuItem testItem = new JMenuItem("Générer un fil de test");
+        testItem.addActionListener(e -> {
+
+            if (editorPanel != null) {
+                editorPanel.repaint();
+            }
+            if (filInfoLabel != null && controleur != null && controleur.aUnFil()) {
+                double longueur = controleur.getFil().getLongueurTotalePouces();
+                filInfoLabel.setText(
+                        String.format("Fil TEST : %.2f pouces de longueur", longueur)
+                );
+            }
+        });
+        menu.add(testItem);
+
+        return menu;
     }
 }

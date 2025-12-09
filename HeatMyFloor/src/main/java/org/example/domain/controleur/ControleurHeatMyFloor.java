@@ -1,5 +1,12 @@
 package org.example.domain.controleur;
 
+
+import org.example.domain.models.fil.Fil;
+import org.example.domain.models.fil.SegmentFil;
+import org.example.domain.models.grille.NoeudGrille;
+import org.example.domain.models.grille.Grille;
+import org.example.domain.models.grille.Membrane;
+
 import org.example.domain.models.meubles.Direction;
 import org.example.domain.models.meubles.Meuble;
 import org.example.domain.models.piece.Piece;
@@ -27,10 +34,12 @@ import java.util.List;
 public class ControleurHeatMyFloor {
 
     private Projet projet;
-
+    private Fil filActuel;
     public ControleurHeatMyFloor() {
         this.projet = new Projet(new Piece(144, 96));
+        genererGrille();
     }
+
 
     /**
      * Charge un projet dans le contrôleur.
@@ -484,6 +493,201 @@ public class ControleurHeatMyFloor {
             case CM:    return cmVersPouces(v);
             default:    return v;
         }
+    }
+    // ===================== FIL CHAUFFANT =====================
+
+    public void definirFilDepuisChemin(List<NoeudGrille> chemin) {
+        if (chemin == null || chemin.isEmpty()) {
+            filActuel = null;
+        } else {
+            filActuel = new Fil(chemin);   // on accepte 1, 2, 3... nœuds
+        }
+    }
+    public boolean etendreFil(NoeudGrille nouveauNoeud) {
+        if (nouveauNoeud == null) return false;
+
+        // 1) Si aucun fil → on accepte le premier noeud sans règle spéciale
+        if (filActuel == null || filActuel.getChemin().isEmpty()) {
+            List<NoeudGrille> debut = new ArrayList<>();
+            debut.add(nouveauNoeud);
+            definirFilDepuisChemin(debut);
+            return true;
+        }
+
+        // 2) Sinon on applique les règles sur le segment (dernier -> nouveau)
+        NoeudGrille dernier = filActuel.getDernier();
+        if (dernier == null) {
+            // sécurité : si jamais
+            List<NoeudGrille> debut = new ArrayList<>();
+            debut.add(nouveauNoeud);
+            definirFilDepuisChemin(debut);
+            return true;
+        }
+
+        // === RÈGLE 1 : pas de diagonale (même ligne OU même colonne) ===
+        boolean memeColonne = dernier.getCol() == nouveauNoeud.getCol();
+        boolean memeLigne   = dernier.getRow() == nouveauNoeud.getRow();
+
+        if (!memeColonne && !memeLigne) {
+            System.out.println("Refus : mouvement diagonal interdit.");
+            return false;
+        }
+
+        // === RÈGLE 2 : pas de collision avec les meubles ===
+        if (!estSegmentValide(dernier, nouveauNoeud)) {
+            System.out.println("Refus : segment coupe un meuble.");
+            if (filActuel != null) filActuel.setValide(false);
+            return false;
+        }
+
+        // 3) Tout est OK → on étend le fil
+        filActuel.etendre(nouveauNoeud);
+        return true;
+    }
+
+
+    /** Retourne le fil actuel (peut être null). */
+    public Fil getFil() {
+        return filActuel;
+    }
+
+    /** Supprime complètement le fil. */
+    public void supprimerFil() {
+        filActuel = null;
+    }
+
+    /** Y a-t-il un fil dans le projet ? */
+    public boolean aUnFil() {
+        return filActuel != null && !filActuel.getChemin().isEmpty();
+    }
+
+    /** Segments du fil, pratique pour l’affichage dans l’EditorPanel. */
+    public java.util.List<SegmentFil> getSegmentsFil() {
+        if (filActuel == null) {
+            return java.util.Collections.emptyList();
+        }
+
+        java.util.List<SegmentFil> segments = new java.util.ArrayList<>();
+        java.util.List<NoeudGrille> chemin = filActuel.getChemin();
+        for (int i = 1; i < chemin.size(); i++) {
+            NoeudGrille a = chemin.get(i - 1);
+            NoeudGrille b = chemin.get(i);
+            segments.add(new SegmentFil(a, b));
+        }
+        return java.util.Collections.unmodifiableList(segments);
+    }
+
+    private Grille grille;
+
+    public void genererGrille() {
+        Piece p = requirePiece();
+
+        // pas = 3 pouces entre intersections (tu peux changer)
+        double pas = 3.0;
+
+        Membrane membrane = new Membrane(
+                pas,   // espacement entre points
+                0,     // origine X
+                0      // origine Y
+        );
+
+        this.grille = new Grille(membrane, p.getLongueur(), p.getLargeur());
+    }
+    public Grille getGrille() { return grille; }
+
+
+    public boolean estSegmentValide(NoeudGrille a, NoeudGrille b) {
+        if (a == null || b == null) return false;
+
+        double ax = a.getXPouces();
+        double ay = a.getYPouces();
+        double bx = b.getXPouces();
+        double by = b.getYPouces();
+
+        // On récupère tous les meubles
+        for (IVueMeuble vm : listerMeubles()) {
+            double x = vm.getX();
+            double y = vm.getY();
+            double w = vm.getLargeur();
+            double h = vm.getLongueur();
+
+            if (segmentIntersecteRectangle(ax, ay, bx, by, x, y, w, h)) {
+                System.out.println("Segment refuse : collision avec meuble.");
+                return false;
+            }
+        }
+
+        return true;
+    }
+    // Vérifie si un segment (A(ax,ay) -> B(bx,by)) coupe le rectangle
+    // défini par (rx, ry, rw, rh)
+    private boolean segmentIntersecteRectangle(double ax, double ay,
+                                               double bx, double by,
+                                               double rx, double ry,
+                                               double rw, double rh) {
+        double rx2 = rx + rw;
+        double ry2 = ry + rh;
+
+        // 1) Un des deux points est déjà dans le rectangle
+        if (pointDansRectangle(ax, ay, rx, ry, rx2, ry2) ||
+                pointDansRectangle(bx, by, rx, ry, rx2, ry2)) {
+            return true;
+        }
+
+        // 2) Sinon, on teste l'intersection avec chacun des 4 côtés
+        //   côté haut    : (rx,ry)   -> (rx2,ry)
+        //   côté bas     : (rx,ry2)  -> (rx2,ry2)
+        //   côté gauche  : (rx,ry)   -> (rx,ry2)
+        //   côté droit   : (rx2,ry)  -> (rx2,ry2)
+
+        if (segmentsIntersectent(ax, ay, bx, by, rx,  ry,  rx2, ry )) return true;
+        if (segmentsIntersectent(ax, ay, bx, by, rx,  ry2, rx2, ry2)) return true;
+        if (segmentsIntersectent(ax, ay, bx, by, rx,  ry,  rx,  ry2)) return true;
+        if (segmentsIntersectent(ax, ay, bx, by, rx2, ry,  rx2, ry2)) return true;
+
+        return false;
+    }
+
+    private boolean pointDansRectangle(double px, double py,
+                                       double rx1, double ry1,
+                                       double rx2, double ry2) {
+        return px >= rx1 && px <= rx2 &&
+                py >= ry1 && py <= ry2;
+    }
+
+    // Test standard d'intersection entre deux segments 2D
+    private boolean segmentsIntersectent(double p1x, double p1y, double p2x, double p2y,
+                                         double p3x, double p3y, double p4x, double p4y) {
+        double d1 = orientation(p3x, p3y, p4x, p4y, p1x, p1y);
+        double d2 = orientation(p3x, p3y, p4x, p4y, p2x, p2y);
+        double d3 = orientation(p1x, p1y, p2x, p2y, p3x, p3y);
+        double d4 = orientation(p1x, p1y, p2x, p2y, p4x, p4y);
+
+        if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+                ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+            return true;
+        }
+
+        // Cas colinéaires (on autorise l'égalité à 0)
+        if (d1 == 0 && surSegment(p3x, p3y, p4x, p4y, p1x, p1y)) return true;
+        if (d2 == 0 && surSegment(p3x, p3y, p4x, p4y, p2x, p2y)) return true;
+        if (d3 == 0 && surSegment(p1x, p1y, p2x, p2y, p3x, p3y)) return true;
+        if (d4 == 0 && surSegment(p1x, p1y, p2x, p2y, p4x, p4y)) return true;
+
+        return false;
+    }
+
+    private double orientation(double ax, double ay,
+                               double bx, double by,
+                               double cx, double cy) {
+        // >0 : gauche, <0 : droite, =0 : colinéaire
+        return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    }
+
+    private boolean surSegment(double ax, double ay, double bx, double by,
+                               double px, double py) {
+        return px >= Math.min(ax, bx) && px <= Math.max(ax, bx) &&
+                py >= Math.min(ay, by) && py <= Math.max(ay, by);
     }
 
 }
