@@ -340,10 +340,12 @@ public class EditorPanel extends JPanel {
                     if (drainEnDeplacement != null) {
                         double newX = screenToWorldX(e.getX()) - drainDragOffsetX;
                         double newY = screenToWorldY(e.getY()) - drainDragOffsetY;
-                        controleur.deplacerDrainMeuble(
-                                drainEnDeplacement.indexMeuble,
-                                drainEnDeplacement.indexDrain,
-                                newX, newY);
+                        controleur.deplacerDrainMeuble(drainEnDeplacement.indexMeuble, drainEnDeplacement.indexDrain, newX, newY);
+                        if (selectionService != null) {
+                            selectionService.setSelectionCourante(
+                                    new ControleurHeatMyFloor.ResultatRechercheDrain(drainEnDeplacement.indexMeuble, drainEnDeplacement.indexDrain)
+                            );
+                        }
                         repaint();
                     } else if (meubleEnDeplacementIndex >= 0) {
                         double newX = screenToWorldX(e.getX()) - dragOffsetX;
@@ -372,6 +374,7 @@ public class EditorPanel extends JPanel {
                     }
                 }
             }
+
         });
 
         SwingUtilities.invokeLater(() -> {
@@ -595,6 +598,56 @@ public class EditorPanel extends JPanel {
         }
     }
 
+//    private void drawDrains(Graphics2D g2) {
+//        if (controleur == null) return;
+//
+//        double ppi = pixelsParPouce();
+//        java.util.List<IVueMeuble> meubles = controleur.listerMeubles();
+//
+//        for (int i = 0; i < meubles.size(); i++) {
+//            IVueMeuble m = meubles.get(i);
+//
+//            if (m.aDesDrains()) {
+//                java.util.List<org.example.domain.models.meubles.Drain> drains = m.getDrains();
+//                if (drains != null && !drains.isEmpty()) {
+//                    for (int j = 0; j < drains.size(); j++) {
+//                        org.example.domain.models.meubles.Drain d = drains.get(j);
+//                        if (d == null) continue;
+//
+//                        int x = (int) Math.round(viewOffsetX + d.getX() * ppi);
+//                        int y = (int) Math.round(viewOffsetY + d.getY() * ppi);
+//                        int rayonPx = (int) Math.max(8, Math.round(0.75 * ppi));
+//
+//                        boolean selected = (drainSelectionne != null &&
+//                                drainSelectionne.indexMeuble == i &&
+//                                drainSelectionne.indexDrain == j) ||
+//                                (drainEnDeplacement != null &&
+//                                        drainEnDeplacement.indexMeuble == i &&
+//                                        drainEnDeplacement.indexDrain == j);
+//
+//                        if (selected) {
+//                            g2.setColor(new Color(255, 200, 200, 150));
+//                            g2.fillOval(x - rayonPx - 3, y - rayonPx - 3, (rayonPx + 3) * 2, (rayonPx + 3) * 2);
+//                            g2.setColor(new Color(220, 50, 50));
+//                            g2.fillOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+//                            g2.setColor(new Color(255, 0, 0));
+//                            g2.setStroke(new BasicStroke(3f));
+//                            g2.drawOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+//                        } else {
+//                            g2.setColor(new Color(200, 200, 255, 120));
+//                            g2.fillOval(x - rayonPx - 2, y - rayonPx - 2, (rayonPx + 2) * 2, (rayonPx + 2) * 2);
+//                            g2.setColor(new Color(80, 100, 220));
+//                            g2.fillOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+//                            g2.setColor(new Color(30, 50, 180));
+//                            g2.setStroke(new BasicStroke(2.5f));
+//                            g2.drawOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+//                        }
+//                    }
+//                }
+//            }
+//        }
+//    }
+
     private void drawDrains(Graphics2D g2) {
         if (controleur == null) return;
 
@@ -611,9 +664,23 @@ public class EditorPanel extends JPanel {
                         org.example.domain.models.meubles.Drain d = drains.get(j);
                         if (d == null) continue;
 
+                        // position du centre en pixels
                         int x = (int) Math.round(viewOffsetX + d.getX() * ppi);
                         int y = (int) Math.round(viewOffsetY + d.getY() * ppi);
-                        int rayonPx = (int) Math.max(8, Math.round(0.75 * ppi));
+
+                        // ---- 🔥 rayon basé sur le diamètre du modèle ----
+                        double diamPouces = d.getDiametrePouces();   // getter ajouté dans Drain
+                        if (diamPouces <= 0) {
+                            diamPouces = 1.0;                       // valeur de secours
+                        }
+                        double rayonPouces = diamPouces / 2.0;
+
+                        int rayonPxMin = 4;                          // toujours visible
+                        int rayonPx = (int) Math.max(
+                                rayonPxMin,
+                                Math.round(rayonPouces * ppi)        // pouces -> pixels
+                        );
+                        // ------------------------------------------------
 
                         boolean selected = (drainSelectionne != null &&
                                 drainSelectionne.indexMeuble == i &&
@@ -624,26 +691,38 @@ public class EditorPanel extends JPanel {
 
                         if (selected) {
                             g2.setColor(new Color(255, 200, 200, 150));
-                            g2.fillOval(x - rayonPx - 3, y - rayonPx - 3, (rayonPx + 3) * 2, (rayonPx + 3) * 2);
+                            g2.fillOval(x - rayonPx - 3, y - rayonPx - 3,
+                                    (rayonPx + 3) * 2, (rayonPx + 3) * 2);
+
                             g2.setColor(new Color(220, 50, 50));
-                            g2.fillOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                            g2.fillOval(x - rayonPx, y - rayonPx,
+                                    rayonPx * 2, rayonPx * 2);
+
                             g2.setColor(new Color(255, 0, 0));
                             g2.setStroke(new BasicStroke(3f));
-                            g2.drawOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                            g2.drawOval(x - rayonPx, y - rayonPx,
+                                    rayonPx * 2, rayonPx * 2);
                         } else {
                             g2.setColor(new Color(200, 200, 255, 120));
-                            g2.fillOval(x - rayonPx - 2, y - rayonPx - 2, (rayonPx + 2) * 2, (rayonPx + 2) * 2);
+                            g2.fillOval(x - rayonPx - 2, y - rayonPx - 2,
+                                    (rayonPx + 2) * 2, (rayonPx + 2) * 2);
+
                             g2.setColor(new Color(80, 100, 220));
-                            g2.fillOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                            g2.fillOval(x - rayonPx, y - rayonPx,
+                                    rayonPx * 2, rayonPx * 2);
+
                             g2.setColor(new Color(30, 50, 180));
                             g2.setStroke(new BasicStroke(2.5f));
-                            g2.drawOval(x - rayonPx, y - rayonPx, rayonPx * 2, rayonPx * 2);
+                            g2.drawOval(x - rayonPx, y - rayonPx,
+                                    rayonPx * 2, rayonPx * 2);
                         }
                     }
                 }
             }
         }
     }
+
+
 
     private void drawInfo(Graphics2D g2) {
         g2.setColor(Color.DARK_GRAY);
