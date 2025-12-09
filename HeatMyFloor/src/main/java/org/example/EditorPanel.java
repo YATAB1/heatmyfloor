@@ -487,8 +487,11 @@ public class EditorPanel extends JPanel {
     public int getElementSelectionneIndex() { return elementSelectionneIndex; }
     public int getMeubleSelectionneIndex()  { return meubleSelectionneIndex; }
 
+    // TODO: Gérer la modification des pièces irrégulières dans cette méthode
+    // Actuellement, cette méthode ne fonctionne que pour les pièces rectangulaires.
     public void setPieceDimensionsPouces(double largeur, double longueur) {
         if (largeur <= 0 || longueur <= 0 || controleur == null) return;
+        // TODO: Vérifier si la pièce est irrégulière et utiliser une méthode appropriée
         controleur.definirPiece(longueur, largeur);
         org.example.domain.vue.IVuePiece vuePiece = controleur.getPiece();
         if (vuePiece != null) {

@@ -71,7 +71,13 @@ public class Piece {
     }
 
     // Redimensionner prete pour le tp4
+    // TODO: Ajouter une méthode pour modifier les pièces irrégulières (modifier les sommets)
+    // Cette méthode ne fonctionne que pour les pièces rectangulaires.
     public void redimensionner(double nouvelleLongueur, double nouvelleLargeur) {
+        if (forme != FormePiece.RECTANGULAIRE) {
+            throw new UnsupportedOperationException("redimensionner() n'est supporté que pour les pièces rectangulaires. " +
+                    "Pour modifier une pièce irrégulière, utilisez une méthode dédiée (à implémenter).");
+        }
         sommets.clear();
         sommets.add(new Point(0, 0));
         sommets.add(new Point(nouvelleLongueur, 0));

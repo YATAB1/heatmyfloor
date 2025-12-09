@@ -732,6 +732,11 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             return;
         }
 
+        // TODO: Gérer la modification des pièces irrégulières
+        // Actuellement, cette méthode ne fonctionne que pour les pièces rectangulaires.
+        // Pour les pièces irrégulières, il faudrait permettre de modifier les sommets
+        // (ajouter, supprimer, déplacer) via une interface similaire à la création.
+
         try {
             double largeur = Double.parseDouble(
                     txtPieceLargeur.getText().trim().replace(',', '.'));
