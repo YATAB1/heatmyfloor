@@ -35,6 +35,10 @@ public class App {
     private static ControleurHeatMyFloor controleur;
     private static File fichierCourant;
 
+    private static ButtonGroup toolsGroup;
+    private static JToggleButton drawButton;
+
+
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(App::startup);
@@ -236,9 +240,10 @@ public class App {
 
         toolbar.add(Box.createHorizontalStrut(10));
 
-        ButtonGroup toolsGroup = new ButtonGroup();
-
-        JToggleButton drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
+        //ButtonGroup toolsGroup = new ButtonGroup();
+        toolsGroup = new ButtonGroup();
+        //JToggleButton drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
+        drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
         drawButton.addActionListener(e -> handleDrawTool());
         toolsGroup.add(drawButton);
         toolbar.add(drawButton);
@@ -341,8 +346,23 @@ public class App {
     }
 
     private static void handleDrawTool() {
-        if (editorPanel != null) {
+        if (editorPanel == null || drawButton == null) return;
+
+        // Si on est déjà en mode "draw" → on sort du mode dessin
+        if ("draw".equals(editorPanel.getOutilActif())) {
+            editorPanel.setOutilActif(null);
+            editorPanel.setCursor(Cursor.getDefaultCursor());
+
+            if (toolsGroup != null) {
+                toolsGroup.clearSelection();   // aucun bouton sélectionné
+            } else {
+                drawButton.setSelected(false);
+            }
+        } else {
+            // Sinon, on entre en mode dessin
             editorPanel.setOutilActif("draw");
+            editorPanel.setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+            drawButton.setSelected(true);
         }
     }
 
