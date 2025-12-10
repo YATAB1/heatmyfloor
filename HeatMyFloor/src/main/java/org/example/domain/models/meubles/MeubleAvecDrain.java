@@ -42,6 +42,14 @@ public abstract class MeubleAvecDrain extends Meuble {
         return new Drain(drains.get(index));
     }
 
+    public void changerDiametreDrainParIndex(int indexDrain, double diametrePouces) {
+        if (indexDrain < 0 || indexDrain >= drains.size()) {
+            throw new IllegalArgumentException("Index de drain invalide");
+        }
+        drains.get(indexDrain).setDiametrePouces(diametrePouces);
+    }
+
+
     @Override
     public boolean aDesDrains() {
         return !drains.isEmpty();

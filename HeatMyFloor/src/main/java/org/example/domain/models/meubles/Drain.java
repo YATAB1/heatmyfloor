@@ -8,14 +8,18 @@ public class Drain {
     private double x;
     private double y;
 
-    /**
-     * Constructeur principal.
-     * @param x coordonnée x en pouces
-     * @param y coordonnée y en pouces
-     */
+    private double diametrePouces;
+
+    public Drain(double x, double y, double diametrePouces) {
+        this.x = x;
+        this.y = y;
+        this.diametrePouces = diametrePouces;
+    }
+
     public Drain(double x, double y) {
         this.x = x;
         this.y = y;
+        this.diametrePouces = 5.0;
     }
 
     /**
@@ -26,6 +30,8 @@ public class Drain {
     public Drain(Drain autre) {
         this.x = autre.x;
         this.y = autre.y;
+        this.diametrePouces = autre.diametrePouces;
+
     }
 
     public double getX() {
@@ -44,19 +50,15 @@ public class Drain {
         this.y = y;
     }
 
-    /**
-     * Vérifie si un point est contenu dans le rayon du drain.
-     * Utilisé pour la sélection avec la souris.
-     * @param px coordonnée x du point à tester
-     * @param py coordonnée y du point à tester
-     * @param rayon rayon de sélection en pouces (ex: 0.5 pour un drain de 1 pouce de diamètre)
-     * @return true si le point est dans le rayon du drain
-     */
-    public boolean contientPoint(double px, double py, double rayon) {
+
+    public boolean contientPoint(double px, double py, double rayonSelection) {
         double dx = px - x;
         double dy = py - y;
         double distance = Math.sqrt(dx * dx + dy * dy);
-        return distance <= rayon;
+
+        double rayonDrain = diametrePouces / 2.0;
+        double rayonTotal = Math.max(rayonDrain, rayonSelection);
+        return distance <= rayonTotal;
     }
 
     /**
@@ -80,9 +82,21 @@ public class Drain {
         return distanceA(autre.x, autre.y);
     }
 
+    public double getDiametrePouces() {
+        return diametrePouces;
+    }
+
+    public void setDiametrePouces(double diametrePouces) {
+        if (diametrePouces <= 0) {
+            throw new IllegalArgumentException("Le diamètre du drain doit être > 0");
+        }
+        this.diametrePouces = diametrePouces;
+    }
+
     @Override
     public String toString() {
-        return "Drain(" + x + ", " + y + ")";
+        return "Drain(" + x + ", " + y + ", diam=" + diametrePouces + "\")";
     }
+
 }
 
