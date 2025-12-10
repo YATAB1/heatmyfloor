@@ -1,0 +1,77 @@
+package org.example; // adapte au même package que tes autres panels
+
+import org.example.domain.controleur.ControleurHeatMyFloor;
+import javax.swing.*;
+import java.awt.*;
+
+public class FilPanel extends JPanel {
+
+    private final JSpinner spinPasMembrane;
+    private final JSpinner spinLongueurFil;
+    private final JSpinner spinDistanceEntreFils;
+
+    private final ControleurHeatMyFloor controleur;
+    private final EditorPanel editorPanel;
+    private final JLabel filInfoLabel;
+
+    public FilPanel(ControleurHeatMyFloor controleur,
+                    EditorPanel editorPanel,
+                    JLabel filInfoLabel) {
+        this.controleur = controleur;
+        this.editorPanel = editorPanel;
+        this.filInfoLabel = filInfoLabel;
+
+        setLayout(new FlowLayout(FlowLayout.LEFT));
+        setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
+        setOpaque(false); // laisse la couleur de la statusBar
+        // Hauteur fixe "barre"
+        setPreferredSize(new Dimension(0, 30));
+        add(new JLabel("Fil chauffant :"));
+
+        // Pas de la membrane (en pouces)
+        add(new JLabel("Pas (po):"));
+        spinPasMembrane = new JSpinner(new SpinnerNumberModel(2, 1, 24, 1));
+        add(spinPasMembrane);
+
+        // Longueur du fil (en pieds)
+        add(new JLabel("Longueur (pi):"));
+        spinLongueurFil = new JSpinner(new SpinnerNumberModel(80, 10, 1000, 10));
+        add(spinLongueurFil);
+
+        // Distance minimale entre fils (en pouces)
+        add(new JLabel("Dist. min (po):"));
+        spinDistanceEntreFils = new JSpinner(new SpinnerNumberModel(3, 1, 24, 1));
+        add(spinDistanceEntreFils);
+
+        JButton btnInit = new JButton("Initialiser / recalculer");
+        btnInit.addActionListener(e -> handleInit());
+        add(btnInit);
+
+        // Par défaut : caché, visible seulement en mode Fil
+        setVisible(false);
+    }
+
+    private void handleInit() {
+        double pas = ((Number) spinPasMembrane.getValue()).doubleValue();
+        double longueur = ((Number) spinLongueurFil.getValue()).doubleValue();
+        double distMin = ((Number) spinDistanceEntreFils.getValue()).doubleValue();
+
+        controleur.initialiserFil(pas, longueur, distMin);
+
+        // 🔒 Sécurité si jamais on a passé null
+        if (filInfoLabel != null) {
+            filInfoLabel.setText(String.format(
+                    "Fil: pas=%.0f po, longueur=%.0f pi, dist min=%.0f po",
+                    pas, longueur, distMin
+            ));
+        }
+
+        if (editorPanel != null) {
+            editorPanel.repaint();
+        }
+    }
+
+    public void showPanel(boolean visible) {
+        setVisible(visible);
+    }
+}

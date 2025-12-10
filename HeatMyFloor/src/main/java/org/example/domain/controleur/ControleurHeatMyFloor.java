@@ -29,6 +29,8 @@ public class ControleurHeatMyFloor {
 
     private Projet projet;
     private Fil filActuel;
+    private Grille grille;
+
     public ControleurHeatMyFloor() {
         this.projet = new Projet(new Piece(144, 96));
         genererGrille();
@@ -617,6 +619,7 @@ public class ControleurHeatMyFloor {
             filActuel = new Fil(chemin);   // on accepte 1, 2, 3... nœuds
         }
     }
+
     public boolean etendreFil(NoeudGrille nouveauNoeud) {
         if (nouveauNoeud == null) return false;
 
@@ -669,11 +672,19 @@ public class ControleurHeatMyFloor {
     public void supprimerFil() {
         filActuel = null;
     }
+//    public void supprimerFil() {
+//        if (modele != null) {
+//            modele.supprimerFil();
+//        }
+//    }
 
     /** Y a-t-il un fil dans le projet ? */
     public boolean aUnFil() {
         return filActuel != null && !filActuel.getChemin().isEmpty();
     }
+//    public boolean aUnFil() {
+//        return modele != null && modele.aUnFil();
+//    }
 
     /** Segments du fil, pratique pour l’affichage dans l’EditorPanel. */
     public java.util.List<SegmentFil> getSegmentsFil() {
@@ -691,22 +702,24 @@ public class ControleurHeatMyFloor {
         return java.util.Collections.unmodifiableList(segments);
     }
 
-    private Grille grille;
-
     public void genererGrille() {
-        Piece p = requirePiece();
+        // version par défaut utilisée dans le constructeur
+        genererGrille(3.0);
+    }
 
+    public void genererGrille(double pasPouce) {
+        Piece p = requirePiece();
         // pas = 3 pouces entre intersections (tu peux changer)
         double pas = 3.0;
-
         Membrane membrane = new Membrane(
                 pas,   // espacement entre points
                 0,     // origine X
                 0      // origine Y
         );
-
         this.grille = new Grille(membrane, p.getLongueur(), p.getLargeur());
     }
+
+
     public Grille getGrille() { return grille; }
 
 
@@ -803,5 +816,26 @@ public class ControleurHeatMyFloor {
         return px >= Math.min(ax, bx) && px <= Math.max(ax, bx) &&
                 py >= Math.min(ay, by) && py <= Math.max(ay, by);
     }
+
+
+
+    public void initialiserFil(double pasPouces,
+                               double longueurFilPieds,
+                               double distMinEntreFilsPouces) {
+
+        // 1) On s'assure qu'il y a bien une pièce
+        requirePiece(); // lève une exception si aucune pièce
+
+        // 2) On régénère la grille avec le pas choisi
+        genererGrille(pasPouces);
+
+        // 3) On réinitialise le fil actuel (on repart à zéro)
+        filActuel = null;
+
+        // 4) Pour l'instant on ne fait rien avec longueurFilPieds et distMinEntreFilsPouces.
+        //    On les utilisera plus tard pour les contraintes de chemin.
+    }
+
+
 
 }

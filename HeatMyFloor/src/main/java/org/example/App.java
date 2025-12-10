@@ -38,6 +38,9 @@ public class App {
     private static ButtonGroup toolsGroup;
     private static JToggleButton drawButton;
 
+    private static FilPanel filPanel;
+
+
 
 
     public static void main(String[] args) {
@@ -62,26 +65,40 @@ public class App {
         JToolBar toolbar = createToolBar();
         contentPanel.add(toolbar, BorderLayout.NORTH);
 
-        // === Barre de statut (coordonnées souris) ===
-        JLabel coordLabel = new JLabel("x: -, y: -");
-        coordLabel.setBorder(new EmptyBorder(2, 8, 2, 8));
-
-        JPanel statusBar = new JPanel(new BorderLayout());
-        statusBar.add(coordLabel, BorderLayout.WEST);
-
-        contentPanel.add(statusBar, BorderLayout.SOUTH);
-
         // === Contrôleur de domaine ===
         controleur = new ControleurHeatMyFloor();
-
-        // Service de sélection (une seule instance)
         SelectionService selectionService = new SelectionService();
-
         gestionnaireAnnulation = new GestionnaireAnnulation();
-
 
         // Panneau d'édition (centre)
         editorPanel = new EditorPanel(controleur, selectionService, gestionnaireAnnulation);
+
+        // === Barre de statut (coordonnées souris) ===
+        JLabel coordLabel = new JLabel("x: -, y: -");
+        coordLabel.setBorder(new EmptyBorder(2, 6, 2, 6));   // un peu de marge interne
+        JPanel coordPanel = new JPanel(new BorderLayout());
+        coordPanel.add(coordLabel, BorderLayout.CENTER);
+        coordPanel.setBorder(BorderFactory.createLineBorder(new Color(180, 180, 180)));
+        coordPanel.setOpaque(true);
+        coordPanel.setBackground(Color.GRAY);
+
+        JPanel statusBar = new JPanel(new BorderLayout());
+        statusBar.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(200, 200, 200))); // petite ligne grise en haut
+        statusBar.add(coordLabel, BorderLayout.WEST);
+
+
+        // === Label d'info pour le fil (en haut du mainPanel) ===
+        filInfoLabel = new JLabel("Aucun fil défini");
+        filInfoLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+        // === Fil Panel ===
+        filPanel = new FilPanel(controleur, editorPanel, filInfoLabel);
+        statusBar.add(filPanel, BorderLayout.CENTER);
+        statusBar.add(filInfoLabel, BorderLayout.EAST);
+
+
+        contentPanel.add(statusBar, BorderLayout.SOUTH);
+
         editorPanel.setCoordLabel(coordLabel);
 
         // Panneau d'outils (gauche)
@@ -91,11 +108,7 @@ public class App {
         SidePropertiesPanel sidePropertiesPanel = new SidePropertiesPanel(selectionService, controleur,editorPanel,gestionnaireAnnulation);
 
         JPanel mainPanel = new JPanel(new BorderLayout());
-
-
-        filInfoLabel = new JLabel("Aucun fil défini");
-        filInfoLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
-        mainPanel.add(filInfoLabel, BorderLayout.NORTH);
+        //mainPanel.add(filInfoLabel, BorderLayout.NORTH);
         mainPanel.add(toolPanel, BorderLayout.WEST);
         mainPanel.add(editorPanel, BorderLayout.CENTER);
         mainPanel.add(sidePropertiesPanel, BorderLayout.EAST);
@@ -266,39 +279,19 @@ public class App {
         toolbar.addSeparator();
         toolbar.add(Box.createHorizontalStrut(10));
 
-        JToggleButton bufferZoneButton = createToggleToolButton("buffer_zone.png", "Zone tampon");
-        bufferZoneButton.addActionListener(e -> handleBufferZone());
-        toolsGroup.add(bufferZoneButton);
-        toolbar.add(bufferZoneButton);
+//        JToggleButton bufferZoneButton = createToggleToolButton("buffer_zone.png", "Zone tampon");
+//        bufferZoneButton.addActionListener(e -> handleBufferZone());
+//        toolsGroup.add(bufferZoneButton);
+//        toolbar.add(bufferZoneButton);
+//
+//        toolbar.add(Box.createHorizontalStrut(5));
+//
+//        JToggleButton deadZoneButton = createToggleToolButton("dead_zone.png", "Zone interdite");
+//        deadZoneButton.addActionListener(e -> handleForbiddenZone());
+//        toolsGroup.add(deadZoneButton);
+//        toolbar.add(deadZoneButton);
 
-        toolbar.add(Box.createHorizontalStrut(5));
 
-        JToggleButton deadZoneButton = createToggleToolButton("dead_zone.png", "Zone interdite");
-        deadZoneButton.addActionListener(e -> handleForbiddenZone());
-        toolsGroup.add(deadZoneButton);
-        toolbar.add(deadZoneButton);
-
-        // --- Séparateur avant le menu "Fil" ---
-        toolbar.add(Box.createHorizontalStrut(15));
-        toolbar.addSeparator();
-        toolbar.add(Box.createHorizontalStrut(10));
-
-        // Bouton "Fil" façon onglet Word
-        JButton filButton = new JButton("Fil");
-        filButton.setFocusPainted(false);
-        filButton.setPreferredSize(new Dimension(80, 35));
-        filButton.setFont(new Font("Arial", Font.BOLD, 12));
-        filButton.setToolTipText("Options du fil chauffant");
-
-        // Petit menu qui s'ouvre sous le bouton
-        JPopupMenu filMenu = createFilMenu();
-
-        filButton.addActionListener(e -> {
-            Component c = (Component) e.getSource();
-            filMenu.show(c, 0, c.getHeight());
-        });
-
-        toolbar.add(filButton);
 
         toolbar.add(Box.createHorizontalGlue());
         return toolbar;
@@ -346,25 +339,36 @@ public class App {
     }
 
     private static void handleDrawTool() {
-        if (editorPanel == null || drawButton == null) return;
+        if (editorPanel == null) return;
 
-        // Si on est déjà en mode "draw" → on sort du mode dessin
-        if ("draw".equals(editorPanel.getOutilActif())) {
-            editorPanel.setOutilActif(null);
-            editorPanel.setCursor(Cursor.getDefaultCursor());
+        if (EditorPanel.OUTIL_FIL.equals(editorPanel.getOutilActif())) {
+            // 2ᵉ clic → on désactive le fil
+            editorPanel.setOutilActif("");
+            toolsGroup.clearSelection();
 
-            if (toolsGroup != null) {
-                toolsGroup.clearSelection();   // aucun bouton sélectionné
-            } else {
-                drawButton.setSelected(false);
+            if (filPanel != null) {
+                filPanel.showPanel(false);
+                filPanel.getParent().revalidate();
+                filPanel.getParent().repaint();
             }
         } else {
-            // Sinon, on entre en mode dessin
-            editorPanel.setOutilActif("draw");
-            editorPanel.setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-            drawButton.setSelected(true);
+            // 1er clic → on active le fil
+            editorPanel.setOutilActif(EditorPanel.OUTIL_FIL);
+
+            if (filPanel != null) {
+                filPanel.showPanel(true);
+                filPanel.getParent().revalidate();
+                filPanel.getParent().repaint();
+            }
         }
     }
+
+//    private static void handleDrawTool() {
+//        if (editorPanel != null) {
+//            editorPanel.setOutilActif(EditorPanel.OUTIL_FIL);
+//        }
+//    }
+
 
     private static void handleMoveTool() {
         if (editorPanel != null) {
@@ -642,59 +646,5 @@ public class App {
                 );
         }
     }
-    // Menu qui apparaît quand on clique sur le bouton "Fil"
-    private static JPopupMenu createFilMenu() {
-        JPopupMenu menu = new JPopupMenu();
 
-        // 1) Infos du fil (pour l'instant, simple popup)
-        JMenuItem infoItem = new JMenuItem("Infos du fil");
-        infoItem.addActionListener(e -> {
-            if (controleur != null && controleur.aUnFil()) {
-                double longueur = controleur.getFil().getLongueurTotalePouces();
-                JOptionPane.showMessageDialog(
-                        null,
-                        String.format("Longueur du fil : %.2f pouces", longueur),
-                        "Fil chauffant",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
-            } else {
-                JOptionPane.showMessageDialog(
-                        null,
-                        "Aucun fil n'est défini pour l'instant.",
-                        "Fil chauffant",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
-            }
-        });
-        menu.add(infoItem);
-
-        // 2) Supprimer le fil
-        JMenuItem deleteItem = new JMenuItem("Supprimer le fil");
-        deleteItem.addActionListener(e -> {
-            if (controleur != null) {
-                controleur.supprimerFil();
-            }
-            if (editorPanel != null) {
-                editorPanel.repaint();
-            }
-        });
-        menu.add(deleteItem);
-        // 3) Générer un fil de TEST (ligne simple pour démo)
-        JMenuItem testItem = new JMenuItem("Générer un fil de test");
-        testItem.addActionListener(e -> {
-
-            if (editorPanel != null) {
-                editorPanel.repaint();
-            }
-            if (filInfoLabel != null && controleur != null && controleur.aUnFil()) {
-                double longueur = controleur.getFil().getLongueurTotalePouces();
-                filInfoLabel.setText(
-                        String.format("Fil TEST : %.2f pouces de longueur", longueur)
-                );
-            }
-        });
-        menu.add(testItem);
-
-        return menu;
-    }
 }

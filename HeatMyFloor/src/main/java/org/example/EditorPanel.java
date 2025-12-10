@@ -1,8 +1,7 @@
 package org.example;
 
 import org.example.domain.models.fil.Fil;
-import org.example.domain.models.grille.Grille;
-import org.example.domain.models.grille.NoeudGrille;
+import org.example.domain.models.grille.*;
 import org.example.domain.services.*;
 import org.example.domain.vue.IVuePiece;
 import org.example.domain.controleur.ControleurHeatMyFloor;
@@ -108,6 +107,8 @@ public class EditorPanel extends JPanel {
     /* ======================= Outil & Undo drag ======================= */
     /** Nom de l'outil actif : "move", "delete", "draw", etc. */
     private String outilActif = "move";
+    // Constante pour l'outil FIL (pas besoin de créer un nouveau fichier)
+    public static final String OUTIL_FIL = "OUTIL_FIL";
     /** Position de départ du drag de meuble pour Undo/Redo. */
     private double dragStartX;
     private double dragStartY;
@@ -151,10 +152,12 @@ public class EditorPanel extends JPanel {
     }
 
     /* ======================= Constructeurs ======================= */
+
     /**
      * Constructeur simplifié (utilisé si on n’a que le SelectionService).
      */
     public EditorPanel(SelectionService selectionService) { this(null,null,null); }
+
     /**
      * Constructeur principal.
      * - installe le contrôleur, services, gestionnaire d’annulation
@@ -166,7 +169,7 @@ public class EditorPanel extends JPanel {
         this.controleur = controleur;
         this.selectionService = selectionService1;
         this.gestionnaireAnnulation = gestionnaireAnnulation;
-        setBackground(new Color(250, 247, 200));
+        setBackground(new Color(250, 247, 247));
         // Récupère les dimensions de la pièce depuis le contrôleur si dispo
         if (controleur != null) {
             org.example.domain.vue.IVuePiece vuePiece = controleur.getPiece();
@@ -192,6 +195,7 @@ public class EditorPanel extends JPanel {
         /* ---------- Gestion des clics souris (sélection / drag / pan / fil) ---------- */
         addMouseListener(new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
+                boolean clicSurObjet = false;   // <--- AJOUT
                 if (SwingUtilities.isRightMouseButton(e)) {
                     enModePan = true;
                     lastPanX = e.getX();
@@ -200,6 +204,38 @@ public class EditorPanel extends JPanel {
                 else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
                     double xPouces = screenToWorldX(e.getX());
                     double yPouces = screenToWorldY(e.getY());
+                    // 0) Tentative de sélection du fil (si on n'est PAS en mode "draw")
+                    if (!"draw".equals(outilActif) && controleur.aUnFil()) {
+                        java.util.List<SegmentFil> segmentsFil = controleur.getSegmentsFil();
+
+                        double ppi = pixelsParPouce();
+                        int sx = e.getX();
+                        int sy = e.getY();
+                        double tolerancePx = 5.0; // distance max pour "toucher" le fil
+
+                        for (SegmentFil seg : segmentsFil) {
+                            double x1Pouces = seg.getDepart().getXPouces();
+                            double y1Pouces = seg.getDepart().getYPouces();
+                            double x2Pouces = seg.getArrivee().getXPouces();
+                            double y2Pouces = seg.getArrivee().getYPouces();
+
+                            int x1 = (int) Math.round(viewOffsetX + x1Pouces * ppi);
+                            int y1 = (int) Math.round(viewOffsetY + y1Pouces * ppi);
+                            int x2 = (int) Math.round(viewOffsetX + x2Pouces * ppi);
+                            int y2 = (int) Math.round(viewOffsetY + y2Pouces * ppi);
+
+                            double dist = distancePointSegment(sx, sy, x1, y1, x2, y2);
+                            if (dist <= tolerancePx) {
+                                // On a cliqué sur le fil
+                                clicSurObjet = true;
+                                if (selectionService != null) {
+                                    selectionService.setSelectionCourante(controleur.getFil());
+                                }
+                                repaint();
+                                return; // on ne va PAS tester drains / meubles après
+                            }
+                        }
+                    }
 
                     // 1) Priorité aux drains (petite zone autour)
                     ControleurHeatMyFloor.ResultatRechercheDrain resultatDrain =
@@ -320,6 +356,19 @@ public class EditorPanel extends JPanel {
 
                                 Rectangle rectPiece = pieceRectPixels();
                                 if (rectPiece.contains(e.getPoint())) {
+
+                                    // *** NOUVEAU : en mode gomme → supprimer le fil s'il existe ***
+                                    if ("delete".equals(outilActif) && controleur != null && controleur.aUnFil()) {
+                                        controleur.supprimerFil();
+
+                                        // optionnel : on nettoie la sélection
+                                        if (selectionService != null) {
+                                            selectionService.clearSelection();
+                                        }
+
+                                        repaint();
+                                        return; // on arrête ici, on ne change pas la sélection de la pièce
+                                    }
                                     if (selectionService != null && controleur != null) {
                                         IVuePiece vuePiece = controleur.getPiece();
                                         selectionService.setSelectionCourante(vuePiece);
@@ -460,25 +509,41 @@ public class EditorPanel extends JPanel {
         });
 
     }
+
     /* ======================= Liaison label coordonnées ======================= */
+
     /** Définit le JLabel qui affichera les coordonnées de la souris. */
     public void setCoordLabel(JLabel coordLabel) {
         this.coordLabel = coordLabel;
     }
 
     /* ======================= API publique (appelée par ToolPanel / App) ======================= */
+
     /** Change le mode courant (affiché en overlay). */
-    public void setMode(String mode) { this.currentMode = mode; repaint(); }
+//    public void setMode(String mode) {
+//        this.currentMode = mode;
+//        repaint();
+//    }
+    public void setMode(String nouveauMode) {
+        this.mode = nouveauMode;
+        repaint();
+    }
+
     /** Largeur de la pièce en pouces. */
     public double getPieceLargeurPouces()  { return pieceLargeurPouces; }
+
     /** Longueur de la pièce en pouces. */
     public double getPieceLongueurPouces() { return pieceLongueurPouces; }
+
     /** Retourne le contrôleur. */
     public ControleurHeatMyFloor getControleur() { return controleur; }
+
     /** Index de l’élément chauffant sélectionné. */
     public int getElementSelectionneIndex() { return elementSelectionneIndex; }
+
     /** Index du meuble sélectionné. */
     public int getMeubleSelectionneIndex()  { return meubleSelectionneIndex; }
+
     /**
      * Modifie les dimensions de la pièce (en pouces).
      * Met à jour la pièce dans le contrôleur + sélection + zoom.
@@ -498,6 +563,7 @@ public class EditorPanel extends JPanel {
         repaint();
         SwingUtilities.invokeLater(this::centrerVue);
     }
+
     /**
      * Modifie les dimensions de la pièce, exprimées en pieds.
      * Conversion en pouces et réutilisation de setPieceDimensionsPouces.
@@ -507,6 +573,7 @@ public class EditorPanel extends JPanel {
         double largeurPouces  = largeurPieds  * 12.0;
         setPieceDimensionsPouces(largeurPouces, longueurPouces);
     }
+
     /**
      * Crée une nouvelle pièce rectangulaire (en pieds) :
      * - supprime tous les éléments chauffants
@@ -533,6 +600,7 @@ public class EditorPanel extends JPanel {
         // 3) Redéfinir la pièce avec les nouvelles dimensions (en pieds)
         setPieceDimensionsPieds(longueurFt, largeurFt);
     }
+
     /**
      * Ajoute un meuble de type donné au centre de la pièce
      * et enregistre la commande dans l’historique Undo/Redo.
@@ -552,19 +620,42 @@ public class EditorPanel extends JPanel {
 
         repaint();
     }
+
     /** Définit l’outil actif (move/delete/draw, etc.). */
+//    public void setOutilActif(String outil) {
+//        this.outilActif = outil;
+//        if ("draw".equals(outilActif)) {
+//            setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+//        } else {
+//            setCursor(Cursor.getDefaultCursor());
+//        }
+//    }
+//    public void setOutilActif(String outil) {
+//        this.outilActif = outil;
+//        switch (outil) {
+//            case OUTIL_FIL:
+//            case "draw":
+//            case "move":
+//            case "delete":
+//            case "buffer":
+//            case "forbidden":
+//            default:
+//                // Retour au curseur normal
+//                setCursor(Cursor.getDefaultCursor());
+//        }
+//
+//        repaint(); // Très important pour redessiner immédiatement si nécessaire
+//    }
     public void setOutilActif(String outil) {
         this.outilActif = outil;
-        if ("draw".equals(outilActif)) {
-            setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-        } else {
-            setCursor(Cursor.getDefaultCursor());
-        }
+        repaint();  // pour redessiner si on veut montrer quelque chose à l'écran
     }
+
 
     public String getOutilActif() {
         return outilActif;
     }
+
     /**
      * Centre la vue sur la pièce selon la taille actuelle du panel et le zoom.
      */
@@ -583,10 +674,12 @@ public class EditorPanel extends JPanel {
 
         repaint();
     }
+
     /** Force un repaint explicite. */
     public void refresh() { repaint(); }
 
     /* ======================= Rendu principal ======================= */
+
     /**
      * Méthode de rendu principale :
      * - pièce
@@ -610,6 +703,10 @@ public class EditorPanel extends JPanel {
         drawDrains(g2);               // 5) drains
         drawInfo(g2);
         drawFil(g2);   // dessiner le fil AVANT de dispose()
+        if ("Édition".equals(mode) && OUTIL_FIL.equals(outilActif)) {
+            dessinerAireMembrane(g2);
+            dessinerIntersectionsMembrane(g2);
+        }
         g2.dispose();
 
     }
@@ -793,7 +890,8 @@ public class EditorPanel extends JPanel {
     private void drawInfo(Graphics2D g2) {
         g2.setColor(Color.DARK_GRAY);
         g2.setFont(new Font("Arial", Font.PLAIN, 12));
-        g2.drawString("Mode: " + currentMode, 10, 20);
+        //g2.drawString("Mode: " + currentMode, 10, 20);
+        g2.drawString(getTexteMode(), 10, 20);
         g2.drawString("Zoom: " + String.format("%.0f%%", zoomLevel * 100), 10, 40);
         g2.drawString("Ctrl + Molette pour zoomer | Clic droit = panning", 10, 60);
     }
@@ -809,8 +907,8 @@ public class EditorPanel extends JPanel {
             int sx = (int) Math.round(viewOffsetX + filDepartXPouces * ppi);
             int sy = (int) Math.round(viewOffsetY + filDepartYPouces * ppi);
 
-            g2.setColor(Color.RED);
-            int r = 8; // diamètre en pixels
+            g2.setColor(Color.BLACK);
+            int r = 8;
             g2.fillOval(sx - r / 2, sy - r / 2, r, r);
         }
 
@@ -819,8 +917,19 @@ public class EditorPanel extends JPanel {
             java.util.List<SegmentFil> segments = controleur.getSegmentsFil();
             if (segments != null && !segments.isEmpty()) {
 
-                g2.setColor(Color.RED);
-                g2.setStroke(new BasicStroke(2.0f));
+                //  Fil sélectionné ?
+                boolean filSelectionne = (selectionService != null
+                        && selectionService.getSelectionCourante() instanceof Fil);
+
+                if (filSelectionne) {
+                    // Fil sélectionné :
+                    g2.setColor(Color.RED);
+                    g2.setStroke(new BasicStroke(3.0f));
+                } else {
+                    // Fil non sélectionné :
+                    g2.setColor(Color.BLACK);
+                    g2.setStroke(new BasicStroke(2.0f));
+                }
 
                 for (SegmentFil seg : segments) {
                     double x1Pouces = seg.getDepart().getXPouces();
@@ -843,13 +952,73 @@ public class EditorPanel extends JPanel {
     }
 
 
+//    private void drawFil(Graphics2D g2) {
+//        Color oldColor = g2.getColor();
+//        Stroke oldStroke = g2.getStroke();
+//
+//        double ppi = pixelsParPouce();
+//
+//        // 1) Petit rond au point de départ, si défini
+//        if (filDepartXPouces != null && filDepartYPouces != null) {
+//            int sx = (int) Math.round(viewOffsetX + filDepartXPouces * ppi);
+//            int sy = (int) Math.round(viewOffsetY + filDepartYPouces * ppi);
+//
+//            g2.setColor(Color.RED);
+//            int r = 8; // diamètre en pixels
+//            g2.fillOval(sx - r / 2, sy - r / 2, r, r);
+//        }
+//
+//        // 2) Dessin du fil généré (si un Fil existe dans le contrôleur)
+//        if (controleur != null && controleur.aUnFil()) {
+//            java.util.List<SegmentFil> segments = controleur.getSegmentsFil();
+//            if (segments != null && !segments.isEmpty()) {
+//
+//                g2.setColor(Color.RED);
+//                g2.setStroke(new BasicStroke(2.0f));
+//
+//                for (SegmentFil seg : segments) {
+//                    double x1Pouces = seg.getDepart().getXPouces();
+//                    double y1Pouces = seg.getDepart().getYPouces();
+//                    double x2Pouces = seg.getFin().getXPouces();
+//                    double y2Pouces = seg.getFin().getYPouces();
+//
+//                    int x1 = (int) Math.round(viewOffsetX + x1Pouces * ppi);
+//                    int y1 = (int) Math.round(viewOffsetY + y1Pouces * ppi);
+//                    int x2 = (int) Math.round(viewOffsetX + x2Pouces * ppi);
+//                    int y2 = (int) Math.round(viewOffsetY + y2Pouces * ppi);
+//
+//                    g2.drawLine(x1, y1, x2, y2);
+//                }
+//            }
+//        }
+//
+//        g2.setColor(oldColor);
+//        g2.setStroke(oldStroke);
+//    }
+
+
     /* ======================= Helpers géométriques & coord ======================= */
+
     /** Nombre de pixels par pouce en fonction du zoom. */
     private double pixelsParPouce() { return zoomLevel * GRID_SIZE_PX / POUCES_PAR_CASE; }
+
     /** Conversion coord écran X → monde (pouces). */
     private double screenToWorldX(int sx) { return (sx - viewOffsetX) / pixelsParPouce(); }
+
     /** Conversion coord écran Y → monde (pouces). */
     private double screenToWorldY(int sy) { return (sy - viewOffsetY) / pixelsParPouce(); }
+
+    /** Conversion coord monde (pouces) → écran X (pixels). */
+    private int worldToScreenX(double xPouces) {
+        return (int) Math.round(xPouces * pixelsParPouce() + viewOffsetX);
+    }
+
+    /** Conversion coord monde (pouces) → écran Y (pixels). */
+    private int worldToScreenY(double yPouces) {
+        return (int) Math.round(yPouces * pixelsParPouce() + viewOffsetY);
+    }
+
+
     /** Met à jour le label de coordonnées en fonction de la position de la souris. */
     private void updateCoordLabel(int sx, int sy) {
         if (coordLabel == null) return;
@@ -859,16 +1028,19 @@ public class EditorPanel extends JPanel {
 
         coordLabel.setText(String.format("x = %.1f\",  y = %.1f\"", xPouces, yPouces));
     }
+
     /** Rectangle de la pièce en pixels sur le panel. */
     private Rectangle pieceRectPixels() {
         int w = (int) Math.round(pieceLongueurPouces * pixelsParPouce());
         int h = (int) Math.round(pieceLargeurPouces  * pixelsParPouce());
         return new Rectangle(viewOffsetX, viewOffsetY, w, h);
     }
+
     /** Clamp générique. */
     private static double clamp(double v, double min, double max) {
         return Math.max(min, Math.min(max, v));
     }
+
     /**
      * Convertit (x,y) souris → offset le long du mur d’un élément.
      * Hypothèse : pièce rectangulaire alignée aux axes.
@@ -886,9 +1058,11 @@ public class EditorPanel extends JPanel {
                 return clamp(yPouces, 0, pieceLargeurPouces - e.getLongueurMurale());
         }
     }
+
     /**
      * Recentrer la pièce dans la vue (en gardant le zoom courant).
      */
+
     public void recentrerPieceDansVue() {
         int canvasW = getWidth();
         int canvasH = getHeight();
@@ -900,10 +1074,12 @@ public class EditorPanel extends JPanel {
         viewOffsetX = (canvasW - pieceW) / 2;
         viewOffsetY = (canvasH - pieceH) / 2;
     }
+
     /**
      * Calcule un zoom pour que la pièce tienne dans le panel avec une marge,
      * puis recentre la pièce.
      */
+
     private void ajusterZoomPourAfficherPiece() {
         int panelW = getWidth();
         int panelH = getHeight();
@@ -930,6 +1106,7 @@ public class EditorPanel extends JPanel {
 
         recentrerPieceDansVue();
     }
+
     /**
      * Cherche le nœud de grille le plus proche d’un point (en pouces).
      */
@@ -949,7 +1126,35 @@ public class EditorPanel extends JPanel {
         return best;
     }
 
+    // Distance en pixels entre un point (px,py) et le segment (x1,y1)-(x2,y2)
+    private double distancePointSegment(double px, double py, double x1, double y1, double x2, double y2) {
+        double vx = x2 - x1;
+        double vy = y2 - y1;
+        double wx = px - x1;
+        double wy = py - y1;
+
+        double c1 = vx * wx + vy * wy;
+        if (c1 <= 0) {
+            // plus proche de A
+            return Math.hypot(px - x1, py - y1);
+        }
+
+        double c2 = vx * vx + vy * vy;
+        if (c2 <= c1) {
+            // plus proche de B
+            return Math.hypot(px - x2, py - y2);
+        }
+
+        double t = c1 / c2;
+        double projX = x1 + t * vx;
+        double projY = y1 + t * vy;
+
+        return Math.hypot(px - projX, py - projY);
+    }
+
+
     /* ======================= Export (PDF / PNG) ======================= */
+
     /**
      * Exporte l’état actuel du panel en PDF.
      * - dessine la scène dans un BufferedImage
@@ -985,6 +1190,7 @@ public class EditorPanel extends JPanel {
             document.save(file);
         }
     }
+
     /**
      * Exporte l’état actuel du panel en image PNG.
      */
@@ -1009,4 +1215,191 @@ public class EditorPanel extends JPanel {
 
         ImageIO.write(image, "png", file);
     }
+
+
+
+
+    // Mode actuel de l'éditeur : "Édition" ou "Visualisation"
+    private String mode = "Édition";
+
+    private String getTexteMode() {
+        if ("Visualisation".equals(mode)) {
+            return "Mode: Visualisation";
+        }
+
+        // On est en mode Édition, on regarde l’outil actif
+        if (OUTIL_FIL.equals(outilActif)) {
+            return "Mode: Fil";
+        }
+
+        return "Mode: Édition";
+    }
+
+    // true = on affiche la membrane pour le fil
+    private boolean afficherMembraneFil = false;
+
+    public void setAfficherMembraneFil(boolean afficher) {
+        this.afficherMembraneFil = afficher;
+        repaint();
+    }
+    /** Retourne vrai si le point (xPouces,yPouces) est à l'intérieur d'un meuble. */
+    private boolean estSousUnMeuble(double xPouces, double yPouces) {
+        if (controleur == null) return false;
+
+        for (IVueMeuble vm : controleur.listerMeubles()) {
+            double mx = vm.getX();
+            double my = vm.getY();
+            double mw = vm.getLargeur();
+            double mh = vm.getLongueur();
+
+            boolean dedans =
+                    xPouces >= mx && xPouces <= mx + mw &&
+                            yPouces >= my && yPouces <= my + mh;
+            if (dedans) return true;
+        }
+        return false;
+    }
+
+
+    /** Dessine les intersections de la grille (membrane) pour le mode FIL. */
+    private void dessinerMembraneFil(Graphics2D g2) {
+        // Récupérer la grille depuis le contrôleur
+        Grille grille = controleur.getGrille();
+        if (grille == null) {
+            return; // rien à dessiner
+        }
+
+        // Couleur de la membrane (léger orange semi-transparent)
+        g2.setColor(new Color(255, 140, 0, 160));
+
+        for (NoeudGrille n : grille.getNoeuds()) {
+            double xPouces = n.getXPouces();
+            double yPouces = n.getYPouces();
+
+            // Option : ne pas dessiner sous les meubles
+            if (estSousUnMeuble(xPouces, yPouces)) {
+                continue;
+            }
+
+            int sx = worldToScreenX(xPouces);
+            int sy = worldToScreenY(yPouces);
+
+            // Petit carré pour chaque intersection de la membrane
+            g2.fillRect(sx - 1, sy - 1, 2, 2);
+        }
+    }
+
+    private void dessinerMembraneFil(Graphics2D g2, Membrane membrane) {
+        g2.setColor(new Color(255, 140, 0, 160)); // orange léger
+
+        Grille grille = controleur.getGrille();
+        if (grille == null) return;
+
+        for (NoeudGrille n : grille.getNoeuds()) {
+//            if (!n.estValide()) {
+//                continue; // on ne dessine pas les nœuds sous les meubles
+//            }
+
+            int xScreen = worldToScreenX(n.getXPouces());
+            int yScreen = worldToScreenY(n.getYPouces());
+
+            // soit des petits points
+            g2.fillRect(xScreen - 1, yScreen - 1, 2, 2);
+            // soit des petits segments entre voisins (à faire plus tard)
+        }
+    }
+
+    private void dessinerAireMembrane(Graphics2D g2) {
+        if (controleur == null) return;
+
+        IVuePiece p = controleur.getPiece();
+        if (p == null) return;
+
+        // On récupère les dimensions de la pièce en pouces
+        double largeurY = p.getLargeur();   // hauteur
+        double longueurX = p.getLongueur(); // largeur
+
+        // On convertit 0..longueur / 0..largeur en coordonnées écran
+        //  ADAPTE avec tes vraies fonctions de conversion
+        int xMin = worldToScreenX(0.0);
+        int xMax = worldToScreenX(longueurX);
+        int yMax = worldToScreenY(0.0);
+        int yMin = worldToScreenY(largeurY);
+
+        int rectX = Math.min(xMin, xMax);
+        int rectY = Math.min(yMin, yMax);
+        int rectW = Math.abs(xMax - xMin);
+        int rectH = Math.abs(yMax - yMin);
+
+        // 1) Fond membrane : grand rectangle orange transparent
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        Color fondMembrane = new Color(255, 165, 0, 40);   // orange très léger
+        g2.setColor(fondMembrane);
+        g2.fillRect(rectX, rectY, rectW, rectH);
+
+        // 2) On "perce des trous" pour chaque meuble (zones interdites)
+        Color fondPiece = getBackground();   // même couleur que le fond
+        for (IVueMeuble vm : controleur.listerMeubles()) {
+            double mx = vm.getX();
+            double my = vm.getY();
+            double mw = vm.getLargeur();
+            double mh = vm.getLongueur();
+
+            int mx1 = worldToScreenX(mx);
+            int mx2 = worldToScreenX(mx + mw);
+            int my1 = worldToScreenY(my + mh); // selon ton repère Y, adapte si besoin
+            int my2 = worldToScreenY(my);
+
+            int rx = Math.min(mx1, mx2);
+            int ry = Math.min(my1, my2);
+            int rw = Math.abs(mx2 - mx1);
+            int rh = Math.abs(my2 - my1);
+
+            g2.setColor(fondPiece);
+            g2.fillRect(rx, ry, rw, rh);
+
+            //  on dessine un contour orange pour montrer que c’est un trou
+            Stroke oldStrokeMeuble = g2.getStroke();
+            g2.setColor(new Color(255, 140, 0, 220));   // orange bien visible
+            g2.setStroke(new BasicStroke(3f));
+            g2.drawRect(rx, ry, rw, rh);
+            g2.setStroke(oldStrokeMeuble);
+        }
+
+        // 3) Contour bien visible autour de la zone de membrane
+        g2.setColor(new Color(255, 140, 0, 200)); // orange plus vif
+        Stroke old = g2.getStroke();
+        g2.setStroke(new BasicStroke(3f));
+        g2.drawRect(rectX, rectY, rectW, rectH);
+        g2.setStroke(old);
+    }
+
+    /** Dessine les intersections de la membrane comme des points visibles. */
+    private void dessinerIntersectionsMembrane(Graphics2D g2) {
+        if (controleur == null) return;
+        Grille grille = controleur.getGrille();
+        if (grille == null) return;
+
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setColor(new Color(255, 120, 0)); // orange assez vif
+
+        int rayon = 3; // taille du point en pixels
+
+        for (NoeudGrille n : grille.getNoeuds()) {
+            double xPouces = n.getXPouces();
+            double yPouces = n.getYPouces();
+
+            // on évite les points sous les meubles
+            if (estSousUnMeuble(xPouces, yPouces)) {
+                continue;
+            }
+
+            int sx = worldToScreenX(xPouces);
+            int sy = worldToScreenY(yPouces);
+
+            g2.fillOval(sx - rayon / 2, sy - rayon / 2, rayon, rayon);
+        }
+    }
+
+
 }

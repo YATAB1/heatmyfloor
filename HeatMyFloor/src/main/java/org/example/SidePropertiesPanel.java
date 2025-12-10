@@ -1,6 +1,7 @@
 package org.example;
 
 import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.models.fil.Fil;
 import org.example.domain.services.SelectionListener;
 import org.example.domain.services.SelectionService;
 import org.example.domain.vue.IVueMeuble;
@@ -626,6 +627,34 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 revalidate();
                 repaint();
                 return; // *** TRÈS IMPORTANT ***
+            }
+
+            // ====== FIL  ======
+            if (nouvelleSelection instanceof Fil fil) {
+
+                // On masque les panels spécifiques d'abord
+                if (panelMeuble != null) panelMeuble.setVisible(false);
+                if (panelPiece  != null) panelPiece.setVisible(false);
+                if (panelDrain  != null) panelDrain.setVisible(false);
+                // (si plus tard tu as panelFil, tu pourras le mettre visible ici)
+
+                // Titre / type
+                titreSelectionLabel.setText("Sélection : fil chauffant");
+                typeLabel.setText("Type : fil chauffant");
+
+                // Nombre de segments
+                int nbSegments = fil.getSegments().size();
+                posLabel.setText("Segments : " + nbSegments);
+
+                // Longueur totale
+                double longueur = fil.getLongueurTotalePouces();
+                dimLabel.setText(String.format("Longueur totale : %.1f\"", longueur));
+
+                revalidate();
+                repaint();
+
+                majUIEnCours = false;
+                return;
             }
 
             // ====== AUTRES TYPES (non gérés) ======
