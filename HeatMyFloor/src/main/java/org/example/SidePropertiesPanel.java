@@ -34,6 +34,10 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     private JSpinner spMeubleX;
     private JSpinner spMeubleY;
     private JTextField txtMeubleLargeur;
+    // Infos thermostat (affichées dans le panneau Pièce)
+    private JLabel lblThermoPresent;
+    private JTextField txtThermoMur;
+    private JTextField txtThermoOffset;
     private JTextField txtMeubleLongueur;
     private JButton btnAppliquerMeuble;
     private JButton btnSupprimerMeuble;
@@ -295,6 +299,42 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         cp.gridy = rowP;
         cp.gridwidth = 2;
         panelPiece.add(btnAppliquerPiece, cp);
+// ====== INFOS THERMOSTAT (affichées dans Pièce) ======
+        rowP++;
+        cp.gridwidth = 2;
+        cp.gridx = 0;
+        cp.gridy = rowP;
+
+        lblThermoPresent = new JLabel("Thermostat : aucun");
+        lblThermoPresent.setHorizontalAlignment(SwingConstants.CENTER);
+        panelPiece.add(lblThermoPresent, cp);
+
+        rowP++;
+        cp.gridwidth = 1;
+
+// Mur
+        cp.gridx = 0;
+        cp.gridy = rowP;
+        panelPiece.add(new JLabel("Mur :"), cp);
+
+        cp.gridx = 1;
+        txtThermoMur = new JTextField(12);
+        txtThermoMur.setHorizontalAlignment(JTextField.CENTER);
+        txtThermoMur.setEditable(false);
+        panelPiece.add(txtThermoMur, cp);
+
+        rowP++;
+
+// Offset
+        cp.gridx = 0;
+        cp.gridy = rowP;
+        panelPiece.add(new JLabel("Offset mur (\") :"), cp);
+
+        cp.gridx = 1;
+        txtThermoOffset = new JTextField(8);
+        txtThermoOffset.setHorizontalAlignment(JTextField.CENTER);
+        txtThermoOffset.setEditable(false);
+        panelPiece.add(txtThermoOffset, cp);
 
         // =========================================================
         // ================  PANEL DRAIN SÉLECTIONNÉ  ==============
@@ -517,9 +557,75 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
                 txtPieceLargeur.setText(String.format("%.2f", p.getLargeur()));
                 txtPieceLongueur.setText(String.format("%.2f", p.getLongueur()));
+// ---- MAJ thermostat dans le panel pièce ----
+                if (controleur != null && lblThermoPresent != null && txtThermoMur != null && txtThermoOffset != null) {
+                    ControleurHeatMyFloor.ThermostatDTO dto = controleur.getThermostatDTO();
+
+                    if (dto == null) {
+                        lblThermoPresent.setText("Thermostat : aucun");
+                        txtThermoMur.setText("");
+                        txtThermoOffset.setText("");
+                    } else {
+                        lblThermoPresent.setText("Thermostat : présent");
+
+                        String murTxt = switch (dto.indexMur()) {
+                            case 0 -> "Mur haut (0)";
+                            case 1 -> "Mur droit (1)";
+                            case 2 -> "Mur bas (2)";
+                            case 3 -> "Mur gauche (3)";
+                            default -> "Mur " + dto.indexMur();
+                        };
+                        txtThermoMur.setText(murTxt);
+                        txtThermoOffset.setText(String.format("%.2f", dto.distanceDepuisDebut()));
+                    }
+                }
 
                 panelPiece.setVisible(true);
 
+                revalidate();
+                repaint();
+                return;
+            }
+// ====== THERMOSTAT ======
+            if (nouvelleSelection instanceof ControleurHeatMyFloor.ThermostatDTO dto) {
+
+                titreSelectionLabel.setText("Sélection : thermostat");
+                typeLabel.setText("Type : thermostat");
+
+                // on peut afficher la position exacte (optionnel)
+                double[] pos = (controleur != null) ? controleur.getThermostatPositionPouces() : null;
+                if (pos != null) {
+                    posLabel.setText(String.format("Position : x=%.1f\", y=%.1f\"", pos[0], pos[1]));
+                } else {
+                    posLabel.setText("Position : -");
+                }
+
+                dimLabel.setText("Infos thermostat");
+
+                // ✅ on remplit aussi les champs pièce (pratique)
+                if (controleur != null) {
+                    IVuePiece p = controleur.getPiece();
+                    if (p != null) {
+                        txtPieceLargeur.setText(String.format("%.2f", p.getLargeur()));
+                        txtPieceLongueur.setText(String.format("%.2f", p.getLongueur()));
+                    }
+                }
+
+                // ✅ MAJ thermostat dans le panel pièce
+                lblThermoPresent.setText("Thermostat : présent");
+
+                String murTxt = switch (dto.indexMur()) {
+                    case 0 -> "Mur haut (0)";
+                    case 1 -> "Mur droit (1)";
+                    case 2 -> "Mur bas (2)";
+                    case 3 -> "Mur gauche (3)";
+                    default -> "Mur " + dto.indexMur();
+                };
+
+                txtThermoMur.setText(murTxt);
+                txtThermoOffset.setText(String.format("%.2f", dto.distanceDepuisDebut()));
+
+                panelPiece.setVisible(true);  // ✅ on réutilise ton panelPiece
                 revalidate();
                 repaint();
                 return;

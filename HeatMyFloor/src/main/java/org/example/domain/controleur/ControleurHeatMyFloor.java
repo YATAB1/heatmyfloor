@@ -19,6 +19,9 @@ import org.example.domain.models.piece.Unite;
 import static org.example.domain.models.piece.ConvertisseurImperial.*;
 import org.example.domain.vue.IVueElementChauffant;
 
+import org.example.domain.models.piece.Mur;
+import org.example.domain.models.piece.Thermostat;
+import org.example.domain.models.piece.Point;
 
 
 import java.util.ArrayList;
@@ -581,11 +584,41 @@ public class ControleurHeatMyFloor {
     public int trouverElementChauffantAu(double xPouces, double yPouces) {
         return projet.indexOfElementChauffantAu(xPouces, yPouces, requirePiece());
     }
+    // ================== THERMOSTAT ==================
+
+    /** Place le thermostat sur un mur (offset en pouces depuis le début du mur). */
+    public void definirThermostatPouces(int indexMur, double offsetPouces) {
+        Piece p = requirePiece();
+        java.util.List<Mur> murs = p.getMurs();
+        if (indexMur < 0 || indexMur >= murs.size()) {
+            throw new IllegalArgumentException("Index de mur invalide: " + indexMur);
+        }
+        Mur mur = murs.get(indexMur);
+        p.placerThermostatSurMur(mur, offsetPouces);
+    }
+
+    /** Indique s'il existe un thermostat dans la pièce actuelle. */
+    public boolean aUnThermostat() {
+        Piece p = requirePiece();
+        return p.getThermostat() != null;
+    }
+
+    /**
+     * Renvoie la position du thermostat en pouces (x,y) ou null s'il n'y en a pas.
+     */
+    public double[] getThermostatPositionPouces() {
+        Piece p = requirePiece();
+        Thermostat thermo = p.getThermostat();
+        if (thermo == null) return null;
+        Point pos = thermo.getPosition();
+        return new double[]{pos.getX(), pos.getY()};
+    }
 
     // ---- helpers ----
     private ElementChauffantMur requireElement(int index) {
         return projet.getElementChauffant(index);
     }
+    
 
     /** Adapter read-only vers la vue */
     private IVueElementChauffant toVue(final ElementChauffantMur e, final Piece p) {
@@ -835,7 +868,69 @@ public class ControleurHeatMyFloor {
         // 4) Pour l'instant on ne fait rien avec longueurFilPieds et distMinEntreFilsPouces.
         //    On les utilisera plus tard pour les contraintes de chemin.
     }
+//yassine tabet
+public record ThermostatDTO(
+        int indexMur,       // ou id du mur
+        double distanceDepuisDebut
+) {}
 
+    /**
+     * Retourne les infos du thermostat sous forme de DTO :
+     * - index du mur (0=haut,1=droit,2=bas,3=gauche)
+     * - distance depuis le début du mur (en pouces)
+     * Retourne null s'il n'y a pas de thermostat.
+     */
+    public ThermostatDTO getThermostatDTO() {
+        Piece p = requirePiece();
+        Thermostat thermo = p.getThermostat();
+        if (thermo == null) {
+            return null;
+        }
+
+        Mur murThermo = thermo.getMurAssocie();
+        java.util.List<Mur> murs = p.getMurs();
+
+        // Chercher l'index du mur
+        int idxMur = -1;
+        for (int i = 0; i < murs.size(); i++) {
+            Mur m = murs.get(i);
+            if (pointsEgaux(m.getDebut(), murThermo.getDebut())
+                    && pointsEgaux(m.getFin(), murThermo.getFin())) {
+                idxMur = i;
+                break;
+            }
+        }
+        if (idxMur < 0) {
+            idxMur = 0;
+        }
+
+        // distance le long du mur (en supposant murs horizontaux/verticaux)
+        Point debut = murThermo.getDebut();
+        Point fin   = murThermo.getFin();
+        Point pos   = thermo.getPosition();
+
+        double dxMur = fin.getX() - debut.getX();
+        double dyMur = fin.getY() - debut.getY();
+
+        double distance;
+        if (Math.abs(dxMur) >= Math.abs(dyMur)) {
+            // mur horizontal : on suit X
+            distance = Math.abs(pos.getX() - debut.getX());
+        } else {
+            // mur vertical : on suit Y
+            distance = Math.abs(pos.getY() - debut.getY());
+        }
+
+        return new ThermostatDTO(idxMur, distance);
+    }
+
+    /** Comparaison de points avec une petite tolérance. */
+    private static boolean pointsEgaux(Point a, Point b) {
+        if (a == null || b == null) return false;
+        double eps = 1e-6;
+        return Math.abs(a.getX() - b.getX()) < eps
+                && Math.abs(a.getY() - b.getY()) < eps;
+    }
 
 
 }

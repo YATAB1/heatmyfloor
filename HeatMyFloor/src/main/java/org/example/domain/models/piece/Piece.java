@@ -7,7 +7,18 @@ public class Piece {
     private FormePiece forme;
     private List<Point> sommets;
     private List<Mur> murs;
-    private Thermostat thermostat;
+
+//yassine tabet
+private Thermostat thermostat;
+
+    public void placerThermostat(Mur mur, double distanceDepuisDebut) {
+        this.thermostat = new Thermostat(mur, distanceDepuisDebut);
+    }
+
+    public Thermostat getThermostat() {
+        return thermostat;
+    }
+
 
     // construire une pièce rectangulaire 
     public Piece(double longueur, double largeur) {
@@ -55,10 +66,6 @@ public class Piece {
         List<Mur> copie = new ArrayList<>();
         for (Mur m : murs) copie.add(new Mur(m));
         return copie;
-    }
-
-    public Thermostat getThermostat() {
-        return thermostat != null ? new Thermostat(thermostat.getMurAssocie(), thermostat.getMurAssocie().longueur() / 2) : null;
     }
 
     // pour Dimensions 

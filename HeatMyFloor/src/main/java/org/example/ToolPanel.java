@@ -48,6 +48,13 @@ public class ToolPanel extends JPanel {
     private JComboBox<String> cbAddProfondeurUnit;
     private JComboBox<String> cbAddMur;
 
+
+    // yassine tabet
+    // Widgets Thermostat
+    private JSpinner spThermoOffset;
+    private JComboBox<String> cbThermoOffsetUnit;
+    private JComboBox<String> cbThermoMur;
+
     public ToolPanel(EditorPanel editorPanel) {
         this.editorPanel = editorPanel;
 
@@ -79,6 +86,7 @@ public class ToolPanel extends JPanel {
 
         content.add(new org.example.GUI.MeubleAddPanel(editorPanel));
         content.add(Box.createVerticalStrut(10));
+        content.add(createThermostatSection());
 
         content.add(createElementsAddSection());
         content.add(Box.createVerticalStrut(12));
@@ -197,6 +205,32 @@ public class ToolPanel extends JPanel {
 
         JButton add = primaryButton("+ Ajouter élément", this::ajouterElementChauffant);
         p.add(add);
+        return p;
+    }
+    // ================== Section "Thermostat" ==================
+    private JPanel createThermostatSection() {
+        JPanel p = titledBox("Thermostat");
+
+        // Offset sur le mur
+        JPanel offRow = rowWithLabel("Offset sur mur");
+        spThermoOffset = spinner(0.0, 0.0, 5000.0, 0.5);
+        cbThermoOffsetUnit = unitCombo();
+        offRow.add(pair(spThermoOffset, cbThermoOffsetUnit), BorderLayout.EAST);
+        p.add(offRow);
+        p.add(Box.createVerticalStrut(4));
+
+        // Choix du mur
+        cbThermoMur = new JComboBox<>(new String[]{
+                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
+        });
+        cbThermoMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        p.add(cbThermoMur);
+        p.add(Box.createVerticalStrut(6));
+
+        // Bouton
+        JButton btn = primaryButton("Placer thermostat", this::placerThermostatDepuisUI);
+        p.add(btn);
+
         return p;
     }
 
@@ -516,6 +550,20 @@ public class ToolPanel extends JPanel {
         super.setEnabled(enabled);
         for (Component component : getComponents()) enableComponents(component, enabled);
     }
+    /** Action du bouton "Placer thermostat" */
+    private void placerThermostatDepuisUI() {
+        ControleurHeatMyFloor c = editorPanel.getControleur();
+        if (c == null) return;
+
+        int indexMur = cbThermoMur.getSelectedIndex();
+        double offsetPouces = toPouces(
+                ((Number) spThermoOffset.getValue()).doubleValue(),
+                (String) cbThermoOffsetUnit.getSelectedItem()
+        );
+
+        c.definirThermostatPouces(indexMur, offsetPouces);
+        editorPanel.repaint();
+    }
 
     private void enableComponents(Component component, boolean enabled) {
         component.setEnabled(enabled);
@@ -525,4 +573,5 @@ public class ToolPanel extends JPanel {
             }
         }
     }
+
 }

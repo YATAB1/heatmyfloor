@@ -1,8 +1,12 @@
 package org.example.domain.models.fil;
-import org.example.domain.models.fil.Fil;
-import org.example.domain.models.fil.SegmentFil;
-import org.example.domain.models.grille.NoeudGrille;
 
+
+import java.util.Collection;
+import org.example.domain.models.grille.NoeudGrille;
+import org.example.domain.models.piece.Thermostat;
+import org.example.domain.models.piece.Point;
+// si Intersection est dans le même package (models.fil) tu n'as PAS besoin de l'import.
+// sinon, adapte l'import ci-dessous à ton vrai package :
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -107,6 +111,40 @@ public final class Fil {
         if (chemin.isEmpty()) return null;
         return chemin.get(chemin.size() - 1);
     }
+
+//yassine ytabet
+
+    //yassine ytabet
+
+    public Intersection trouverIntersectionDepart(Thermostat thermostat,
+                                                  Collection<Intersection> intersections) {
+        if (thermostat == null) {
+            throw new IllegalArgumentException("Le thermostat ne peut pas être null.");
+        }
+        if (intersections == null || intersections.isEmpty()) {
+            throw new IllegalArgumentException("La liste d'intersections ne peut pas être vide.");
+        }
+
+        Point posThermostat = thermostat.getPosition();
+
+        Intersection meilleure = null;
+        double meilleureDistance2 = Double.POSITIVE_INFINITY;
+
+        for (Intersection inter : intersections) {
+            Point p = inter.getPosition(); // on suppose que Intersection a getPosition()
+            double dx = p.getX() - posThermostat.getX();
+            double dy = p.getY() - posThermostat.getY();
+            double dist2 = dx * dx + dy * dy;
+
+            if (dist2 < meilleureDistance2) {
+                meilleureDistance2 = dist2;
+                meilleure = inter;
+            }
+        }
+
+        return meilleure;
+    }
+
 
 
 }

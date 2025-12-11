@@ -103,6 +103,8 @@ public class EditorPanel extends JPanel {
     private int elementSelectionneIndex = -1;
     /** Vrai si un élément chauffant est en déplacement le long du mur. */
     private boolean enDragElement = false;
+    /** Vrai si on est en train de déplacer le thermostat à la souris. */
+    private boolean enDragThermostat = false;
 
     /* ======================= Outil & Undo drag ======================= */
     /** Nom de l'outil actif : "move", "delete", "draw", etc. */
@@ -234,6 +236,28 @@ public class EditorPanel extends JPanel {
                                 repaint();
                                 return; // on ne va PAS tester drains / meubles après
                             }
+                        }
+                    }
+                    // === THERMOSTAT : test de clic proche du thermostat ===
+                    if (controleur.aUnThermostat()) {
+                        double[] posThermo = controleur.getThermostatPositionPouces();
+                        if (posThermo != null) {
+                            int tx = worldToScreenX(posThermo[0]);
+                            int ty = worldToScreenY(posThermo[1]);
+
+                            double distPx = e.getPoint().distance(tx, ty);
+                            // rayon de sélection ~ 8 pixels
+                            if (distPx <= 8.0) {
+                                enDragThermostat = true;
+                                clicSurObjet = true;
+
+                                if (selectionService != null) {
+                                    selectionService.setSelectionCourante(controleur.getThermostatDTO());
+                                }
+                                repaint();
+                                return;
+                            }
+
                         }
                     }
 
@@ -437,6 +461,7 @@ public class EditorPanel extends JPanel {
 
                     enModeDrag = false;
                     enDragElement = false;
+                    enDragThermostat = false;   // <<< AJOUT
                     meubleEnDeplacementIndex = -1;
                     drainEnDeplacement = null;
                     repaint();
@@ -485,6 +510,54 @@ public class EditorPanel extends JPanel {
 
                         repaint();
                     }
+                }
+                // Drag du thermostat le long du mur le plus proche
+                if (controleur != null && enDragThermostat) {
+                    double xP = screenToWorldX(e.getX());
+                    double yP = screenToWorldY(e.getY());
+
+                    // on s'assure de rester à l'intérieur de la pièce
+                    xP = clamp(xP, 0.0, pieceLongueurPouces);
+                    yP = clamp(yP, 0.0, pieceLargeurPouces);
+
+                    // distance aux 4 murs (en pouces)
+                    double distHaut   = yP;                          // y ~ 0
+                    double distBas    = pieceLargeurPouces - yP;     // y ~ largeur
+                    double distGauche = xP;                          // x ~ 0
+                    double distDroite = pieceLongueurPouces - xP;    // x ~ longueur
+
+                    int indexMur;
+                    double offset;
+
+                    // On choisit le mur le plus proche
+                    if (distHaut <= distBas && distHaut <= distGauche && distHaut <= distDroite) {
+                        // Mur "haut" (0) : on suit X
+                        indexMur = 0;
+                        offset = xP;
+                    } else if (distDroite <= distBas && distDroite <= distGauche) {
+                        // Mur droit (1) : on suit Y
+                        indexMur = 1;
+                        offset = yP;
+                    } else if (distBas <= distGauche) {
+                        // Mur bas (2) : on suit X mais inversé
+                        indexMur = 2;
+                        offset = pieceLongueurPouces - xP;
+                    } else {
+                        // Mur gauche (3) : on suit Y mais inversé
+                        indexMur = 3;
+                        offset = pieceLargeurPouces - yP;
+                    }
+
+                    // On borne l'offset à la longueur du mur
+                    if (indexMur == 0 || indexMur == 2) {
+                        offset = clamp(offset, 0.0, pieceLongueurPouces);
+                    } else {
+                        offset = clamp(offset, 0.0, pieceLargeurPouces);
+                    }
+
+                    // On met à jour dans le domaine
+                    controleur.definirThermostatPouces(indexMur, offset);
+                    repaint();
                 }
 
                 // Drag d'un élément chauffant mural (déplacement de l'offset)
@@ -698,9 +771,11 @@ public class EditorPanel extends JPanel {
 
         drawPiece(g2);                // 1) pièce
         drawGridInsidePiece(g2);      // 2) grille
-        drawElementsChauffants(g2);   // 3) éléments chauffants (sous les meubles)
+        drawElementsChauffants(g2);
+         // 3) éléments chauffants (sous les meubles)
         drawMeubles(g2);              // 4) meubles
-        drawDrains(g2);               // 5) drains
+        drawDrains(g2);
+        drawThermostat(g2);// 5) drains
         drawInfo(g2);
         drawFil(g2);   // dessiner le fil AVANT de dispose()
         if ("Édition".equals(mode) && OUTIL_FIL.equals(outilActif)) {
@@ -886,6 +961,7 @@ public class EditorPanel extends JPanel {
             }
         }
     }
+
 
     private void drawInfo(Graphics2D g2) {
         g2.setColor(Color.DARK_GRAY);
@@ -1399,6 +1475,28 @@ public class EditorPanel extends JPanel {
 
             g2.fillOval(sx - rayon / 2, sy - rayon / 2, rayon, rayon);
         }
+    }
+    private void drawThermostat(Graphics2D g2) {
+        if (controleur == null) return;
+
+        double[] pos = controleur.getThermostatPositionPouces();
+        if (pos == null) return;  // aucun thermostat
+
+        double ppi = pixelsParPouce();
+        int x = (int) Math.round(viewOffsetX + pos[0] * ppi);
+        int y = (int) Math.round(viewOffsetY + pos[1] * ppi);
+
+        int r = (int) Math.round(6 * zoomLevel);
+        if (r < 4) r = 4;
+
+        // disque rouge
+        g2.setColor(new Color(220, 50, 50));
+        g2.fillOval(x - r, y - r, 2 * r, 2 * r);
+
+        // contour noir
+        g2.setColor(Color.BLACK);
+        g2.setStroke(new BasicStroke(1.5f));
+        g2.drawOval(x - r, y - r, 2 * r, 2 * r);
     }
 
 
