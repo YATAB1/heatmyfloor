@@ -14,8 +14,6 @@ import java.awt.Graphics2D;
 import java.awt.Stroke;
 import org.example.domain.models.grille.Grille;
 import org.example.domain.models.grille.NoeudGrille;
-import org.example.domain.models.fil.Fil;
-
 import org.example.domain.models.fil.SegmentFil;
 
 import javax.swing.*;
@@ -56,14 +54,10 @@ public class EditorPanel extends JPanel {
     private boolean debugModeCoinsMeubles = true;
 
     // Vue / navigation
-    /** Indique si dernier clic était sur un objet (meuble/drain/élément). */
-    private boolean clicSurObjet = false;
     /** Couleur de la grille. */
     private final Color gridColor = new Color(205, 205, 205);
     /** Niveau de zoom courant (1.0 = taille de base). */
     private double zoomLevel = 1.0;
-    /** Texte du mode courant (affiché en overlay). */
-    private String currentMode = "Édition";
     /** Décalage de la vue (pan) en X/Y (en pixels). */
     private int viewOffsetX = 40;
     private int viewOffsetY = 40;
@@ -116,14 +110,8 @@ public class EditorPanel extends JPanel {
     // --- Mode création pièce irrégulière ---
     private final IrregularRoomCreationHandler irregularRoomHandler = new IrregularRoomCreationHandler();
     private final IrregularRoomRenderer irregularRoomRenderer = new IrregularRoomRenderer(irregularRoomHandler);
-
-    // === Listeners de sélection ===
-    public interface ElementSelectionListener { void onElementSelectionChanged(int newIndex); }
     /* ======================= Listeners de sélection ======================= */
-    /** Listener de sélection d’élément chauffant. */
-    public interface ElementSelectionListener {
-        void onElementSelectionChanged(int newIndex);
-    }
+    public interface ElementSelectionListener { void onElementSelectionChanged(int newIndex); }
     /** Liste de listeners pour la sélection d’élément chauffant. */
     private final List<ElementSelectionListener> elementSelectionListeners = new ArrayList<>();
     public void addElementSelectionListener(ElementSelectionListener l) { if (l != null) elementSelectionListeners.add(l); }
@@ -1162,8 +1150,7 @@ public class EditorPanel extends JPanel {
         if (estEnModeCreation()) {
             irregularRoomRenderer.render(g2, viewOffsetX, viewOffsetY, pixelsParPouce());
         }
-        drawDrains(g2);
-        drawThermostat(g2);// 5) drains
+        drawThermostat(g2);           // 7) thermostat
         drawInfo(g2);
         drawFil(g2);   // dessiner le fil AVANT de dispose()
         if ("Édition".equals(mode) && OUTIL_FIL.equals(outilActif)) {
@@ -1427,6 +1414,46 @@ public class EditorPanel extends JPanel {
                 drawCoinsMeubleDebug(g2, m, x, y, w, h);
             }
         }
+    }
+
+    /**
+     * Dessine les 4 coins d'un meuble en mode debug.
+     */
+    private void drawCoinsMeubleDebug(Graphics2D g2, IVueMeuble m, int x, int y, int w, int h) {
+        Stroke oldStroke = g2.getStroke();
+        Color oldColor = g2.getColor();
+        
+        g2.setColor(Color.RED);
+        g2.setStroke(new BasicStroke(2f));
+        
+        int pointSize = 6;
+        
+        // Calculer les 4 coins
+        int coinBasGaucheX = x;
+        int coinBasGaucheY = y + h;
+        int coinBasDroitX = x + w;
+        int coinBasDroitY = y + h;
+        int coinHautDroitX = x + w;
+        int coinHautDroitY = y;
+        int coinHautGaucheX = x;
+        int coinHautGaucheY = y;
+        
+        // Dessiner les 4 coins
+        g2.fillOval(coinBasGaucheX - pointSize/2, coinBasGaucheY - pointSize/2, pointSize, pointSize);
+        g2.fillOval(coinBasDroitX - pointSize/2, coinBasDroitY - pointSize/2, pointSize, pointSize);
+        g2.fillOval(coinHautDroitX - pointSize/2, coinHautDroitY - pointSize/2, pointSize, pointSize);
+        g2.fillOval(coinHautGaucheX - pointSize/2, coinHautGaucheY - pointSize/2, pointSize, pointSize);
+        
+        // Cercle autour de chaque point
+        g2.setColor(new Color(255, 0, 0, 100));
+        int circleSize = pointSize * 3;
+        g2.drawOval(coinBasGaucheX - circleSize/2, coinBasGaucheY - circleSize/2, circleSize, circleSize);
+        g2.drawOval(coinBasDroitX - circleSize/2, coinBasDroitY - circleSize/2, circleSize, circleSize);
+        g2.drawOval(coinHautDroitX - circleSize/2, coinHautDroitY - circleSize/2, circleSize, circleSize);
+        g2.drawOval(coinHautGaucheX - circleSize/2, coinHautGaucheY - circleSize/2, circleSize, circleSize);
+        
+        g2.setStroke(oldStroke);
+        g2.setColor(oldColor);
     }
 
     private void drawDrains(Graphics2D g2) {
@@ -2022,11 +2049,22 @@ public class EditorPanel extends JPanel {
     /* ======================= Export (PDF / PNG) ======================= */
 
     /**
-     * Exporte l’état actuel du panel en PDF.
-     * - dessine la scène dans un BufferedImage
-     * - insère cette image dans une page PDF via PDFBox
+     * Exporte l'état actuel du panel en PDF.
+     * NOTE: Cette méthode nécessite la bibliothèque Apache PDFBox.
+     * Pour l'instant, elle est désactivée car les dépendances ne sont pas disponibles.
+     * Pour l'activer, ajoutez PDFBox au pom.xml et décommentez le code.
      */
     public void exportAsPdf(File file) throws IOException {
+        // PDF export désactivé - nécessite Apache PDFBox
+        // Pour activer, ajoutez cette dépendance au pom.xml:
+        // <dependency>
+        //     <groupId>org.apache.pdfbox</groupId>
+        //     <artifactId>pdfbox</artifactId>
+        //     <version>2.0.27</version>
+        // </dependency>
+        throw new UnsupportedOperationException("PDF export requires Apache PDFBox library. Please use PNG export instead.");
+        
+        /* Code PDF (désactivé):
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) {
@@ -2043,47 +2081,16 @@ public class EditorPanel extends JPanel {
         g2.dispose();
 
         try (PDDocument document = new PDDocument()) {
-
             PDPage page = new PDPage(new PDRectangle(w, h));
             document.addPage(page);
-
             PDImageXObject pdImage = LosslessFactory.createFromImage(document, image);
-
             try (PDPageContentStream contentStream = new PDPageContentStream(document, page)) {
                 contentStream.drawImage(pdImage, 0, 0, w, h);
             }
-
             document.save(file);
         }
+        */
     }
-
-    /**
-     * Exporte l’état actuel du panel en image PNG.
-     */
-    public void exportAsPng(File file) throws IOException {
-        int w = getWidth();
-        int h = getHeight();
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-
-        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2 = image.createGraphics();
-
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-        g2.setColor(getBackground());
-        g2.fillRect(0, 0, w, h);
-
-        this.printAll(g2);
-
-        g2.dispose();
-
-        ImageIO.write(image, "png", file);
-    }
-
-
-
 
     // Mode actuel de l'éditeur : "Édition" ou "Visualisation"
     private String mode = "Édition";
@@ -2101,13 +2108,6 @@ public class EditorPanel extends JPanel {
         return "Mode: Édition";
     }
 
-    // true = on affiche la membrane pour le fil
-    private boolean afficherMembraneFil = false;
-
-    public void setAfficherMembraneFil(boolean afficher) {
-        this.afficherMembraneFil = afficher;
-        repaint();
-    }
     /** Retourne vrai si le point (xPouces,yPouces) est à l'intérieur d'un meuble. */
     private boolean estSousUnMeuble(double xPouces, double yPouces) {
         if (controleur == null) return false;
@@ -2152,26 +2152,6 @@ public class EditorPanel extends JPanel {
 
             // Petit carré pour chaque intersection de la membrane
             g2.fillRect(sx - 1, sy - 1, 2, 2);
-        }
-    }
-
-    private void dessinerMembraneFil(Graphics2D g2, Membrane membrane) {
-        g2.setColor(new Color(255, 140, 0, 160)); // orange léger
-
-        Grille grille = controleur.getGrille();
-        if (grille == null) return;
-
-        for (NoeudGrille n : grille.getNoeuds()) {
-//            if (!n.estValide()) {
-//                continue; // on ne dessine pas les nœuds sous les meubles
-//            }
-
-            int xScreen = worldToScreenX(n.getXPouces());
-            int yScreen = worldToScreenY(n.getYPouces());
-
-            // soit des petits points
-            g2.fillRect(xScreen - 1, yScreen - 1, 2, 2);
-            // soit des petits segments entre voisins (à faire plus tard)
         }
     }
 
