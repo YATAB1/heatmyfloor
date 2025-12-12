@@ -235,19 +235,18 @@ public class ControleurHeatMyFloor {
                     double nouveauXDrain = d.getX() + deltaX;
                     double nouveauYDrain = d.getY() + deltaY;
 
-                    if (m.contientPoint(nouveauXDrain, nouveauYDrain)) {
+                    // Projeter le drain dans la zone valide (meuble + rayon du drain)
+                    double rayonDrain = d.getDiametrePouces() / 2.0;
+                    double[] positionProjetee = m.projeterDansZoneValideDrain(nouveauXDrain, nouveauYDrain, rayonDrain);
+                    double xDrainFinal = positionProjetee[0];
+                    double yDrainFinal = positionProjetee[1];
 
-                        //  modifier l'objet existant (simple, efficace)
-//                        d.setX(nouveauXDrain);
-//                        d.setY(nouveauYDrain);
-
-                         //Option B (alternative)  utiliser modifierDrainParIndex :
-                         double diam = d.getDiametrePouces();
-                         org.example.domain.models.meubles.Drain nouveau =
-                                 new org.example.domain.models.meubles.Drain(
-                                         nouveauXDrain, nouveauYDrain, diam);
-                         mDrain.modifierDrainParIndex(i, nouveau);
-                    }
+                    // Option B (alternative) utiliser modifierDrainParIndex :
+                    double diam = d.getDiametrePouces();
+                    org.example.domain.models.meubles.Drain nouveau =
+                            new org.example.domain.models.meubles.Drain(
+                                    xDrainFinal, yDrainFinal, diam);
+                    mDrain.modifierDrainParIndex(i, nouveau);
                 }
 
             }
@@ -341,13 +340,17 @@ public class ControleurHeatMyFloor {
             throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
         }
         
-        if (!m.contientPoint(x, y)) {
-            throw new IllegalArgumentException("Le drain doit être dans les limites du meuble.");
+        // Créer un drain temporaire pour obtenir le diamètre par défaut
+        org.example.domain.models.meubles.Drain drainTemp = new org.example.domain.models.meubles.Drain(x, y);
+        double rayonDrain = drainTemp.getDiametrePouces() / 2.0;
+        
+        if (!m.estDansZoneValideDrain(x, y, rayonDrain)) {
+            throw new IllegalArgumentException("Le drain doit être dans la zone valide du meuble (meuble + rayon du drain).");
         }
         
         org.example.domain.models.meubles.MeubleAvecDrain mDrain = 
             (org.example.domain.models.meubles.MeubleAvecDrain) m;
-        mDrain.ajouterDrain(new org.example.domain.models.meubles.Drain(x, y));
+        mDrain.ajouterDrain(drainTemp);
     }
 
     /**
@@ -442,15 +445,13 @@ public class ControleurHeatMyFloor {
         }
 
         // Bornes à l’intérieur du meuble
-        double minX = m.getX();
-        double maxX = m.getX() + m.getLargeur();
-        double minY = m.getY();
-        double maxY = m.getY() + m.getLongueur();
-
-        double xFinal = clamp(nouveauX, minX, maxX);
-        double yFinal = clamp(nouveauY, minY, maxY);
-
         Drain ancien = drains.get(indexDrain);
+        double rayonDrain = ancien.getDiametrePouces() / 2.0;
+        
+        // Projeter le point dans la zone valide (meuble + rayon du drain)
+        double[] positionProjetee = m.projeterDansZoneValideDrain(nouveauX, nouveauY, rayonDrain);
+        double xFinal = positionProjetee[0];
+        double yFinal = positionProjetee[1];
 
         // On garde le diamètre existant
         Drain nouveau = new Drain(
@@ -708,3 +709,4 @@ public class ControleurHeatMyFloor {
     }
 
 }
+ 
