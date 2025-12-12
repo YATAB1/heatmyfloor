@@ -31,4 +31,5 @@ public final class SegmentFil {
         double dy = Math.abs(arrivee.getYPouces() - depart.getYPouces());
         return dx + dy;
     }
+
 }

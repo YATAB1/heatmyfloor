@@ -14,6 +14,9 @@ public class FilPanel extends JPanel {
     private final EditorPanel editorPanel;
     private final JLabel filInfoLabel;
 
+    private final JLabel messageLabel;   // <--- nouveau
+
+
     public FilPanel(ControleurHeatMyFloor controleur,
                     EditorPanel editorPanel,
                     JLabel filInfoLabel) {
@@ -47,6 +50,10 @@ public class FilPanel extends JPanel {
         btnInit.addActionListener(e -> handleInit());
         add(btnInit);
 
+        // 🔽 petit label pour afficher les messages d'erreur/info
+        messageLabel = new JLabel(" ");
+        add(messageLabel);
+
         // Par défaut : caché, visible seulement en mode Fil
         setVisible(false);
     }
@@ -73,5 +80,14 @@ public class FilPanel extends JPanel {
 
     public void showPanel(boolean visible) {
         setVisible(visible);
+    }
+
+    // Permet à l'EditorPanel ou à d'autres classes de changer le message
+    public void setMessage(String msg) {
+        if (msg == null || msg.isEmpty()) {
+            messageLabel.setText(" ");
+        } else {
+            messageLabel.setText(msg);
+        }
     }
 }

@@ -206,8 +206,40 @@ public class EditorPanel extends JPanel {
                 else if (SwingUtilities.isLeftMouseButton(e) && controleur != null) {
                     double xPouces = screenToWorldX(e.getX());
                     double yPouces = screenToWorldY(e.getY());
+
+                    // 🧵 Mode FIL : le clic sert à étendre le fil, on ne fait PAS la logique drains/meubles
+                    if (OUTIL_FIL.equals(outilActif)) {
+                        Grille grille = controleur.getGrille();
+                        if (grille != null) {
+                            NoeudGrille noeud = trouverNoeudLePlusProche(grille, xPouces, yPouces);
+                            if (noeud != null) {
+                                boolean ok = controleur.etendreFil(noeud);
+//                                if (ok) {
+//                                    System.out.println("Noeud accepté pour le fil");
+//                                } else {
+//                                    System.out.println("Noeud refusé (diagonale ou collision)");
+//                                }
+
+                                if (!ok) {
+                                    String err = controleur.getDerniereErreurFil();
+                                    if (org.example.App.filPanel != null) { // ou autre accès à ton FilPanel
+                                        org.example.App.filPanel.setMessage(err);
+                                    }
+                                } else {
+                                    if (org.example.App.filPanel != null) {
+                                        org.example.App.filPanel.setMessage(""); // efface le message
+                                    }
+                                }
+
+                                repaint();
+                            }
+                        }
+                        return; // ⛔ on s'arrête ici : pas de sélection de drain/meuble en mode FIL
+                    }
+
                     // 0) Tentative de sélection du fil (si on n'est PAS en mode "draw")
-                    if (!"draw".equals(outilActif) && controleur.aUnFil()) {
+                    //if (!"draw".equals(outilActif) && controleur.aUnFil()) {
+                    if (!OUTIL_FIL.equals(outilActif) && controleur.aUnFil()) {
                         java.util.List<SegmentFil> segmentsFil = controleur.getSegmentsFil();
 
                         double ppi = pixelsParPouce();
@@ -409,26 +441,26 @@ public class EditorPanel extends JPanel {
                 }
                 // Dessin du fil : uniquement si on est en mode "draw"
                 // ET que le clic n'était pas sur un meuble / drain / élément
-                if ("draw".equals(outilActif) && !clicSurObjet) {
-                    if (controleur != null && controleur.getGrille() != null) {
-
-                        Grille grille = controleur.getGrille();
-                        double wx = screenToWorldX(e.getX());
-                        double wy = screenToWorldY(e.getY());
-
-                        NoeudGrille noeud = trouverNoeudLePlusProche(grille, wx, wy);
-
-                        if (noeud != null) {
-                            boolean ok = controleur.etendreFil(noeud);
-                            if (ok) {
-                                System.out.println("Noeud accepté pour le fil");
-                            } else {
-                                System.out.println("Noeud refusé (diagonale ou collision)");
-                            }
-                            repaint();
-                        }
-                    }
-                }
+//                if ("draw".equals(outilActif) && !clicSurObjet) {
+//                    if (controleur != null && controleur.getGrille() != null) {
+//
+//                        Grille grille = controleur.getGrille();
+//                        double wx = screenToWorldX(e.getX());
+//                        double wy = screenToWorldY(e.getY());
+//
+//                        NoeudGrille noeud = trouverNoeudLePlusProche(grille, wx, wy);
+//
+//                        if (noeud != null) {
+//                            boolean ok = controleur.etendreFil(noeud);
+//                            if (ok) {
+//                                System.out.println("Noeud accepté pour le fil");
+//                            } else {
+//                                System.out.println("Noeud refusé (diagonale ou collision)");
+//                            }
+//                            repaint();
+//                        }
+//                    }
+//                }
 
 
 
@@ -1028,51 +1060,6 @@ public class EditorPanel extends JPanel {
     }
 
 
-//    private void drawFil(Graphics2D g2) {
-//        Color oldColor = g2.getColor();
-//        Stroke oldStroke = g2.getStroke();
-//
-//        double ppi = pixelsParPouce();
-//
-//        // 1) Petit rond au point de départ, si défini
-//        if (filDepartXPouces != null && filDepartYPouces != null) {
-//            int sx = (int) Math.round(viewOffsetX + filDepartXPouces * ppi);
-//            int sy = (int) Math.round(viewOffsetY + filDepartYPouces * ppi);
-//
-//            g2.setColor(Color.RED);
-//            int r = 8; // diamètre en pixels
-//            g2.fillOval(sx - r / 2, sy - r / 2, r, r);
-//        }
-//
-//        // 2) Dessin du fil généré (si un Fil existe dans le contrôleur)
-//        if (controleur != null && controleur.aUnFil()) {
-//            java.util.List<SegmentFil> segments = controleur.getSegmentsFil();
-//            if (segments != null && !segments.isEmpty()) {
-//
-//                g2.setColor(Color.RED);
-//                g2.setStroke(new BasicStroke(2.0f));
-//
-//                for (SegmentFil seg : segments) {
-//                    double x1Pouces = seg.getDepart().getXPouces();
-//                    double y1Pouces = seg.getDepart().getYPouces();
-//                    double x2Pouces = seg.getFin().getXPouces();
-//                    double y2Pouces = seg.getFin().getYPouces();
-//
-//                    int x1 = (int) Math.round(viewOffsetX + x1Pouces * ppi);
-//                    int y1 = (int) Math.round(viewOffsetY + y1Pouces * ppi);
-//                    int x2 = (int) Math.round(viewOffsetX + x2Pouces * ppi);
-//                    int y2 = (int) Math.round(viewOffsetY + y2Pouces * ppi);
-//
-//                    g2.drawLine(x1, y1, x2, y2);
-//                }
-//            }
-//        }
-//
-//        g2.setColor(oldColor);
-//        g2.setStroke(oldStroke);
-//    }
-
-
     /* ======================= Helpers géométriques & coord ======================= */
 
     /** Nombre de pixels par pouce en fonction du zoom. */
@@ -1186,21 +1173,49 @@ public class EditorPanel extends JPanel {
     /**
      * Cherche le nœud de grille le plus proche d’un point (en pouces).
      */
-    private NoeudGrille trouverNoeudLePlusProche(Grille grille, double x, double y) {
+
+    private static final double RAYON_MAX_CLIC_NOEUD_POUCES = 2.0;
+
+    private NoeudGrille trouverNoeudLePlusProche(Grille grille,
+                                                 double xPouces,
+                                                 double yPouces) {
         NoeudGrille best = null;
-        double bestDist = Double.MAX_VALUE;
+        double bestDist2 = RAYON_MAX_CLIC_NOEUD_POUCES * RAYON_MAX_CLIC_NOEUD_POUCES;
 
         for (NoeudGrille n : grille.getNoeuds()) {
-            double dx = n.getXPouces() - x;
-            double dy = n.getYPouces() - y;
-            double dist = dx*dx + dy*dy;
-            if (dist < bestDist) {
-                bestDist = dist;
+            double nx = n.getXPouces();
+            double ny = n.getYPouces();
+
+            // on ignore les noeuds sous un meuble
+            if (estSousUnMeuble(nx, ny)) continue;
+
+            double dx = nx - xPouces;
+            double dy = ny - yPouces;
+            double d2 = dx * dx + dy * dy;
+
+            if (d2 <= bestDist2) {
+                bestDist2 = d2;
                 best = n;
             }
         }
         return best;
     }
+
+//    private NoeudGrille trouverNoeudLePlusProche(Grille grille, double x, double y) {
+//        NoeudGrille best = null;
+//        double bestDist = Double.MAX_VALUE;
+//
+//        for (NoeudGrille n : grille.getNoeuds()) {
+//            double dx = n.getXPouces() - x;
+//            double dy = n.getYPouces() - y;
+//            double dist = dx * dx + dy * dy;
+//            if (dist < bestDist) {
+//                bestDist = dist;
+//                best = n;
+//            }
+//        }
+//        return best;
+//    }
 
     // Distance en pixels entre un point (px,py) et le segment (x1,y1)-(x2,y2)
     private double distancePointSegment(double px, double py, double x1, double y1, double x2, double y2) {
@@ -1491,12 +1506,12 @@ public class EditorPanel extends JPanel {
 
         // disque rouge
         g2.setColor(new Color(220, 50, 50));
-        g2.fillOval(x - r, y - r, 2 * r, 2 * r);
+        g2.fillOval(x - r, y - r, 4* r, 4 * r);
 
         // contour noir
         g2.setColor(Color.BLACK);
         g2.setStroke(new BasicStroke(1.5f));
-        g2.drawOval(x - r, y - r, 2 * r, 2 * r);
+        g2.drawOval(x - r, y - r, 4 * r, 4 * r);
     }
 
 

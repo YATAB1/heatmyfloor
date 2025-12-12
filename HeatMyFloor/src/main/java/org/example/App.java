@@ -38,7 +38,7 @@ public class App {
     private static ButtonGroup toolsGroup;
     private static JToggleButton drawButton;
 
-    private static FilPanel filPanel;
+    static FilPanel filPanel;
 
 
 

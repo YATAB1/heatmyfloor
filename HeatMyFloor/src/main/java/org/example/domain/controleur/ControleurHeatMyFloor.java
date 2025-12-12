@@ -34,6 +34,12 @@ public class ControleurHeatMyFloor {
     private Fil filActuel;
     private Grille grille;
 
+    private String derniereErreurFil = null;
+
+    private Double thermostatX = null;
+    private Double thermostatY = null;
+
+
     public ControleurHeatMyFloor() {
         this.projet = new Projet(new Piece(144, 96));
         genererGrille();
@@ -614,6 +620,12 @@ public class ControleurHeatMyFloor {
         return new double[]{pos.getX(), pos.getY()};
     }
 
+    public void definirPositionThermostat(double xPouces, double yPouces) {
+        this.thermostatX = xPouces;
+        this.thermostatY = yPouces;
+    }
+
+
     // ---- helpers ----
     private ElementChauffantMur requireElement(int index) {
         return projet.getElementChauffant(index);
@@ -654,10 +666,37 @@ public class ControleurHeatMyFloor {
     }
 
     public boolean etendreFil(NoeudGrille nouveauNoeud) {
-        if (nouveauNoeud == null) return false;
+        //if (nouveauNoeud == null) return false;
+
+        // on reset le message à chaque tentative
+        derniereErreurFil = null;
 
         // 1) Si aucun fil → on accepte le premier noeud sans règle spéciale
+//        if (filActuel == null || filActuel.getChemin().isEmpty()) {
+//            List<NoeudGrille> debut = new ArrayList<>();
+//            debut.add(nouveauNoeud);
+//            definirFilDepuisChemin(debut);
+//            return true;
+//        }
+
+        // 1) Premier noeud du fil : DOIT être le thermostat
         if (filActuel == null || filActuel.getChemin().isEmpty()) {
+
+            // Le thermostat est défini
+            if (thermostatX != null && thermostatY != null) {
+
+                // Vérifier que le clic touche le bon noeud
+                double dx = nouveauNoeud.getXPouces() - thermostatX;
+                double dy = nouveauNoeud.getYPouces() - thermostatY;
+                double dist2 = dx*dx + dy*dy;
+
+                if (dist2 > 0.01) { // tolérance (0.1 pouce ≈ 2 mm)
+                    derniereErreurFil = "Le fil doit commencer au thermostat.";
+                    return false;
+                }
+            }
+
+            // OK → démarrer officiellement le fil
             List<NoeudGrille> debut = new ArrayList<>();
             debut.add(nouveauNoeud);
             definirFilDepuisChemin(debut);
@@ -679,14 +718,22 @@ public class ControleurHeatMyFloor {
         boolean memeLigne   = dernier.getRow() == nouveauNoeud.getRow();
 
         if (!memeColonne && !memeLigne) {
-            System.out.println("Refus : mouvement diagonal interdit.");
+            //System.out.println("Refus : mouvement diagonal interdit.");
+            derniereErreurFil = "Impossible : le fil ne peut pas aller en diagonale.";
             return false;
         }
 
         // === RÈGLE 2 : pas de collision avec les meubles ===
         if (!estSegmentValide(dernier, nouveauNoeud)) {
-            System.out.println("Refus : segment coupe un meuble.");
+            //System.out.println("Refus : segment coupe un meuble.");
+            derniereErreurFil = "Impossible : le fil ne peut pas passer sous un meuble.";
             if (filActuel != null) filActuel.setValide(false);
+            return false;
+        }
+
+        // === RÈGLE 3 : ne doit pas se croiser lui-même ===
+        if (segmentCroiseFil(dernier, nouveauNoeud)) {
+            derniereErreurFil = "Impossible : le fil ne peut pas se croiser lui-même.";
             return false;
         }
 
@@ -868,11 +915,51 @@ public class ControleurHeatMyFloor {
         // 4) Pour l'instant on ne fait rien avec longueurFilPieds et distMinEntreFilsPouces.
         //    On les utilisera plus tard pour les contraintes de chemin.
     }
-//yassine tabet
+
+    public String getDerniereErreurFil() {
+        return derniereErreurFil;
+    }
+
+
+    /** Retourne true si le segment [a,b] intersecte un segment existant du fil. */
+    private boolean segmentCroiseFil(NoeudGrille a, NoeudGrille b) {
+        if (filActuel == null) return false;
+
+        java.util.List<NoeudGrille> chemin = filActuel.getChemin();
+        if (chemin.size() < 2) return false;
+
+        double ax = a.getXPouces();
+        double ay = a.getYPouces();
+        double bx = b.getXPouces();
+        double by = b.getYPouces();
+
+        for (int i = 1; i < chemin.size(); i++) {
+            NoeudGrille c = chemin.get(i - 1);
+            NoeudGrille d = chemin.get(i);
+
+            // on ignore les segments qui touchent le dernier point (c' est normal)
+            if (c.equals(a) || d.equals(a)) {
+                continue;
+            }
+
+            double cx = c.getXPouces();
+            double cy = c.getYPouces();
+            double dx = d.getXPouces();
+            double dy = d.getYPouces();
+
+            if (segmentsIntersectent(ax, ay, bx, by, cx, cy, dx, dy)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    //yassine tabet
 public record ThermostatDTO(
         int indexMur,       // ou id du mur
         double distanceDepuisDebut
-) {}
+        ) {}
 
     /**
      * Retourne les infos du thermostat sous forme de DTO :
