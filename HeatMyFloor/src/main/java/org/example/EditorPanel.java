@@ -401,10 +401,13 @@ public class EditorPanel extends JPanel {
                         // 2) Ensuite, éléments chauffants muraux
                         int indexElem = controleur.trouverElementChauffantAu(xPouces, yPouces);
                         if (indexElem >= 0) {
-                            // sélection visuelle + synchronisation ToolPanel
+                            // On enlève juste la sélection de drain et de meuble,
+                            // mais on NE touche PAS à elementSelectionneIndex ici.
+                            drainSelectionne = null;
+                            setMeubleSelectionIndex(-1);
+
+                            // Sélection visuelle de l’élément chauffant
                             setElementSelectionIndex(indexElem);
-                            // on enlève la sélection de meuble et drain éventuelles
-                            effacerToutesSelections(true);
 
                             if ("delete".equals(outilActif)) {
                                 try {
@@ -424,8 +427,8 @@ public class EditorPanel extends JPanel {
                                 // début d'un déplacement de l'élément le long du mur
                                 enDragElement = true;
                             }
-                        } else {
-                            // 3) Sinon, on regarde les meubles
+                            return; // on s'arrête ici, on ne passe pas au test des meubles
+                        } else {    // 3) Sinon, on regarde les meubles
                             int index = controleur.trouverMeubleAu(xPouces, yPouces);
 
                             if (index >= 0) {
@@ -670,18 +673,39 @@ public class EditorPanel extends JPanel {
                     repaint();
                 }
 
-                // Drag d'un élément chauffant mural (déplacement de l'offset)
+                // Drag d'un élément chauffant mural : peut maintenant changer de mur
                 if (controleur != null && elementSelectionneIndex >= 0 && enDragElement) {
+                    // Position de la souris en pouces
                     double xP = screenToWorldX(e.getX());
                     double yP = screenToWorldY(e.getY());
+
                     var vues = controleur.listerElementsChauffants();
                     if (elementSelectionneIndex < vues.size()) {
                         IVueElementChauffant v = vues.get(elementSelectionneIndex);
-                        double newOffset = offsetDepuisSouris(v, xP, yP);
-                        controleur.deplacerElementChauffant(elementSelectionneIndex, newOffset);
-                        repaint();
+
+                        // On cherche le mur le plus proche + l'offset correspondant
+                        MurOffset mo = trouverMurEtOffsetLePlusProche(xP, yP, v);
+                        if (mo != null) {
+
+                            int murActuel = v.getIndexMur();
+                            double offsetActuel = v.getOffset();
+
+                            // 1) Si nécessaire, on change d'abord de mur
+                            if (murActuel != mo.indexMur) {
+                                controleur.changerMurElementChauffant(elementSelectionneIndex, mo.indexMur);
+                            }
+
+                            // 2) Ensuite on met à jour l'offset sur ce mur
+                            // (tu peux enlever le if si tu t'en fiches d'éviter les appels inutiles)
+                            if (Math.abs(offsetActuel - mo.offset) > 1e-6) {
+                                controleur.deplacerElementChauffant(elementSelectionneIndex, mo.offset);
+                            }
+
+                            repaint();
+                        }
                     }
                 }
+
             }
 
         });
@@ -797,6 +821,8 @@ public class EditorPanel extends JPanel {
             this.pieceLongueurPouces = bbox[1] - bbox[0]; // maxX - minX
             this.pieceLargeurPouces = bbox[3] - bbox[2];  // maxY - minY
         }
+
+
 
         // 6) Mettre à jour la sélection
         org.example.domain.vue.IVuePiece vuePiece = controleur.getPiece();
@@ -1348,36 +1374,148 @@ public class EditorPanel extends JPanel {
 
         double ppi = pixelsParPouce();
         java.util.List<IVueElementChauffant> elems = controleur.listerElementsChauffants();
+        java.util.List<org.example.domain.models.piece.Mur> murs = controleur.listerMurs();
+        java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
 
         for (int i = 0; i < elems.size(); i++) {
             IVueElementChauffant e = elems.get(i);
 
-            int x = (int) Math.round(viewOffsetX + e.getX() * ppi);
-            int y = (int) Math.round(viewOffsetY + e.getY() * ppi);
-            int w = (int) Math.round(e.getLargeur()  * ppi);
-            int h = (int) Math.round(e.getLongueur() * ppi);
+            int idxMur = e.getIndexMur();
+            if (idxMur < 0 || idxMur >= murs.size()) {
+                // Fallback : si jamais l'index est invalide, on garde un dessin axis-aligné
+                int x = (int) Math.round(viewOffsetX + e.getX() * ppi);
+                int y = (int) Math.round(viewOffsetY + e.getY() * ppi);
+                int w = (int) Math.round(e.getLargeur()  * ppi);
+                int h = (int) Math.round(e.getLongueur() * ppi);
+
+                boolean selected = (i == elementSelectionneIndex);
+
+                g2.setColor(selected ? new Color(255, 190, 120) : new Color(255, 170, 90));
+                g2.fillRoundRect(x, y, w, h, 8, 8);
+
+                g2.setColor(selected ? new Color(210, 110, 40) : new Color(180, 100, 45));
+                g2.setStroke(new BasicStroke(selected ? 3f : 2f));
+                g2.drawRoundRect(x, y, w, h, 8, 8);
+                continue;
+            }
+
+            org.example.domain.models.piece.Mur mur = murs.get(idxMur);
+            org.example.domain.models.piece.Point debut = mur.getDebut();
+            org.example.domain.models.piece.Point fin   = mur.getFin();
+
+            double ax = debut.getX();
+            double ay = debut.getY();
+            double bx = fin.getX();
+            double by = fin.getY();
+
+            double dx = bx - ax;
+            double dy = by - ay;
+            double longueurMur = Math.hypot(dx, dy);
+            if (longueurMur < 1e-6) {
+                // mur dégénéré, on ne dessine rien
+                continue;
+            }
+
+            // Vecteur unitaire le long du mur
+            double ux = dx / longueurMur;
+            double uy = dy / longueurMur;
+
+            // Données de l'élément le long du mur
+            double offset = clamp(e.getOffset(), 0.0, longueurMur);
+            double longueurSurMur = e.getLongueurMurale();
+            if (longueurSurMur < 0) longueurSurMur = 0;
+            if (offset + longueurSurMur > longueurMur) {
+                longueurSurMur = Math.max(0, longueurMur - offset);
+            }
+
+            double profondeur = e.getProfondeur();
+            if (profondeur < 0) profondeur = 0;
+
+            // Points sur le mur
+            double p0x = ax + ux * offset;
+            double p0y = ay + uy * offset;
+            double p1x = ax + ux * (offset + longueurSurMur);
+            double p1y = ay + uy * (offset + longueurSurMur);
+
+            // Normale "brute" (à gauche du segment)
+            double nx = -uy;
+            double ny =  ux;
+
+            // Essayer d'orienter la normale vers l'intérieur de la pièce
+            if (sommets != null && sommets.size() >= 3) {
+                double mx = (p0x + p1x) / 2.0;
+                double my = (p0y + p1y) / 2.0;
+                double eps = 0.5; // 0.5 pouce
+
+                org.example.domain.models.piece.Point test1 =
+                        new org.example.domain.models.piece.Point(mx + nx * eps, my + ny * eps);
+
+                if (!pointDansPolygone(test1, sommets)) {
+                    // Essayer de l'autre côté
+                    org.example.domain.models.piece.Point test2 =
+                            new org.example.domain.models.piece.Point(mx - nx * eps, my - ny * eps);
+                    if (pointDansPolygone(test2, sommets)) {
+                        nx = -nx;
+                        ny = -ny;
+                    }
+                }
+            }
+
+            // Les 4 coins du radiateur (p0 -> p1 sur le mur, puis vers l'intérieur)
+            double p2x = p1x + nx * profondeur;
+            double p2y = p1y + ny * profondeur;
+            double p3x = p0x + nx * profondeur;
+            double p3y = p0y + ny * profondeur;
+
+            int[] xs = {
+                    worldToScreenX(p0x),
+                    worldToScreenX(p1x),
+                    worldToScreenX(p2x),
+                    worldToScreenX(p3x)
+            };
+            int[] ys = {
+                    worldToScreenY(p0y),
+                    worldToScreenY(p1y),
+                    worldToScreenY(p2y),
+                    worldToScreenY(p3y)
+            };
 
             boolean selected = (i == elementSelectionneIndex);
 
+            // Remplissage
             g2.setColor(selected ? new Color(255, 190, 120) : new Color(255, 170, 90));
-            g2.fillRoundRect(x, y, w, h, 8, 8);
+            g2.fillPolygon(xs, ys, 4);
 
+            // Contour
             g2.setColor(selected ? new Color(210, 110, 40) : new Color(180, 100, 45));
             g2.setStroke(new BasicStroke(selected ? 3f : 2f));
-            g2.drawRoundRect(x, y, w, h, 8, 8);
+            g2.drawPolygon(xs, ys, 4);
 
-            g2.setStroke(new BasicStroke(1f));
-            g2.setColor(new Color(200, 120, 60, 140));
-            int n = Math.max(3, (w > h ? w : h) / 12);
-            if (w >= h) {
-                int step = Math.max(5, w / n);
-                for (int xx = x + 4; xx < x + w - 4; xx += step) g2.drawLine(xx, y + 3, xx, y + h - 3);
-            } else {
-                int step = Math.max(5, h / n);
-                for (int yy = y + 4; yy < y + h - 4; yy += step) g2.drawLine(x + 3, yy, x + w - 3, yy);
+            // Serpentin interne : lignes parallèles au mur
+            if (longueurSurMur > 0 && profondeur > 0) {
+                g2.setStroke(new BasicStroke(1f));
+                g2.setColor(new Color(200, 120, 60, 140));
+
+                int nStripes = Math.max(3, (int) Math.round(longueurSurMur / 12.0));
+                double step = longueurSurMur / (nStripes + 1);
+
+                for (int k = 1; k <= nStripes; k++) {
+                    double u = k * step;
+
+                    double sx0 = p0x + ux * u;
+                    double sy0 = p0y + uy * u;
+                    double sx1 = sx0 + nx * profondeur;
+                    double sy1 = sy0 + ny * profondeur;
+
+                    g2.drawLine(
+                            worldToScreenX(sx0), worldToScreenY(sy0),
+                            worldToScreenX(sx1), worldToScreenY(sy1)
+                    );
+                }
             }
         }
     }
+
 
     private void drawMeubles(Graphics2D g2) {
         if (controleur == null || estEnModeCreation()) return;
@@ -1647,6 +1785,41 @@ public class EditorPanel extends JPanel {
     }
 
     /**
+     * Test simple "point dans polygone" (algorithme du rayon horizontal).
+     */
+    private boolean pointDansPolygone(
+            org.example.domain.models.piece.Point p,
+            java.util.List<org.example.domain.models.piece.Point> sommets) {
+
+        if (sommets == null || sommets.size() < 3) {
+            return false;
+        }
+
+        double x = p.getX();
+        double y = p.getY();
+        boolean inside = false;
+        int n = sommets.size();
+
+        for (int i = 0, j = n - 1; i < n; j = i++) {
+            double xi = sommets.get(i).getX();
+            double yi = sommets.get(i).getY();
+            double xj = sommets.get(j).getX();
+            double yj = sommets.get(j).getY();
+
+            boolean intersect =
+                    ((yi > y) != (yj > y)) &&
+                            (x < (xj - xi) * (y - yi) / ((yj - yi) == 0 ? 1e-9 : (yj - yi)) + xi);
+
+            if (intersect) {
+                inside = !inside;
+            }
+        }
+
+        return inside;
+    }
+
+
+    /**
      * Efface tous les éléments chauffants et meubles de la pièce.
      */
     private void effacerTousElementsEtMeubles() {
@@ -1860,6 +2033,11 @@ public class EditorPanel extends JPanel {
             viewOffsetY = oldOffsetY;
         }
     }
+    // Représente le mur cible et l'offset le long de ce mur
+    private static class MurOffset {
+        int indexMur;
+        double offset;
+    }
 
     private static double clamp(double v, double min, double max) {
         return Math.max(min, Math.min(max, v));
@@ -1871,13 +2049,108 @@ public class EditorPanel extends JPanel {
      * 0: haut, 1: droite, 2: bas, 3: gauche.
      */
     private double offsetDepuisSouris(IVueElementChauffant e, double xPouces, double yPouces) {
-        int mur = e.getIndexMur() % 4;
-        // Murs horizontaux (haut/bas) : utiliser X, murs verticaux (droite/gauche) : utiliser Y
-        boolean estHorizontal = (mur == 0 || mur == 2);
-        double coord = estHorizontal ? xPouces : yPouces;
-        double limite = estHorizontal ? pieceLongueurPouces : pieceLargeurPouces;
-        return clamp(coord, 0, limite - e.getLongueurMurale());
+        if (controleur == null) {
+            return e.getOffset();
+        }
+
+        java.util.List<org.example.domain.models.piece.Mur> murs = controleur.listerMurs();
+        int idxMur = e.getIndexMur();
+
+        if (idxMur < 0 || idxMur >= murs.size()) {
+            // Fallback rectangulaire : on garde un comportement proche de l'ancien
+            int murIndex = ((idxMur % 4) + 4) % 4; // modulo positif
+            boolean estHorizontal = (murIndex == 0 || murIndex == 2);
+            double coord = estHorizontal ? xPouces : yPouces;
+            double limite = estHorizontal ? pieceLongueurPouces : pieceLargeurPouces;
+            return clamp(coord, 0, limite - e.getLongueurMurale());
+        }
+
+        org.example.domain.models.piece.Mur mur = murs.get(idxMur);
+        org.example.domain.models.piece.Point debut = mur.getDebut();
+        org.example.domain.models.piece.Point fin   = mur.getFin();
+
+        double ax = debut.getX();
+        double ay = debut.getY();
+        double bx = fin.getX();
+        double by = fin.getY();
+
+        double dx = bx - ax;
+        double dy = by - ay;
+        double longueurMur = Math.hypot(dx, dy);
+        if (longueurMur < 1e-6) {
+            return e.getOffset();
+        }
+
+        // Projection de la souris sur le segment du mur
+        double vx = xPouces - ax;
+        double vy = yPouces - ay;
+
+        // longueur projetée le long du mur (en pouces, depuis le début du mur)
+        double offsetBrut = (vx * dx + vy * dy) / longueurMur;
+
+        // Limite max pour que l’élément reste entièrement sur le mur
+        double maxOffset = Math.max(0.0, longueurMur - e.getLongueurMurale());
+
+        return clamp(offsetBrut, 0.0, maxOffset);
     }
+
+    /**
+     * Trouve le mur le plus proche de la souris et calcule l'offset le long de ce mur
+     * pour un élément chauffant donné.
+     */
+    private MurOffset trouverMurEtOffsetLePlusProche(double xPouces,
+                                                     double yPouces,
+                                                     IVueElementChauffant elem) {
+        if (controleur == null || elem == null) return null;
+
+        java.util.List<org.example.domain.models.piece.Mur> murs = controleur.listerMurs();
+        if (murs == null || murs.isEmpty()) return null;
+
+        MurOffset best = null;
+        double bestDist = Double.MAX_VALUE;
+
+        for (int i = 0; i < murs.size(); i++) {
+            org.example.domain.models.piece.Mur mur = murs.get(i);
+            org.example.domain.models.piece.Point debut = mur.getDebut();
+            org.example.domain.models.piece.Point fin   = mur.getFin();
+
+            double ax = debut.getX();
+            double ay = debut.getY();
+            double bx = fin.getX();
+            double by = fin.getY();
+
+            // distance point-segment en unités "pouces"
+            double dist = distancePointSegment(xPouces, yPouces, ax, ay, bx, by);
+            if (dist >= bestDist) {
+                continue;
+            }
+
+            double dx = bx - ax;
+            double dy = by - ay;
+            double longueurMur = Math.hypot(dx, dy);
+            if (longueurMur < 1e-6) {
+                continue; // mur dégénéré
+            }
+
+            // projection de la souris sur la droite du mur, exprimée en "longueur depuis le début du mur"
+            double vx = xPouces - ax;
+            double vy = yPouces - ay;
+            double offsetBrut = (vx * dx + vy * dy) / longueurMur;
+
+            // on borne pour que l'élément reste entièrement sur le mur
+            double maxOffset = Math.max(0.0, longueurMur - elem.getLongueurMurale());
+            double offset = clamp(offsetBrut, 0.0, maxOffset);
+
+            bestDist = dist;
+            if (best == null) best = new MurOffset();
+            best.indexMur = i;
+            best.offset = offset;
+        }
+
+        return best;
+    }
+
+
 
     /**
      * Recentrer la pièce dans la vue (en gardant le zoom courant).
