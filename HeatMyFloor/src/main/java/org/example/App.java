@@ -8,6 +8,8 @@ import org.example.domain.services.ServicePersistance;
 import org.example.domain.services.SelectionService;
 import org.example.GUI.StartupWindow;
 
+import javax.swing.JPopupMenu;
+import javax.swing.JMenuItem;
 
 import javax.swing.*;
 import java.awt.*;
@@ -27,11 +29,21 @@ public class App {
     private static ToolPanel toolPanel;
     private static JToggleButton editionModeButton;
     private static JToggleButton visualisationModeButton;
+    private static JButton deleteFilButton;
+
+    private static JLabel filInfoLabel;
 
     private static GestionnaireAnnulation gestionnaireAnnulation;
     private static ControleurHeatMyFloor controleur;
     private static File fichierCourant;
     private static JFrame mainFrame;
+
+    private static ButtonGroup toolsGroup;
+    private static JToggleButton drawButton;
+
+    static FilPanel filPanel;
+
+
 
 
     public static void main(String[] args) {
@@ -57,26 +69,40 @@ public class App {
         JToolBar toolbar = createToolBar();
         contentPanel.add(toolbar, BorderLayout.NORTH);
 
-        // === Barre de statut (coordonnées souris) ===
-        JLabel coordLabel = new JLabel("x: -, y: -");
-        coordLabel.setBorder(new EmptyBorder(2, 8, 2, 8));
-
-        JPanel statusBar = new JPanel(new BorderLayout());
-        statusBar.add(coordLabel, BorderLayout.WEST);
-
-        contentPanel.add(statusBar, BorderLayout.SOUTH);
-
         // === Contrôleur de domaine ===
         controleur = new ControleurHeatMyFloor();
-
-        // Service de sélection (une seule instance)
         SelectionService selectionService = new SelectionService();
-
         gestionnaireAnnulation = new GestionnaireAnnulation();
-
 
         // Panneau d'édition (centre)
         editorPanel = new EditorPanel(controleur, selectionService, gestionnaireAnnulation);
+
+        // === Barre de statut (coordonnées souris) ===
+        JLabel coordLabel = new JLabel("x: -, y: -");
+        coordLabel.setBorder(new EmptyBorder(2, 6, 2, 6));   // un peu de marge interne
+        JPanel coordPanel = new JPanel(new BorderLayout());
+        coordPanel.add(coordLabel, BorderLayout.CENTER);
+        coordPanel.setBorder(BorderFactory.createLineBorder(new Color(180, 180, 180)));
+        coordPanel.setOpaque(true);
+        coordPanel.setBackground(Color.GRAY);
+
+        JPanel statusBar = new JPanel(new BorderLayout());
+        statusBar.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(200, 200, 200))); // petite ligne grise en haut
+        statusBar.add(coordLabel, BorderLayout.WEST);
+
+
+        // === Label d'info pour le fil (en haut du mainPanel) ===
+        filInfoLabel = new JLabel("Aucun fil défini");
+        filInfoLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+        // === Fil Panel ===
+        filPanel = new FilPanel(controleur, editorPanel, filInfoLabel);
+        statusBar.add(filPanel, BorderLayout.CENTER);
+        statusBar.add(filInfoLabel, BorderLayout.EAST);
+
+
+        contentPanel.add(statusBar, BorderLayout.SOUTH);
+
         editorPanel.setCoordLabel(coordLabel);
 
         // Panneau d'outils (gauche)
@@ -84,12 +110,12 @@ public class App {
 
         // Panneau de droite (infos de sélection)
         SidePropertiesPanel sidePropertiesPanel = new SidePropertiesPanel(selectionService, controleur,editorPanel,gestionnaireAnnulation);
-        
+
         // Écouter les changements de sélection de point pour mettre à jour la sidebar
         editorPanel.addPointSelectionListener(() -> sidePropertiesPanel.mettreÀJourPointSélectionné());
 
         JPanel mainPanel = new JPanel(new BorderLayout());
-
+        //mainPanel.add(filInfoLabel, BorderLayout.NORTH);
         mainPanel.add(toolPanel, BorderLayout.WEST);
         mainPanel.add(editorPanel, BorderLayout.CENTER);
         mainPanel.add(sidePropertiesPanel, BorderLayout.EAST);
@@ -101,13 +127,13 @@ public class App {
         // Afficher la fenêtre de démarrage par-dessus la fenêtre principale
         StartupWindow startupWindow = new StartupWindow(mainFrame);
         StartupWindow.StartupResult result = startupWindow.showDialog();
-        
+
         // Traiter le résultat de la fenêtre de démarrage
         if (result == StartupWindow.StartupResult.CANCEL) {
             System.exit(0);
             return;
         }
-        
+
         SwingUtilities.invokeLater(() -> {
             if (result == StartupWindow.StartupResult.CREATE_REGULAR) {
                 // Créer une pièce régulière
@@ -210,13 +236,13 @@ public class App {
         org.example.GUI.ConfigurationWindow configWindow = new org.example.GUI.ConfigurationWindow(mainFrame);
         configWindow.afficher();
     }
-    
+
     /**
      * Met à jour le titre de la fenêtre principale avec le nom du fichier courant.
      */
     private static void mettreAJourTitreFenetre() {
         if (mainFrame == null) return;
-        
+
         String titreBase = "HeatMyFloor - Éditeur de planchers chauffants";
         if (fichierCourant != null) {
             String nomFichier = fichierCourant.getName();
@@ -283,9 +309,10 @@ public class App {
 
         toolbar.add(Box.createHorizontalStrut(10));
 
-        ButtonGroup toolsGroup = new ButtonGroup();
-
-        JToggleButton drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
+        //ButtonGroup toolsGroup = new ButtonGroup();
+        toolsGroup = new ButtonGroup();
+        //JToggleButton drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
+        drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
         drawButton.addActionListener(e -> handleDrawTool());
         toolsGroup.add(drawButton);
         toolbar.add(drawButton);
@@ -308,17 +335,17 @@ public class App {
         toolbar.addSeparator();
         toolbar.add(Box.createHorizontalStrut(10));
 
-        JToggleButton bufferZoneButton = createToggleToolButton("buffer_zone.png", "Zone tampon");
-        bufferZoneButton.addActionListener(e -> handleBufferZone());
-        toolsGroup.add(bufferZoneButton);
-        toolbar.add(bufferZoneButton);
-
-        toolbar.add(Box.createHorizontalStrut(5));
-
-        JToggleButton deadZoneButton = createToggleToolButton("dead_zone.png", "Zone interdite");
-        deadZoneButton.addActionListener(e -> handleForbiddenZone());
-        toolsGroup.add(deadZoneButton);
-        toolbar.add(deadZoneButton);
+//        JToggleButton bufferZoneButton = createToggleToolButton("buffer_zone.png", "Zone tampon");
+//        bufferZoneButton.addActionListener(e -> handleBufferZone());
+//        toolsGroup.add(bufferZoneButton);
+//        toolbar.add(bufferZoneButton);
+//
+//        toolbar.add(Box.createHorizontalStrut(5));
+//
+//        JToggleButton deadZoneButton = createToggleToolButton("dead_zone.png", "Zone interdite");
+//        deadZoneButton.addActionListener(e -> handleForbiddenZone());
+//        toolsGroup.add(deadZoneButton);
+//        toolbar.add(deadZoneButton);
 
 
 
@@ -368,10 +395,36 @@ public class App {
     }
 
     private static void handleDrawTool() {
-        if (editorPanel != null) {
-            editorPanel.setOutilActif("draw");
+        if (editorPanel == null) return;
+
+        if (EditorPanel.OUTIL_FIL.equals(editorPanel.getOutilActif())) {
+            // 2ᵉ clic → on désactive le fil
+            editorPanel.setOutilActif("");
+            toolsGroup.clearSelection();
+
+            if (filPanel != null) {
+                filPanel.showPanel(false);
+                filPanel.getParent().revalidate();
+                filPanel.getParent().repaint();
+            }
+        } else {
+            // 1er clic → on active le fil
+            editorPanel.setOutilActif(EditorPanel.OUTIL_FIL);
+
+            if (filPanel != null) {
+                filPanel.showPanel(true);
+                filPanel.getParent().revalidate();
+                filPanel.getParent().repaint();
+            }
         }
     }
+
+//    private static void handleDrawTool() {
+//        if (editorPanel != null) {
+//            editorPanel.setOutilActif(EditorPanel.OUTIL_FIL);
+//        }
+//    }
+
 
     private static void handleMoveTool() {
         if (editorPanel != null) {
@@ -550,7 +603,7 @@ public class App {
                     extension = "." + extensions[0];
                 }
             }
-            
+
             // Ajouter l'extension si elle n'est pas présente
             if (!fichier.getName().endsWith(".hmf") && !fichier.getName().endsWith(".json")) {
                 fichier = new File(fichier.getParent(), fichier.getName() + extension);
@@ -558,10 +611,10 @@ public class App {
                 // Si l'extension existe mais ne correspond pas au filtre, la remplacer
                 String nomFichier = fichier.getName();
                 if (nomFichier.endsWith(".hmf") && extension.equals(".json")) {
-                    fichier = new File(fichier.getParent(), 
+                    fichier = new File(fichier.getParent(),
                         nomFichier.substring(0, nomFichier.length() - 4) + ".json");
                 } else if (nomFichier.endsWith(".json") && extension.equals(".hmf")) {
-                    fichier = new File(fichier.getParent(), 
+                    fichier = new File(fichier.getParent(),
                         nomFichier.substring(0, nomFichier.length() - 5) + ".hmf");
                 }
             }
@@ -629,4 +682,5 @@ public class App {
                 );
         }
     }
+
 }

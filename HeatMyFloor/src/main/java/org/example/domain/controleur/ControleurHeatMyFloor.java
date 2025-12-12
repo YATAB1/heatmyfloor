@@ -1,6 +1,15 @@
 package org.example.domain.controleur;
 
 import org.example.domain.models.meubles.*;
+
+import org.example.domain.models.fil.Fil;
+import org.example.domain.models.fil.SegmentFil;
+import org.example.domain.models.grille.NoeudGrille;
+import org.example.domain.models.grille.Grille;
+import org.example.domain.models.grille.Membrane;
+
+import org.example.domain.models.meubles.Direction;
+import org.example.domain.models.meubles.Meuble;
 import org.example.domain.models.piece.Piece;
 import org.example.domain.models.projet.Projet;
 import org.example.domain.vue.IVueMeuble;
@@ -10,6 +19,9 @@ import org.example.domain.models.piece.Unite;
 import static org.example.domain.models.piece.ConvertisseurImperial.*;
 import org.example.domain.vue.IVueElementChauffant;
 
+import org.example.domain.models.piece.Mur;
+import org.example.domain.models.piece.Thermostat;
+import org.example.domain.models.piece.Point;
 
 
 import java.util.ArrayList;
@@ -19,9 +31,18 @@ import java.util.List;
 public class ControleurHeatMyFloor {
 
     private Projet projet;
+    private Fil filActuel;
+    private Grille grille;
+
+    private String derniereErreurFil = null;
+
+    private Double thermostatX = null;
+    private Double thermostatY = null;
+
 
     public ControleurHeatMyFloor() {
         this.projet = new Projet(new Piece(144, 96));
+        genererGrille();
     }
 
     /**
@@ -148,7 +169,7 @@ public class ControleurHeatMyFloor {
                 mDrain.ajouterDrain(new org.example.domain.models.meubles.Drain(centreX, centreY));
             }
         }
-        
+
         return toVue(m);
     }
 
@@ -268,7 +289,7 @@ public class ControleurHeatMyFloor {
             double longueurFinale = clamp(nouvelleLongueur, 1, maxLongueur);
             m.setLargeur(largeurFinale);
             m.setLongueur(longueurFinale);
-            
+
             // Recontraindre la position après redimensionnement
             double[] pos = p.contraindreRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale);
             m.setX(pos[0]);
@@ -277,10 +298,10 @@ public class ControleurHeatMyFloor {
             // Pour les pièces irrégulières, essayer différentes tailles et trouver la plus grande valide
             double largeurFinale = nouvelleLargeur;
             double longueurFinale = nouvelleLongueur;
-            
+
             // Réduire progressivement si nécessaire jusqu'à trouver une taille valide
             double step = Math.min(nouvelleLargeur, nouvelleLongueur) / 20.0;
-            while (!p.contientRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale) && 
+            while (!p.contientRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale) &&
                    (largeurFinale > 1 || longueurFinale > 1)) {
                 if (largeurFinale > nouvelleLargeur * 0.5) {
                     largeurFinale = Math.max(1, largeurFinale - step);
@@ -292,14 +313,14 @@ public class ControleurHeatMyFloor {
                     break;
                 }
             }
-            
+
             // Si toujours invalide, contraindre la position aussi
             if (!p.contientRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale)) {
                 double[] pos = p.contraindreRectangle(m.getX(), m.getY(), largeurFinale, longueurFinale);
                 m.setX(pos[0]);
                 m.setY(pos[1]);
             }
-            
+
             m.setLargeur(largeurFinale);
             m.setLongueur(longueurFinale);
         }
@@ -343,7 +364,7 @@ public class ControleurHeatMyFloor {
         // Créer un drain temporaire pour obtenir le diamètre par défaut
         org.example.domain.models.meubles.Drain drainTemp = new org.example.domain.models.meubles.Drain(x, y);
         double rayonDrain = drainTemp.getDiametrePouces() / 2.0;
-        
+
         if (!m.estDansZoneValideDrain(x, y, rayonDrain)) {
             throw new IllegalArgumentException("Le drain doit être dans la zone valide du meuble (meuble + rayon du drain).");
         }
@@ -447,7 +468,7 @@ public class ControleurHeatMyFloor {
         // Bornes à l’intérieur du meuble
         Drain ancien = drains.get(indexDrain);
         double rayonDrain = ancien.getDiametrePouces() / 2.0;
-        
+
         // Projeter le point dans la zone valide (meuble + rayon du drain)
         double[] positionProjetee = m.projeterDansZoneValideDrain(nouveauX, nouveauY, rayonDrain);
         double xFinal = positionProjetee[0];
@@ -678,11 +699,47 @@ public class ControleurHeatMyFloor {
     public int trouverElementChauffantAu(double xPouces, double yPouces) {
         return projet.indexOfElementChauffantAu(xPouces, yPouces, requirePiece());
     }
+    // ================== THERMOSTAT ==================
+
+    /** Place le thermostat sur un mur (offset en pouces depuis le début du mur). */
+    public void definirThermostatPouces(int indexMur, double offsetPouces) {
+        Piece p = requirePiece();
+        java.util.List<Mur> murs = p.getMurs();
+        if (indexMur < 0 || indexMur >= murs.size()) {
+            throw new IllegalArgumentException("Index de mur invalide: " + indexMur);
+        }
+        Mur mur = murs.get(indexMur);
+        p.placerThermostatSurMur(mur, offsetPouces);
+    }
+
+    /** Indique s'il existe un thermostat dans la pièce actuelle. */
+    public boolean aUnThermostat() {
+        Piece p = requirePiece();
+        return p.getThermostat() != null;
+    }
+
+    /**
+     * Renvoie la position du thermostat en pouces (x,y) ou null s'il n'y en a pas.
+     */
+    public double[] getThermostatPositionPouces() {
+        Piece p = requirePiece();
+        Thermostat thermo = p.getThermostat();
+        if (thermo == null) return null;
+        Point pos = thermo.getPosition();
+        return new double[]{pos.getX(), pos.getY()};
+    }
+
+    public void definirPositionThermostat(double xPouces, double yPouces) {
+        this.thermostatX = xPouces;
+        this.thermostatY = yPouces;
+    }
+
 
     // ---- helpers ----
     private ElementChauffantMur requireElement(int index) {
         return projet.getElementChauffant(index);
     }
+
 
     /** Adapter read-only vers la vue */
     private IVueElementChauffant toVue(final ElementChauffantMur e, final Piece p) {
@@ -707,6 +764,369 @@ public class ControleurHeatMyFloor {
             default:    return v;
         }
     }
+    // ===================== FIL CHAUFFANT =====================
+
+    public void definirFilDepuisChemin(List<NoeudGrille> chemin) {
+        if (chemin == null || chemin.isEmpty()) {
+            filActuel = null;
+        } else {
+            filActuel = new Fil(chemin);   // on accepte 1, 2, 3... nœuds
+        }
+    }
+
+    public boolean etendreFil(NoeudGrille nouveauNoeud) {
+        //if (nouveauNoeud == null) return false;
+
+        // on reset le message à chaque tentative
+        derniereErreurFil = null;
+
+        // 1) Si aucun fil → on accepte le premier noeud sans règle spéciale
+//        if (filActuel == null || filActuel.getChemin().isEmpty()) {
+//            List<NoeudGrille> debut = new ArrayList<>();
+//            debut.add(nouveauNoeud);
+//            definirFilDepuisChemin(debut);
+//            return true;
+//        }
+
+        // 1) Premier noeud du fil : DOIT être le thermostat
+        if (filActuel == null || filActuel.getChemin().isEmpty()) {
+
+            // Le thermostat est défini
+            if (thermostatX != null && thermostatY != null) {
+
+                // Vérifier que le clic touche le bon noeud
+                double dx = nouveauNoeud.getXPouces() - thermostatX;
+                double dy = nouveauNoeud.getYPouces() - thermostatY;
+                double dist2 = dx*dx + dy*dy;
+
+                if (dist2 > 0.01) { // tolérance (0.1 pouce ≈ 2 mm)
+                    derniereErreurFil = "Le fil doit commencer au thermostat.";
+                    return false;
+                }
+            }
+
+            // OK → démarrer officiellement le fil
+            List<NoeudGrille> debut = new ArrayList<>();
+            debut.add(nouveauNoeud);
+            definirFilDepuisChemin(debut);
+            return true;
+        }
+
+        // 2) Sinon on applique les règles sur le segment (dernier -> nouveau)
+        NoeudGrille dernier = filActuel.getDernier();
+        if (dernier == null) {
+            // sécurité : si jamais
+            List<NoeudGrille> debut = new ArrayList<>();
+            debut.add(nouveauNoeud);
+            definirFilDepuisChemin(debut);
+            return true;
+        }
+
+        // === RÈGLE 1 : pas de diagonale (même ligne OU même colonne) ===
+        boolean memeColonne = dernier.getCol() == nouveauNoeud.getCol();
+        boolean memeLigne   = dernier.getRow() == nouveauNoeud.getRow();
+
+        if (!memeColonne && !memeLigne) {
+            //System.out.println("Refus : mouvement diagonal interdit.");
+            derniereErreurFil = "Impossible : le fil ne peut pas aller en diagonale.";
+            return false;
+        }
+
+        // === RÈGLE 2 : pas de collision avec les meubles ===
+        if (!estSegmentValide(dernier, nouveauNoeud)) {
+            //System.out.println("Refus : segment coupe un meuble.");
+            derniereErreurFil = "Impossible : le fil ne peut pas passer sous un meuble.";
+            if (filActuel != null) filActuel.setValide(false);
+            return false;
+        }
+
+        // === RÈGLE 3 : ne doit pas se croiser lui-même ===
+        if (segmentCroiseFil(dernier, nouveauNoeud)) {
+            derniereErreurFil = "Impossible : le fil ne peut pas se croiser lui-même.";
+            return false;
+        }
+
+        // 3) Tout est OK → on étend le fil
+        filActuel.etendre(nouveauNoeud);
+        return true;
+    }
+
+
+    /** Retourne le fil actuel (peut être null). */
+    public Fil getFil() {
+        return filActuel;
+    }
+
+    /** Supprime complètement le fil. */
+    public void supprimerFil() {
+        filActuel = null;
+    }
+//    public void supprimerFil() {
+//        if (modele != null) {
+//            modele.supprimerFil();
+//        }
+//    }
+
+    /** Y a-t-il un fil dans le projet ? */
+    public boolean aUnFil() {
+        return filActuel != null && !filActuel.getChemin().isEmpty();
+    }
+//    public boolean aUnFil() {
+//        return modele != null && modele.aUnFil();
+//    }
+
+    /** Segments du fil, pratique pour l’affichage dans l’EditorPanel. */
+    public java.util.List<SegmentFil> getSegmentsFil() {
+        if (filActuel == null) {
+            return java.util.Collections.emptyList();
+        }
+
+        java.util.List<SegmentFil> segments = new java.util.ArrayList<>();
+        java.util.List<NoeudGrille> chemin = filActuel.getChemin();
+        for (int i = 1; i < chemin.size(); i++) {
+            NoeudGrille a = chemin.get(i - 1);
+            NoeudGrille b = chemin.get(i);
+            segments.add(new SegmentFil(a, b));
+        }
+        return java.util.Collections.unmodifiableList(segments);
+    }
+
+    public void genererGrille() {
+        // version par défaut utilisée dans le constructeur
+        genererGrille(3.0);
+    }
+
+    public void genererGrille(double pasPouce) {
+        Piece p = requirePiece();
+        // pas = 3 pouces entre intersections (tu peux changer)
+        double pas = 3.0;
+        Membrane membrane = new Membrane(
+                pas,   // espacement entre points
+                0,     // origine X
+                0      // origine Y
+        );
+        this.grille = new Grille(membrane, p.getLongueur(), p.getLargeur());
+    }
+
+
+    public Grille getGrille() { return grille; }
+
+
+    public boolean estSegmentValide(NoeudGrille a, NoeudGrille b) {
+        if (a == null || b == null) return false;
+
+        double ax = a.getXPouces();
+        double ay = a.getYPouces();
+        double bx = b.getXPouces();
+        double by = b.getYPouces();
+
+        // On récupère tous les meubles
+        for (IVueMeuble vm : listerMeubles()) {
+            double x = vm.getX();
+            double y = vm.getY();
+            double w = vm.getLargeur();
+            double h = vm.getLongueur();
+
+            if (segmentIntersecteRectangle(ax, ay, bx, by, x, y, w, h)) {
+                System.out.println("Segment refuse : collision avec meuble.");
+                return false;
+            }
+        }
+
+        return true;
+    }
+    // Vérifie si un segment (A(ax,ay) -> B(bx,by)) coupe le rectangle
+    // défini par (rx, ry, rw, rh)
+    private boolean segmentIntersecteRectangle(double ax, double ay,
+                                               double bx, double by,
+                                               double rx, double ry,
+                                               double rw, double rh) {
+        double rx2 = rx + rw;
+        double ry2 = ry + rh;
+
+        // 1) Un des deux points est déjà dans le rectangle
+        if (pointDansRectangle(ax, ay, rx, ry, rx2, ry2) ||
+                pointDansRectangle(bx, by, rx, ry, rx2, ry2)) {
+            return true;
+        }
+
+        // 2) Sinon, on teste l'intersection avec chacun des 4 côtés
+        //   côté haut    : (rx,ry)   -> (rx2,ry)
+        //   côté bas     : (rx,ry2)  -> (rx2,ry2)
+        //   côté gauche  : (rx,ry)   -> (rx,ry2)
+        //   côté droit   : (rx2,ry)  -> (rx2,ry2)
+
+        if (segmentsIntersectent(ax, ay, bx, by, rx,  ry,  rx2, ry )) return true;
+        if (segmentsIntersectent(ax, ay, bx, by, rx,  ry2, rx2, ry2)) return true;
+        if (segmentsIntersectent(ax, ay, bx, by, rx,  ry,  rx,  ry2)) return true;
+        if (segmentsIntersectent(ax, ay, bx, by, rx2, ry,  rx2, ry2)) return true;
+
+        return false;
+    }
+
+    private boolean pointDansRectangle(double px, double py,
+                                       double rx1, double ry1,
+                                       double rx2, double ry2) {
+        return px >= rx1 && px <= rx2 &&
+                py >= ry1 && py <= ry2;
+    }
+
+    // Test standard d'intersection entre deux segments 2D
+    private boolean segmentsIntersectent(double p1x, double p1y, double p2x, double p2y,
+                                         double p3x, double p3y, double p4x, double p4y) {
+        double d1 = orientation(p3x, p3y, p4x, p4y, p1x, p1y);
+        double d2 = orientation(p3x, p3y, p4x, p4y, p2x, p2y);
+        double d3 = orientation(p1x, p1y, p2x, p2y, p3x, p3y);
+        double d4 = orientation(p1x, p1y, p2x, p2y, p4x, p4y);
+
+        if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+                ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+            return true;
+        }
+
+        // Cas colinéaires (on autorise l'égalité à 0)
+        if (d1 == 0 && surSegment(p3x, p3y, p4x, p4y, p1x, p1y)) return true;
+        if (d2 == 0 && surSegment(p3x, p3y, p4x, p4y, p2x, p2y)) return true;
+        if (d3 == 0 && surSegment(p1x, p1y, p2x, p2y, p3x, p3y)) return true;
+        if (d4 == 0 && surSegment(p1x, p1y, p2x, p2y, p4x, p4y)) return true;
+
+        return false;
+    }
+
+    private double orientation(double ax, double ay,
+                               double bx, double by,
+                               double cx, double cy) {
+        // >0 : gauche, <0 : droite, =0 : colinéaire
+        return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    }
+
+    private boolean surSegment(double ax, double ay, double bx, double by,
+                               double px, double py) {
+        return px >= Math.min(ax, bx) && px <= Math.max(ax, bx) &&
+                py >= Math.min(ay, by) && py <= Math.max(ay, by);
+    }
+
+
+
+    public void initialiserFil(double pasPouces,
+                               double longueurFilPieds,
+                               double distMinEntreFilsPouces) {
+
+        // 1) On s'assure qu'il y a bien une pièce
+        requirePiece(); // lève une exception si aucune pièce
+
+        // 2) On régénère la grille avec le pas choisi
+        genererGrille(pasPouces);
+
+        // 3) On réinitialise le fil actuel (on repart à zéro)
+        filActuel = null;
+
+        // 4) Pour l'instant on ne fait rien avec longueurFilPieds et distMinEntreFilsPouces.
+        //    On les utilisera plus tard pour les contraintes de chemin.
+    }
+
+    public String getDerniereErreurFil() {
+        return derniereErreurFil;
+    }
+
+
+    /** Retourne true si le segment [a,b] intersecte un segment existant du fil. */
+    private boolean segmentCroiseFil(NoeudGrille a, NoeudGrille b) {
+        if (filActuel == null) return false;
+
+        java.util.List<NoeudGrille> chemin = filActuel.getChemin();
+        if (chemin.size() < 2) return false;
+
+        double ax = a.getXPouces();
+        double ay = a.getYPouces();
+        double bx = b.getXPouces();
+        double by = b.getYPouces();
+
+        for (int i = 1; i < chemin.size(); i++) {
+            NoeudGrille c = chemin.get(i - 1);
+            NoeudGrille d = chemin.get(i);
+
+            // on ignore les segments qui touchent le dernier point (c' est normal)
+            if (c.equals(a) || d.equals(a)) {
+                continue;
+            }
+
+            double cx = c.getXPouces();
+            double cy = c.getYPouces();
+            double dx = d.getXPouces();
+            double dy = d.getYPouces();
+
+            if (segmentsIntersectent(ax, ay, bx, by, cx, cy, dx, dy)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
+    //yassine tabet
+public record ThermostatDTO(
+        int indexMur,       // ou id du mur
+        double distanceDepuisDebut
+        ) {}
+
+    /**
+     * Retourne les infos du thermostat sous forme de DTO :
+     * - index du mur (0=haut,1=droit,2=bas,3=gauche)
+     * - distance depuis le début du mur (en pouces)
+     * Retourne null s'il n'y a pas de thermostat.
+     */
+    public ThermostatDTO getThermostatDTO() {
+        Piece p = requirePiece();
+        Thermostat thermo = p.getThermostat();
+        if (thermo == null) {
+            return null;
+        }
+
+        Mur murThermo = thermo.getMurAssocie();
+        java.util.List<Mur> murs = p.getMurs();
+
+        // Chercher l'index du mur
+        int idxMur = -1;
+        for (int i = 0; i < murs.size(); i++) {
+            Mur m = murs.get(i);
+            if (pointsEgaux(m.getDebut(), murThermo.getDebut())
+                    && pointsEgaux(m.getFin(), murThermo.getFin())) {
+                idxMur = i;
+                break;
+            }
+        }
+        if (idxMur < 0) {
+            idxMur = 0;
+        }
+
+        // distance le long du mur (en supposant murs horizontaux/verticaux)
+        Point debut = murThermo.getDebut();
+        Point fin   = murThermo.getFin();
+        Point pos   = thermo.getPosition();
+
+        double dxMur = fin.getX() - debut.getX();
+        double dyMur = fin.getY() - debut.getY();
+
+        double distance;
+        if (Math.abs(dxMur) >= Math.abs(dyMur)) {
+            // mur horizontal : on suit X
+            distance = Math.abs(pos.getX() - debut.getX());
+        } else {
+            // mur vertical : on suit Y
+            distance = Math.abs(pos.getY() - debut.getY());
+        }
+
+        return new ThermostatDTO(idxMur, distance);
+    }
+
+    /** Comparaison de points avec une petite tolérance. */
+    private static boolean pointsEgaux(Point a, Point b) {
+        if (a == null || b == null) return false;
+        double eps = 1e-6;
+        return Math.abs(a.getX() - b.getX()) < eps
+                && Math.abs(a.getY() - b.getY()) < eps;
+    }
+
 
 }
- 
