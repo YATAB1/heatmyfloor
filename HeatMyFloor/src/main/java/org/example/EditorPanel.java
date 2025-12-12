@@ -674,6 +674,7 @@ public class EditorPanel extends JPanel {
                 }
 
                 // Drag d'un élément chauffant mural : peut maintenant changer de mur
+                // Drag d'un élément chauffant mural : peut maintenant changer de mur
                 if (controleur != null && elementSelectionneIndex >= 0 && enDragElement) {
                     // Position de la souris en pouces
                     double xP = screenToWorldX(e.getX());
@@ -690,16 +691,18 @@ public class EditorPanel extends JPanel {
                             int murActuel = v.getIndexMur();
                             double offsetActuel = v.getOffset();
 
-                            // 1) Si nécessaire, on change d'abord de mur
+                            // 1) Changer de mur si besoin
                             if (murActuel != mo.indexMur) {
                                 controleur.changerMurElementChauffant(elementSelectionneIndex, mo.indexMur);
                             }
 
-                            // 2) Ensuite on met à jour l'offset sur ce mur
-                            // (tu peux enlever le if si tu t'en fiches d'éviter les appels inutiles)
+                            // 2) Mettre à jour l'offset
                             if (Math.abs(offsetActuel - mo.offset) > 1e-6) {
                                 controleur.deplacerElementChauffant(elementSelectionneIndex, mo.offset);
                             }
+
+                            // 3) S'assurer que la longueur est compatible avec ce mur
+                            controleur.adapterLongueurElementChauffant(elementSelectionneIndex);
 
                             repaint();
                         }

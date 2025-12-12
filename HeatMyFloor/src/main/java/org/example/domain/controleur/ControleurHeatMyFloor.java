@@ -27,6 +27,8 @@ import org.example.domain.models.piece.Point;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 public class ControleurHeatMyFloor {
 
@@ -38,6 +40,10 @@ public class ControleurHeatMyFloor {
 
     private Double thermostatX = null;
     private Double thermostatY = null;
+    // Mémorise la longueur "nominale" des éléments chauffants
+// pour pouvoir la restaurer lorsqu'on les remet sur un mur plus long.
+    private final Map<ElementChauffantMur, Double> longueursNominalesElements = new HashMap<>();
+
 
 
     public ControleurHeatMyFloor() {
@@ -649,6 +655,9 @@ public class ControleurHeatMyFloor {
         Piece p = requirePiece();
         ElementChauffantMur e = new ElementChauffantMur(indexMur, offsetPouces, longueurPouces, profondeurPouces, p);
         projet.addElementChauffant(e);
+        // La "vraie" longueur souhaitée par l'utilisateur au moment de l'ajout
+        longueursNominalesElements.put(e, longueurPouces);
+
         return toVue(e, p);
     }
 
@@ -683,17 +692,69 @@ public class ControleurHeatMyFloor {
         ElementChauffantMur e = requireElement(index);
         e.setLongueurMurale(nouvelleLongueurPouces, p);
         e.setProfondeur(nouvelleProfondeurPouces);
+
+        // La nouvelle valeur devient la longueur de référence
+        longueursNominalesElements.put(e, e.getLongueurMurale());
     }
+
     public void changerMurElementChauffant(int index, int nouveauIndexMur) {
         Piece p = requirePiece();
         ElementChauffantMur e = requireElement(index);
         e.setIndexMur(nouveauIndexMur, p);
+
+        // On adapte la longueur à ce nouveau mur
+        adapterLongueurElementChauffant(index);
     }
 
+
+
+    /**
+     * Adapte la longueur de l'élément chauffant au mur courant :
+     * - si le mur est plus court que la longueur nominale -> on raccourcit
+     * - si le mur est assez long -> on remet la longueur nominale.
+     */
+    public void adapterLongueurElementChauffant(int index) {
+        Piece p = requirePiece();
+        ElementChauffantMur e = requireElement(index);
+
+        // Longueur "nominale" : celle choisie par l'utilisateur (ou la valeur actuelle par défaut)
+        Double longueurNominale = longueursNominalesElements.get(e);
+        if (longueurNominale == null) {
+            longueurNominale = e.getLongueurMurale();
+            longueursNominalesElements.put(e, longueurNominale);
+        }
+
+        java.util.List<Mur> murs = p.getMurs();
+        int idxMur = e.getIndexMur();
+        if (idxMur < 0 || idxMur >= murs.size()) {
+            return; // mur invalide, on ne fait rien
+        }
+
+        Mur mur = murs.get(idxMur);
+        Point debut = mur.getDebut();
+        Point fin   = mur.getFin();
+
+        // Longueur du mur en pouces (distance entre les deux points)
+        double dx = fin.getX() - debut.getX();
+        double dy = fin.getY() - debut.getY();
+        double longueurMur = Math.sqrt(dx * dx + dy * dy);
+
+        // On limite par la longueur du mur
+        double longueurSouhaitee = Math.min(longueurNominale, longueurMur);
+
+        e.setLongueurMurale(longueurSouhaitee, p);
+    }
+
+
     public void supprimerElementChauffant(int index) {
+        ElementChauffantMur e = requireElement(index);
+        // On enlève sa longueur nominale
+        longueursNominalesElements.remove(e);
+
         if (!projet.removeElementChauffant(index))
             throw new IndexOutOfBoundsException("Élément chauffant introuvable: " + index);
     }
+
 
     /** Trouve l’élément sous la souris (x,y en pouces) */
     public int trouverElementChauffantAu(double xPouces, double yPouces) {
