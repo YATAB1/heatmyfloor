@@ -315,34 +315,38 @@ public class EditorPanel extends JPanel {
 
                     // 🧵 Mode FIL : le clic sert à étendre le fil, on ne fait PAS la logique drains/meubles
                     if (OUTIL_FIL.equals(outilActif)) {
+
+                        // ✅ 1) Si pas en mode manuel, on ignore les clics sur la grille
+                        // (le fil se fera seulement via "Générer automatiquement")
+                        if (org.example.App.filPanel != null && !org.example.App.filPanel.isModeManuel()) {
+                            // optionnel : petit message
+                            org.example.App.filPanel.setMessage("Mode auto : utilisez 'Générer automatiquement' (activez Manuel pour cliquer).");
+                            return;
+                        }
+
                         Grille grille = controleur.getGrille();
                         if (grille != null) {
                             NoeudGrille noeud = trouverNoeudLePlusProche(grille, xPouces, yPouces);
                             if (noeud != null) {
-                                    boolean ok = controleur.etendreFil(noeud);
-//                                if (ok) {
-//                                    System.out.println("Noeud accepté pour le fil");
-//                                } else {
-//                                    System.out.println("Noeud refusé (diagonale ou collision)");
-//                                }
+                                boolean ok = controleur.etendreFil(noeud);
 
                                 if (!ok) {
                                     String err = controleur.getDerniereErreurFil();
-                                    if (org.example.App.filPanel != null) { // ou autre accès à ton FilPanel
+                                    if (org.example.App.filPanel != null) {
                                         org.example.App.filPanel.setMessage(err);
                                     }
                                 } else {
                                     if (org.example.App.filPanel != null) {
-                                        org.example.App.filPanel.setMessage(""); // efface le message
+                                        org.example.App.filPanel.setMessage("");
                                     }
                                 }
 
                                 repaint();
                             }
                         }
-                        return; // ⛔ on s'arrête ici : pas de sélection de drain/meuble en mode FIL
-                    }
 
+                        return; // ⛔ pas de sélection drain/meuble en mode FIL
+                    }
                     // 0) Tentative de sélection du fil (si on n'est PAS en mode "draw")
                     //if (!"draw".equals(outilActif) && controleur.aUnFil()) {
                     if (!OUTIL_FIL.equals(outilActif) && controleur.aUnFil()) {

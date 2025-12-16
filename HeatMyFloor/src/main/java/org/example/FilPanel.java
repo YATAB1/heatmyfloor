@@ -14,7 +14,10 @@ public class FilPanel extends JPanel {
     private final EditorPanel editorPanel;
     private final JLabel filInfoLabel;
 
-    private final JLabel messageLabel;   // <--- nouveau
+    private final JLabel messageLabel;
+
+    private JToggleButton btnModeManuel;
+    private boolean modeManuel = false;
 
 
     public FilPanel(ControleurHeatMyFloor controleur,
@@ -68,6 +71,19 @@ public class FilPanel extends JPanel {
         btnAuto.addActionListener(e -> handleAuto());
         add(btnAuto);
 
+        btnModeManuel = new JToggleButton("Manuel");
+        btnModeManuel.setFocusPainted(false);
+        btnModeManuel.addActionListener(e -> {
+            modeManuel = btnModeManuel.isSelected();
+            btnModeManuel.setText(modeManuel ? "Manuel ✓" : "Manuel");
+
+            // optionnel: quand on passe en manuel, on ne génère pas automatiquement
+
+            if (editorPanel != null) editorPanel.repaint();
+        });
+        add(btnModeManuel); // mets-le où tu places tes autres boutons
+
+
 
         //  petit label pour afficher les messages d'erreur/info
         messageLabel = new JLabel(" ");
@@ -76,41 +92,6 @@ public class FilPanel extends JPanel {
         // Par défaut : caché, visible seulement en mode Fil
         setVisible(false);
     }
-
-//    private void handleInit() {
-//        double pas = ((Number) spinPasMembrane.getValue()).doubleValue();
-//        double longueur = ((Number) spinLongueurFil.getValue()).doubleValue();
-//        double distMin = ((Number) spinDistanceEntreFils.getValue()).doubleValue();
-//
-//        controleur.initialiserFil(pas, longueur, distMin);
-//
-//        // 🔒 Sécurité si jamais on a passé null
-//        if (filInfoLabel != null) {
-//            filInfoLabel.setText(String.format(
-//                    "Fil: pas=%.0f po, longueur=%.0f pi, dist min=%.0f po",
-//                    pas, longueur, distMin
-//            ));
-//        }
-//
-//        if (editorPanel != null) {
-//            editorPanel.repaint();
-//        }
-//    }
-//
-//    private void handleAuto() {
-//        double longueurPieds = ((Number) spinLongueurFil.getValue()).doubleValue();
-//        double longueurMaxPouces = longueurPieds * 12.0;
-//
-//        controleur.genererFilAutomatique(longueurMaxPouces);
-//        String err = controleur.getDerniereErreurFil();
-//        if (err != null) {
-//            setMessage(err);
-//        } else {
-//            setMessage("Auto: fil généré.");
-//        }
-//        if (editorPanel != null) editorPanel.repaint();
-//    }
-
 
     private void handleInit() {
         double pas = ((Number) spinPasMembrane.getValue()).doubleValue();
@@ -135,6 +116,8 @@ public class FilPanel extends JPanel {
 
         if (editorPanel != null) editorPanel.repaint();
     }
+
+    public boolean isModeManuel() { return modeManuel; }
 
 
     public void showPanel(boolean visible) {
