@@ -34,7 +34,7 @@ public class App {
     private static JLabel filInfoLabel;
 
     private static GestionnaireAnnulation gestionnaireAnnulation;
-    private static ControleurHeatMyFloor controleur;
+    static ControleurHeatMyFloor controleur;
     private static File fichierCourant;
     private static JFrame mainFrame;
 
@@ -106,7 +106,7 @@ public class App {
         editorPanel.setCoordLabel(coordLabel);
 
         // Panneau d'outils (gauche)
-        toolPanel = new ToolPanel(editorPanel);
+        toolPanel = new ToolPanel(editorPanel,controleur);
 
         // Panneau de droite (infos de sélection)
         SidePropertiesPanel sidePropertiesPanel = new SidePropertiesPanel(selectionService, controleur,editorPanel,gestionnaireAnnulation);
@@ -347,8 +347,6 @@ public class App {
 //        toolsGroup.add(deadZoneButton);
 //        toolbar.add(deadZoneButton);
 
-
-
         toolbar.add(Box.createHorizontalGlue());
         return toolbar;
     }
@@ -424,7 +422,6 @@ public class App {
 //            editorPanel.setOutilActif(EditorPanel.OUTIL_FIL);
 //        }
 //    }
-
 
     private static void handleMoveTool() {
         if (editorPanel != null) {

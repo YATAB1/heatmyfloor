@@ -2,6 +2,7 @@ package org.example;
 
 import org.example.domain.models.fil.Fil;
 import org.example.domain.models.grille.*;
+import org.example.domain.models.piece.Piece;
 import org.example.domain.services.*;
 import org.example.domain.vue.IVuePiece;
 import org.example.domain.controleur.ControleurHeatMyFloor;
@@ -29,6 +30,8 @@ import java.io.IOException;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 
+import static org.example.domain.controleur.ControleurHeatMyFloor.PAS_GRILLE_DEFAUT;
+
 public class EditorPanel extends JPanel {
     /* ======================= Constantes ======================= */
     /** Taille d'une case de grille en pixels. */
@@ -37,6 +40,7 @@ public class EditorPanel extends JPanel {
     private static final double POUCES_PAR_CASE = 1.0;
     /** Rayon de sélection des drains (en pouces). */
     private static final double RAYON_SELECTION_DRAIN = 0.5;
+    private static final double PAS_GRILLE_DEFAUT = 3.0;
 
     /* ======================= Références domaine ======================= */
     /** Contrôleur métier principal. */
@@ -1042,8 +1046,12 @@ public class EditorPanel extends JPanel {
 //
 //        repaint(); // Très important pour redessiner immédiatement si nécessaire
 //    }
-    public void setOutilActif(String outil) {
+    public void setOutilActif(String outil)
+    {
         this.outilActif = outil;
+        if (OUTIL_FIL.equals(outilActif) && controleur != null) {
+            controleur.genererGrille(PAS_GRILLE_DEFAUT); // ou pas par défaut
+        }
         repaint();  // pour redessiner si on veut montrer quelque chose à l'écran
     }
 
@@ -1119,7 +1127,6 @@ public class EditorPanel extends JPanel {
         irregularRoomHandler.setPositionPointSélectionné(x, y);
         repaint();
     }
-
 
     public String getOutilActif() {
         return outilActif;
@@ -1516,7 +1523,6 @@ public class EditorPanel extends JPanel {
         }
     }
 
-
     private void drawMeubles(Graphics2D g2) {
         if (controleur == null || estEnModeCreation()) return;
 
@@ -1667,7 +1673,6 @@ public class EditorPanel extends JPanel {
             }
         }
     }
-
 
     private void drawInfo(Graphics2D g2) {
         g2.setColor(Color.DARK_GRAY);
@@ -2365,6 +2370,18 @@ public class EditorPanel extends JPanel {
         */
     }
 
+
+
+
+
+
+
+
+
+
+
+
+
     // Mode actuel de l'éditeur : "Édition" ou "Visualisation"
     private String mode = "Édition";
 
@@ -2428,97 +2445,186 @@ public class EditorPanel extends JPanel {
         }
     }
 
+//    private void dessinerAireMembrane(Graphics2D g2) {
+//        if (controleur == null) return;
+//
+//        IVuePiece p = controleur.getPiece();
+//        if (p == null) return;
+//
+//        // On récupère les dimensions de la pièce en pouces
+//        double largeurY = p.getLargeur();   // hauteur
+//        double longueurX = p.getLongueur(); // largeur
+//
+//        // On convertit 0..longueur / 0..largeur en coordonnées écran
+//        //  ADAPTE avec tes vraies fonctions de conversion
+//        int xMin = worldToScreenX(0.0);
+//        int xMax = worldToScreenX(longueurX);
+//        int yMax = worldToScreenY(0.0);
+//        int yMin = worldToScreenY(largeurY);
+//
+//        int rectX = Math.min(xMin, xMax);
+//        int rectY = Math.min(yMin, yMax);
+//        int rectW = Math.abs(xMax - xMin);
+//        int rectH = Math.abs(yMax - yMin);
+//
+//        // 1) Fond membrane : grand rectangle orange transparent
+//        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+//        Color fondMembrane = new Color(255, 165, 0, 40);   // orange très léger
+//        g2.setColor(fondMembrane);
+//        g2.fillRect(rectX, rectY, rectW, rectH);
+//
+//        // 2) On "perce des trous" pour chaque meuble (zones interdites)
+//        Color fondPiece = getBackground();   // même couleur que le fond
+//        for (IVueMeuble vm : controleur.listerMeubles()) {
+//            double mx = vm.getX();
+//            double my = vm.getY();
+//            double mw = vm.getLargeur();
+//            double mh = vm.getLongueur();
+//
+//            int mx1 = worldToScreenX(mx);
+//            int mx2 = worldToScreenX(mx + mw);
+//            int my1 = worldToScreenY(my + mh); // selon ton repère Y, adapte si besoin
+//            int my2 = worldToScreenY(my);
+//
+//            int rx = Math.min(mx1, mx2);
+//            int ry = Math.min(my1, my2);
+//            int rw = Math.abs(mx2 - mx1);
+//            int rh = Math.abs(my2 - my1);
+//
+//            g2.setColor(fondPiece);
+//            g2.fillRect(rx, ry, rw, rh);
+//
+//            //  on dessine un contour orange pour montrer que c’est un trou
+//            Stroke oldStrokeMeuble = g2.getStroke();
+//            g2.setColor(new Color(255, 140, 0, 220));   // orange bien visible
+//            g2.setStroke(new BasicStroke(3f));
+//            g2.drawRect(rx, ry, rw, rh);
+//            g2.setStroke(oldStrokeMeuble);
+//        }
+//
+//        // 3) Contour bien visible autour de la zone de membrane
+//        g2.setColor(new Color(255, 140, 0, 200)); // orange plus vif
+//        Stroke old = g2.getStroke();
+//        g2.setStroke(new BasicStroke(3f));
+//        g2.drawRect(rectX, rectY, rectW, rectH);
+//        g2.setStroke(old);
+//    }
+
     private void dessinerAireMembrane(Graphics2D g2) {
         if (controleur == null) return;
 
-        IVuePiece p = controleur.getPiece();
-        if (p == null) return;
+        Piece piece = controleur.getPieceReelle(); // ⚠️ PAS IVuePiece
+        if (piece == null) return;
 
-        // On récupère les dimensions de la pièce en pouces
-        double largeurY = p.getLargeur();   // hauteur
-        double longueurX = p.getLongueur(); // largeur
+        List<org.example.domain.models.piece.Point> sommets = piece.getSommets();
+        if (sommets == null || sommets.size() < 3) return;
 
-        // On convertit 0..longueur / 0..largeur en coordonnées écran
-        //  ADAPTE avec tes vraies fonctions de conversion
-        int xMin = worldToScreenX(0.0);
-        int xMax = worldToScreenX(longueurX);
-        int yMax = worldToScreenY(0.0);
-        int yMin = worldToScreenY(largeurY);
-
-        int rectX = Math.min(xMin, xMax);
-        int rectY = Math.min(yMin, yMax);
-        int rectW = Math.abs(xMax - xMin);
-        int rectH = Math.abs(yMax - yMin);
-
-        // 1) Fond membrane : grand rectangle orange transparent
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        Color fondMembrane = new Color(255, 165, 0, 40);   // orange très léger
-        g2.setColor(fondMembrane);
-        g2.fillRect(rectX, rectY, rectW, rectH);
-
-        // 2) On "perce des trous" pour chaque meuble (zones interdites)
-        Color fondPiece = getBackground();   // même couleur que le fond
-        for (IVueMeuble vm : controleur.listerMeubles()) {
-            double mx = vm.getX();
-            double my = vm.getY();
-            double mw = vm.getLargeur();
-            double mh = vm.getLongueur();
-
-            int mx1 = worldToScreenX(mx);
-            int mx2 = worldToScreenX(mx + mw);
-            int my1 = worldToScreenY(my + mh); // selon ton repère Y, adapte si besoin
-            int my2 = worldToScreenY(my);
-
-            int rx = Math.min(mx1, mx2);
-            int ry = Math.min(my1, my2);
-            int rw = Math.abs(mx2 - mx1);
-            int rh = Math.abs(my2 - my1);
-
-            g2.setColor(fondPiece);
-            g2.fillRect(rx, ry, rw, rh);
-
-            //  on dessine un contour orange pour montrer que c’est un trou
-            Stroke oldStrokeMeuble = g2.getStroke();
-            g2.setColor(new Color(255, 140, 0, 220));   // orange bien visible
-            g2.setStroke(new BasicStroke(3f));
-            g2.drawRect(rx, ry, rw, rh);
-            g2.setStroke(oldStrokeMeuble);
+        Polygon poly = new Polygon();
+        for (org.example.domain.models.piece.Point pt : sommets) {
+            int sx = worldToScreenX(pt.getX());
+            int sy = worldToScreenY(pt.getY());
+            poly.addPoint(sx, sy);
         }
 
-        // 3) Contour bien visible autour de la zone de membrane
-        g2.setColor(new Color(255, 140, 0, 200)); // orange plus vif
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        // 1) Fond membrane
+        g2.setColor(new Color(255, 165, 0, 40));
+        g2.fillPolygon(poly);
+
+        // 2) Contour
         Stroke old = g2.getStroke();
         g2.setStroke(new BasicStroke(3f));
-        g2.drawRect(rectX, rectY, rectW, rectH);
+        g2.setColor(new Color(255, 140, 0, 200));
+        g2.drawPolygon(poly);
         g2.setStroke(old);
     }
 
-    /** Dessine les intersections de la membrane comme des points visibles. */
-    private void dessinerIntersectionsMembrane(Graphics2D g2) {
-        if (controleur == null) return;
-        Grille grille = controleur.getGrille();
-        if (grille == null) return;
+    private Polygon buildPiecePolygonScreen() {
+        // Ici il faut la "vraie pièce" du modèle (pas IVuePiece rectangulaire)
+        org.example.domain.models.piece.Piece piece = controleur.getPieceReelle(); // adapte au nom chez toi
+        if (piece == null) return null;
 
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setColor(new Color(255, 120, 0)); // orange assez vif
+        java.util.List<org.example.domain.models.piece.Point> sommets = piece.getSommets();
+        if (sommets == null || sommets.size() < 3) return null;
 
-        int rayon = 3; // taille du point en pixels
-
-        for (NoeudGrille n : grille.getNoeuds()) {
-            double xPouces = n.getXPouces();
-            double yPouces = n.getYPouces();
-
-            // on évite les points sous les meubles
-            if (estSousUnMeuble(xPouces, yPouces)) {
-                continue;
-            }
-
-            int sx = worldToScreenX(xPouces);
-            int sy = worldToScreenY(yPouces);
-
-            g2.fillOval(sx - rayon / 2, sy - rayon / 2, rayon, rayon);
+        Polygon poly = new Polygon();
+        for (org.example.domain.models.piece.Point pt : sommets) {
+            int sx = worldToScreenX(pt.getX());
+            int sy = worldToScreenY(pt.getY());
+            poly.addPoint(sx, sy);
         }
+        return poly;
     }
+
+
+    /** Dessine les intersections de la membrane comme des points visibles. */
+//    private void dessinerIntersectionsMembrane(Graphics2D g2) {
+//        if (controleur == null) return;
+//        Grille grille = controleur.getGrille();
+//        if (grille == null) return;
+//
+//        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+//        g2.setColor(new Color(255, 120, 0)); // orange assez vif
+//
+//        int rayon = 3; // taille du point en pixels
+//
+//        for (NoeudGrille n : grille.getNoeuds()) {
+//            double xPouces = n.getXPouces();
+//            double yPouces = n.getYPouces();
+//
+//            // on évite les points sous les meubles
+//            if (estSousUnMeuble(xPouces, yPouces)) {
+//                continue;
+//            }
+//
+//            int sx = worldToScreenX(xPouces);
+//            int sy = worldToScreenY(yPouces);
+//
+//            g2.fillOval(sx - rayon / 2, sy - rayon / 2, rayon, rayon);
+//        }
+//    }
+
+//    private void dessinerIntersectionsMembrane(Graphics2D g2) {
+//        if (controleur == null) return;
+//        Grille grille = controleur.getGrille();
+//        if (grille == null) return;
+//
+//        Polygon poly = buildPiecePolygonScreen();
+//        if (poly == null) return;
+//
+//        Piece pieceReelle = controleur.getPieceReelle();
+//        if (pieceReelle == null) return;
+//
+//        Shape oldClip = g2.getClip();
+//        g2.setClip(poly);
+//
+//        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+//        g2.setColor(new Color(255, 120, 0));
+//        int r = 3;
+//
+//        for (NoeudGrille n : grille.getNoeuds()) {
+//            double x = n.getXPouces();
+//            double y = n.getYPouces();
+//
+//            if (!pieceReelle.contient(new org.example.domain.models.piece.Point(x, y))) continue;
+//
+//            int sx = worldToScreenX(x);
+//            int sy = worldToScreenY(y);
+//            //if (!poly.contains(sx, sy)) continue;
+//
+//
+//            // optionnel: ignorer les points sous meubles
+//            if (estSousUnMeuble(x, y)) continue;
+//
+//            //int sx = worldToScreenX(x);
+//            //int sy = worldToScreenY(y);
+//            g2.fillOval(sx - r/2, sy - r/2, r, r);
+//        }
+//
+//        g2.setClip(oldClip); // restore
+//    }
+
     private void drawThermostat(Graphics2D g2) {
         if (controleur == null) return;
 
@@ -2530,7 +2636,7 @@ public class EditorPanel extends JPanel {
         int y = (int) Math.round(viewOffsetY + pos[1] * ppi);
 
         int r = (int) Math.round(6 * zoomLevel);
-        if (r < 4) r = 4;
+        if (r < 4) r = 6;
 
         // disque rouge
         g2.setColor(new Color(220, 50, 50));
@@ -2540,6 +2646,33 @@ public class EditorPanel extends JPanel {
         g2.setColor(Color.BLACK);
         g2.setStroke(new BasicStroke(1.5f));
         g2.drawOval(x - r, y - r, 4 * r, 4 * r);
+    }
+
+    private void dessinerIntersectionsMembrane(Graphics2D g2) {
+        if (controleur == null) return;
+        Grille grille = controleur.getGrille();
+        if (grille == null) return;
+
+        Polygon poly = buildPiecePolygonScreen();
+        if (poly != null) {
+            Shape old = g2.getClip();
+            g2.setClip(poly);
+
+            g2.setColor(new Color(255, 120, 0));
+            int r = 3;
+
+            for (NoeudGrille n : grille.getNoeuds()) {
+                double x = n.getXPouces();
+                double y = n.getYPouces();
+                if (estSousUnMeuble(x, y)) continue;
+
+                int sx = worldToScreenX(x);
+                int sy = worldToScreenY(y);
+                g2.fillOval(sx - r/2, sy - r/2, r, r);
+            }
+
+            g2.setClip(old);
+        }
     }
 
 

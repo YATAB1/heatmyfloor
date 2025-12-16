@@ -1,13 +1,16 @@
 package org.example;
 
+import org.example.GUI.MeubleAddPanel;
 import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.models.piece.Mur;
+import org.example.domain.models.piece.Piece;
 import org.example.domain.vue.IVueElementChauffant;
-import org.example.domain.vue.IVueMeuble;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 import java.awt.*;
+import java.util.List;
 
 import static org.example.domain.models.piece.ConvertisseurImperial.cmVersPouces;
 
@@ -59,10 +62,16 @@ public class ToolPanel extends JPanel {
     // Widgets Thermostat
     private JSpinner spThermoOffset;
     private JComboBox<String> cbThermoOffsetUnit;
-    private JComboBox<String> cbThermoMur;
+    private JComboBox<MurItem> cbThermoMur;
 
-    public ToolPanel(EditorPanel editorPanel) {
+    private final ControleurHeatMyFloor controleur;
+
+
+    public ToolPanel(EditorPanel editorPanel,ControleurHeatMyFloor controleur) {
         this.editorPanel = editorPanel;
+
+        this.controleur = controleur;
+
 
         setLayout(new BorderLayout());
         setPreferredSize(new Dimension(350, 600));
@@ -91,7 +100,7 @@ public class ToolPanel extends JPanel {
         content.add(createPieceSection());
         content.add(Box.createVerticalStrut(10));
 
-        content.add(new org.example.GUI.MeubleAddPanel(editorPanel));
+        content.add(new MeubleAddPanel(editorPanel));
         content.add(Box.createVerticalStrut(10));
         content.add(createThermostatSection());
 
@@ -113,6 +122,8 @@ public class ToolPanel extends JPanel {
         refreshSelectionUI();
         refreshPieceCreationPanel();
         remplirListeMurs(); // Remplir les listes de murs au démarrage
+        refreshThermostatMurs();
+
     }
 
     /* ====================== Sections ====================== */
@@ -241,6 +252,8 @@ public class ToolPanel extends JPanel {
             if (editorPanel.finaliserCreationPieceIrreguliere()) {
                 refreshPieceCreationPanel();
                 remplirListeMurs(); // Mettre à jour la liste des murs après création
+                refreshThermostatMurs();
+
             }
         });
         buttonPanel.add(btFinaliserPiece);
@@ -330,6 +343,24 @@ public class ToolPanel extends JPanel {
         return p;
     }
     // ================== Section "Thermostat" ==================
+
+    private static class MurItem {
+        final int index;
+        final org.example.domain.models.piece.Mur mur;
+
+        MurItem(int index, org.example.domain.models.piece.Mur mur) {
+            this.index = index;
+            this.mur = mur;
+        }
+
+        @Override public String toString() {
+            // ce qui s’affiche dans la combo
+            return "Mur " + index;
+        }
+    }
+
+
+
     private JPanel createThermostatSection() {
         JPanel p = titledBox("Thermostat");
 
@@ -342,9 +373,10 @@ public class ToolPanel extends JPanel {
         p.add(Box.createVerticalStrut(4));
 
         // Choix du mur
-        cbThermoMur = new JComboBox<>(new String[]{
-                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
-        });
+//        cbThermoMur = new JComboBox<>(new String[]{
+//                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
+//        });
+        cbThermoMur = new JComboBox<MurItem>(new DefaultComboBoxModel<>());
         cbThermoMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         p.add(cbThermoMur);
         p.add(Box.createVerticalStrut(6));
@@ -353,8 +385,36 @@ public class ToolPanel extends JPanel {
         JButton btn = primaryButton("Placer thermostat", this::placerThermostatDepuisUI);
         p.add(btn);
 
+
+        refreshThermostatMurs();
+
+
         return p;
     }
+
+    private void refreshThermostatMurs() {
+        if (cbThermoMur == null) return;
+
+        DefaultComboBoxModel<MurItem> model = (DefaultComboBoxModel<MurItem>) cbThermoMur.getModel();
+        model.removeAllElements();
+
+        if (controleur == null) return;
+
+        org.example.domain.models.piece.Piece piece = controleur.getPieceReelle(); // ou requirePiece dans controleur
+        if (piece == null) return;
+
+        java.util.List<org.example.domain.models.piece.Mur> murs = piece.getMurs();
+        if (murs == null || murs.isEmpty()) return;
+        for (int i = 0; i < murs.size(); i++) {
+            model.addElement(new MurItem(i, murs.get(i)));
+        }
+        //if (model.getSize() > 0) cbThermoMur.setSelectedIndex(0);
+        cbThermoMur.setSelectedIndex(0);
+
+    }
+
+
+
 
     private void ajouterElementChauffant() {
         try {
@@ -371,7 +431,7 @@ public class ToolPanel extends JPanel {
                 c.ajouterElementChauffantPouces(indexMur, offsetPouces, longueurPouces, profondeurPouces);
 
                 // sélectionner automatiquement le dernier élément ajouté
-                java.util.List<IVueElementChauffant> vues = c.listerElementsChauffants();
+                List<IVueElementChauffant> vues = c.listerElementsChauffants();
                 int newIndex = vues.size() - 1;
                 if (newIndex >= 0) {
                     editorPanel.setElementSelectionIndex(newIndex);
@@ -578,7 +638,7 @@ public class ToolPanel extends JPanel {
             return;
         }
 
-        java.util.List<org.example.domain.models.piece.Mur> murs = c.listerMurs();
+        List<Mur> murs = c.listerMurs();
 
         // Remplir cbAddMur
         if (cbAddMur != null) {
