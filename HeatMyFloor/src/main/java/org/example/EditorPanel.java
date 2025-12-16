@@ -141,20 +141,16 @@ public class EditorPanel extends JPanel {
         if (l != null) {
             pieceCreationListeners.add(l);
             irregularRoomHandler.addPieceCreationListener(() -> {
-                // En mode édition, appliquer les modifications en temps réel directement dans la pièce
-                // On vérifie qu'on est en mode édition en vérifiant si on a sauvegardé les sommets originaux
                 if (controleur != null && estEnModeCreationPieceIrreguliere() && sommetsOriginauxEdition != null) {
                     org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
                     if (forme == org.example.domain.models.piece.FormePiece.IRREGULIERE) {
-                        // Appliquer les modifications en temps réel directement dans la pièce existante
+                        // Appliquer les modifications directement dans la pièce existante
                         java.util.List<org.example.domain.models.piece.Point> nouveauxSommets =
                             irregularRoomHandler.getSommetsPourFinalisation();
                         if (nouveauxSommets.size() >= 3) {
                             try {
-                                // Modifier directement les sommets de la pièce existante (sans recréer la pièce)
                                 controleur.modifierSommetsPiece(nouveauxSommets);
                             } catch (Exception e) {
-                                // Ignorer les erreurs pendant le drag (peut être temporairement invalide)
                             }
                         }
                     }
@@ -1244,9 +1240,9 @@ public class EditorPanel extends JPanel {
     {
         this.outilActif = outil;// pour redessiner si on veut montrer quelque chose à l'écran
         if (OUTIL_FIL.equals(outilActif) && controleur != null) {
-            controleur.genererGrille(PAS_GRILLE_DEFAUT); // ou pas par défaut
+            controleur.genererGrille(PAS_GRILLE_DEFAUT);
         }
-        repaint();  // pour redessiner si on veut montrer quelque chose à l'écran
+        repaint();
     }
 
     /**
@@ -1380,7 +1376,7 @@ public class EditorPanel extends JPanel {
             anciensSommets = sommetsAvantDrag;
         }
 
-        // Appliquer les modifications (déjà fait en temps réel, mais on confirme ici)
+        // Appliquer les modifications
         controleur.modifierSommetsPiece(nouveauxSommets);
 
         // Enregistrer la commande undo/redo si les sommets ont changé
@@ -1531,33 +1527,6 @@ public class EditorPanel extends JPanel {
      * - infos overlay
      * - fil
      */
-//    @Override
-//    protected void paintComponent(Graphics g) {
-//        super.paintComponent(g);
-//        Graphics2D g2 = (Graphics2D) g.create();
-//        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-//
-//        drawPiece(g2);                // 1) pièce
-//        drawGridInsidePiece(g2);      // 2) grille
-//        drawMurs(g2);                 // 2.5) numéros des murs (après la grille pour être visibles)
-//        drawElementsChauffants(g2);
-//         // 3) éléments chauffants (sous les meubles)
-//        drawMeubles(g2);              // 4) meubles
-//        drawDrains(g2);               // 5) drains
-//        // 6) points en cours de création ou édition
-//        if (estEnModeCreation() || estEnModeEdition()) {
-//            irregularRoomRenderer.render(g2, viewOffsetX, viewOffsetY, pixelsParPouce());
-//        }
-//        drawThermostat(g2);           // 7) thermostat
-//        drawInfo(g2);
-//        if ("Édition".equals(mode) && OUTIL_FIL.equals(outilActif)) {
-//            dessinerAireMembrane(g2);
-//            dessinerIntersectionsMembrane(g2);
-//        }
-//        drawFil(g2);
-//        g2.dispose();
-//
-//    }
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -1826,7 +1795,7 @@ public class EditorPanel extends JPanel {
 
             int idxMur = e.getIndexMur();
             if (idxMur < 0 || idxMur >= murs.size()) {
-                // Fallback : si jamais l'index est invalide, on garde un dessin axis-aligné
+                // Si l'index est invalide, utiliser un dessin aligné sur les axes
                 int x = (int) Math.round(viewOffsetX + e.getX() * ppi);
                 int y = (int) Math.round(viewOffsetY + e.getY() * ppi);
                 int w = (int) Math.round(e.getLargeur()  * ppi);
@@ -2366,7 +2335,7 @@ public class EditorPanel extends JPanel {
                 if (sommets != null && !sommets.isEmpty()) {
                     double[] bbox = calculerBoundingBox(sommets);
                     if (bbox == null) {
-                        // Fallback to rectangular piece - continue to default case below
+                        // Si le bounding box est invalide, utiliser la pièce rectangulaire par défaut
                     } else {
                         double ppi = pixelsParPouce();
                         int x = (int) Math.round(viewOffsetX + bbox[0] * ppi); // minX
@@ -2465,7 +2434,7 @@ public class EditorPanel extends JPanel {
             g2.setColor(Color.WHITE);
             g2.fillRect(0, 0, imageWidth, imageHeight);
 
-            // Appliquer temporairement le zoom et offset pour l'export
+            // Appliquer le zoom et offset pour l'export
             zoomLevel = exportZoom;
             viewOffsetX = exportOffsetX;
             viewOffsetY = exportOffsetY;
@@ -2513,7 +2482,7 @@ public class EditorPanel extends JPanel {
         int idxMur = e.getIndexMur();
 
         if (idxMur < 0 || idxMur >= murs.size()) {
-            // Fallback rectangulaire : on garde un comportement proche de l'ancien
+            // Si l'index est invalide, utiliser le comportement par défaut pour pièce rectangulaire
             int murIndex = ((idxMur % 4) + 4) % 4; // modulo positif
             boolean estHorizontal = (murIndex == 0 || murIndex == 2);
         double coord = estHorizontal ? xPouces : yPouces;
@@ -2776,33 +2745,6 @@ public class EditorPanel extends JPanel {
         //     <version>2.0.27</version>
         // </dependency>
         throw new UnsupportedOperationException("PDF export requires Apache PDFBox library. Please use PNG export instead.");
-
-        /* Code PDF (désactivé):
-        int w = getWidth();
-        int h = getHeight();
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-
-        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2 = image.createGraphics();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-        g2.setColor(getBackground());
-        g2.fillRect(0, 0, w, h);
-        this.printAll(g2);
-        g2.dispose();
-
-        try (PDDocument document = new PDDocument()) {
-            PDPage page = new PDPage(new PDRectangle(w, h));
-            document.addPage(page);
-            PDImageXObject pdImage = LosslessFactory.createFromImage(document, image);
-            try (PDPageContentStream contentStream = new PDPageContentStream(document, page)) {
-                contentStream.drawImage(pdImage, 0, 0, w, h);
-            }
-            document.save(file);
-        }
-        */
     }
 
 

@@ -373,7 +373,7 @@ public class ServicePersistance {
     private static ProjetData deserialiserJSON(String json) throws IOException {
         ProjetData dto = new ProjetData();
         
-        // Parser JSON simple (basique mais fonctionnel)
+        // Parser JSON
         json = json.trim();
         if (!json.startsWith("{") || !json.endsWith("}")) {
             throw new IOException("Format JSON invalide");

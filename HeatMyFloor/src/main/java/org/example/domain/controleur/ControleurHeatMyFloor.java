@@ -23,10 +23,7 @@ public class ControleurHeatMyFloor {
 
     private String derniereErreurFil = null;
 
-    private Double thermostatX = null;
-    private Double thermostatY = null;
-    // Mémorise la longueur "nominale" des éléments chauffants
-// pour pouvoir la restaurer lorsqu'on les remet sur un mur plus long.
+    // Mémorise la longueur "nominale" des éléments chauffants pour pouvoir la restaurer lorsqu'on les remet sur un mur plus long.
     private final Map<ElementChauffantMur, Double> longueursNominalesElements = new HashMap<>();
 
 
@@ -164,7 +161,6 @@ public class ControleurHeatMyFloor {
         if (largeur <= 0 || longueur <= 0)
             throw new IllegalArgumentException("Dimensions de meuble invalides.");
 
-        // Utiliser la méthode de Piece pour contraindre le rectangle
         double[] pos = p.contraindreRectangle(x, y, largeur, longueur);
         double nx = pos[0];
         double ny = pos[1];
@@ -199,7 +195,6 @@ public class ControleurHeatMyFloor {
                 (org.example.domain.models.meubles.MeubleAvecDrain) m;
             double centreX = nx + largeur / 2.0;
             double centreY = ny + longueur / 2.0;
-            // Vérifier que le drain est dans la pièce avant de l'ajouter
             if (p.contient(new org.example.domain.models.piece.Point(centreX, centreY))) {
                 mDrain.ajouterDrain(new org.example.domain.models.meubles.Drain(centreX, centreY));
             }
@@ -276,15 +271,6 @@ public class ControleurHeatMyFloor {
             if ((deltaX != 0 || deltaY != 0) && mDrain.aDesDrains()) {
                 List<org.example.domain.models.meubles.Drain> drains = mDrain.getDrains();
                 int nbDrains = drains.size();
-//                for (int i = 0; i < nbDrains; i++) {
-//                    org.example.domain.models.meubles.Drain d = mDrain.obtenirDrainParIndex(i);
-//                    double nouveauXDrain = d.getX() + deltaX;
-//                    double nouveauYDrain = d.getY() + deltaY;
-//                    if (m.contientPoint(nouveauXDrain, nouveauYDrain)) {
-//                        mDrain.modifierDrainParIndex(i,
-//                            new org.example.domain.models.meubles.Drain(nouveauXDrain, nouveauYDrain));
-//                    }
-//                }
                 for (int i = 0; i < nbDrains; i++) {
                     org.example.domain.models.meubles.Drain d = mDrain.obtenirDrainParIndex(i);
 
@@ -315,7 +301,7 @@ public class ControleurHeatMyFloor {
         if (nouvelleLargeur <= 0 || nouvelleLongueur <= 0)
             throw new IllegalArgumentException("Dimensions de meuble invalides.");
 
-        // Pour les pièces rectangulaires, utiliser la logique simple
+        // Pour les pièces rectangulaires
         if (p.getForme() == org.example.domain.models.piece.FormePiece.RECTANGULAIRE) {
             double maxLargeur  = Math.max(0, p.getLongueur() - m.getX());
             double maxLongueur = Math.max(0, p.getLargeur()  - m.getY());
@@ -395,7 +381,7 @@ public class ControleurHeatMyFloor {
             throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
         }
         
-        // Créer un drain temporaire pour obtenir le diamètre par défaut
+        // Créer un drain pour obtenir le diamètre par défaut
         org.example.domain.models.meubles.Drain drainTemp = new org.example.domain.models.meubles.Drain(x, y);
         double rayonDrain = drainTemp.getDiametrePouces() / 2.0;
 
@@ -429,57 +415,6 @@ public class ControleurHeatMyFloor {
         
         mDrain.retirerDrainParIndex(indexDrain);
     }
-
-//    public void deplacerDrainMeuble(int indexMeuble, int indexDrain, double nouveauX, double nouveauY) {
-//        Meuble m = requireMeuble(indexMeuble);
-//        if (!(m instanceof org.example.domain.models.meubles.MeubleAvecDrain)) {
-//            throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
-//        }
-//
-//        double minX = m.getX();
-//        double maxX = m.getX() + m.getLargeur();
-//        double minY = m.getY();
-//        double maxY = m.getY() + m.getLongueur();
-//
-//        double xFinal = clamp(nouveauX, minX, maxX);
-//        double yFinal = clamp(nouveauY, minY, maxY);
-//
-//        org.example.domain.models.meubles.MeubleAvecDrain mDrain =
-//            (org.example.domain.models.meubles.MeubleAvecDrain) m;
-//
-//        mDrain.modifierDrainParIndex(indexDrain,
-//            new org.example.domain.models.meubles.Drain(xFinal, yFinal));
-//    }
-
-//    public void deplacerDrainMeuble(int indexMeuble, int indexDrain, double nouveauX, double nouveauY) {
-//        Meuble m = requireMeuble(indexMeuble);
-//        if (!(m instanceof org.example.domain.models.meubles.MeubleAvecDrain)) {
-//            throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
-//        }
-//
-//        double minX = m.getX();
-//        double maxX = m.getX() + m.getLargeur();
-//        double minY = m.getY();
-//        double maxY = m.getY() + m.getLongueur();
-//
-//        double xFinal = clamp(nouveauX, minX, maxX);
-//        double yFinal = clamp(nouveauY, minY, maxY);
-//
-//        org.example.domain.models.meubles.MeubleAvecDrain mDrain =
-//                (org.example.domain.models.meubles.MeubleAvecDrain) m;
-//
-//        org.example.domain.models.meubles.Drain ancien =
-//                mDrain.getDrains().get(indexDrain);
-//
-//        org.example.domain.models.meubles.Drain nouveau =
-//                new org.example.domain.models.meubles.Drain(
-//                        xFinal,
-//                        yFinal,
-//                        ancien.getDiametrePouces()
-//                );
-//
-//        mDrain.modifierDrainParIndex(indexDrain, nouveau);
-//    }
 
     public void deplacerDrainMeuble(int indexMeuble,
                                     int indexDrain,
@@ -533,22 +468,6 @@ public class ControleurHeatMyFloor {
         }
         return null;
     }
-
-//    public void changerDiametreDrainMeuble(int indexMeuble, int indexDrain, double diametrePouces) {
-//        // Récupérer le meuble comme dans deplacerDrainMeuble
-//        Meuble m = requireMeuble(indexMeuble);
-//
-//        // Vérifier qu'il supporte les drains
-//        if (!(m instanceof org.example.domain.models.meubles.MeubleAvecDrain)) {
-//            throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
-//        }
-//
-//        org.example.domain.models.meubles.MeubleAvecDrain mDrain =
-//                (org.example.domain.models.meubles.MeubleAvecDrain) m;
-//
-//        // Déléguer au meuble : changement de diamètre pour ce drain
-//        mDrain.changerDiametreDrainParIndex(indexDrain, diametrePouces);
-//    }
 
     public void changerDiametreDrainMeuble(int indexMeuble, int indexDrain, double diametrePouces) {
         Meuble m = requireMeuble(indexMeuble);
@@ -822,12 +741,6 @@ public class ControleurHeatMyFloor {
         return new double[]{pos.getX(), pos.getY()};
     }
 
-    public void definirPositionThermostat(double xPouces, double yPouces) {
-        this.thermostatX = xPouces;
-        this.thermostatY = yPouces;
-    }
-
-
     private double distanceMinEntreFilsPouces = 3.0;
 
     public void setDistanceMinEntreFilsPouces(double dist) {
@@ -977,102 +890,6 @@ public class ControleurHeatMyFloor {
             }
         }
     }
-
-//    public void genererFilAutomatique(double distanceMaxPouces) {
-//        derniereErreurFil = null;
-//
-//        if (distanceMaxPouces <= 0) {
-//            derniereErreurFil = "Longueur maximale invalide.";
-//            return;
-//        }
-//        if (grille == null) {
-//            derniereErreurFil = "Impossible : grille non disponible.";
-//            return;
-//        }
-//
-//        // thermostat obligatoire
-//        double[] posThermo = getThermostatPositionPouces();
-//        if (posThermo == null) {
-//            derniereErreurFil = "Impossible : aucun thermostat défini.";
-//            return;
-//        }
-//
-//        // IMPORTANT : on part du noeud de grille le plus proche du thermostat
-//        NoeudGrille depart = trouverNoeudLePlusProche(posThermo[0], posThermo[1]);
-//        if (depart == null || !noeudAutorise(depart)) {
-//            derniereErreurFil = "Impossible : thermostat invalide (hors zone).";
-//            return;
-//        }
-//
-//        // reset fil
-//        supprimerFil();
-//
-//        // démarrer le fil
-//        if (!etendreFil(depart)) {
-//            if (derniereErreurFil == null) derniereErreurFil = "Impossible de démarrer le fil.";
-//            return;
-//        }
-//
-//        // --- Préparer la liste de "cibles" à visiter en serpentin ---
-//        int minRow = Integer.MAX_VALUE, maxRow = Integer.MIN_VALUE;
-//        int minCol = Integer.MAX_VALUE, maxCol = Integer.MIN_VALUE;
-//
-//        for (NoeudGrille n : grille.getNoeuds()) {
-//            if (!noeudAutorise(n)) continue;
-//            minRow = Math.min(minRow, n.getRow());
-//            maxRow = Math.max(maxRow, n.getRow());
-//            minCol = Math.min(minCol, n.getCol());
-//            maxCol = Math.max(maxCol, n.getCol());
-//        }
-//
-//        if (minRow == Integer.MAX_VALUE) {
-//            derniereErreurFil = "Auto: aucun noeud autorisé dans la pièce.";
-//            return;
-//        }
-//
-//        // respect distance min entre fils => saut de rangées
-//        double pas = grille.getMembrane().getPasIntersectionsPouces();
-//        int stepRows = Math.max(1, (int) Math.ceil(getDistanceMinEntreFilsPouces() / pas));
-//
-//        List<NoeudGrille> cibles = new ArrayList<>();
-//        boolean versDroite = true;
-//
-//        for (int r = minRow; r <= maxRow; r += stepRows) {
-//            List<NoeudGrille> ligne = new ArrayList<>();
-//
-//            for (NoeudGrille n : grille.getNoeuds()) {
-//                if (n.getRow() == r && noeudAutorise(n)) {
-//                    ligne.add(n);
-//                }
-//            }
-//
-//            if (ligne.isEmpty()) continue;
-//
-//            ligne.sort(Comparator.comparingInt(NoeudGrille::getCol));
-//            if (!versDroite) Collections.reverse(ligne);
-//
-//            cibles.addAll(ligne);
-//            versDroite = !versDroite;
-//        }
-//
-//        // --- Visiter toutes les cibles en rejoignant via BFS (grille.voisins) ---
-//        NoeudGrille courant = filActuel.getDernier();
-//
-//        for (NoeudGrille cible : cibles) {
-//            if (getLongueurFilPouces() >= distanceMaxPouces) return;
-//            if (cible == null) continue;
-//            if (cible.equals(courant)) continue;
-//
-//            if (!rejoindreNoeud(courant, cible, distanceMaxPouces)) {
-//                if (derniereErreurFil == null) {
-//                    derniereErreurFil = "Auto: bloqué (obstacle, intersection ou limite).";
-//                }
-//                return;
-//            }
-//
-//            courant = filActuel.getDernier();
-//        }
-//    }
 
     private java.util.List<java.util.List<NoeudGrille>> splitEnRunsContigus(java.util.List<NoeudGrille> sortedByCol) {
         java.util.List<java.util.List<NoeudGrille>> runs = new java.util.ArrayList<>();
@@ -1421,25 +1238,6 @@ public class ControleurHeatMyFloor {
 
 
 
-    /** Trouver le noeud de grille le plus proche d'une position (x,y en pouces). */
-    private NoeudGrille trouverNoeudLePlusProche(Grille g, double x, double y) {
-        NoeudGrille best = null;
-        double bestD2 = Double.POSITIVE_INFINITY;
-
-        for (NoeudGrille n : g.getNoeuds()) {
-            double dx = n.getXPouces() - x;
-            double dy = n.getYPouces() - y;
-            double d2 = dx*dx + dy*dy;
-            if (d2 < bestD2) {
-                bestD2 = d2;
-                best = n;
-            }
-        }
-        return best;
-    }
-
-
-
     // ---- helpers ----
     private ElementChauffantMur requireElement(int index) {
         return projet.getElementChauffant(index);
@@ -1657,7 +1455,6 @@ public class ControleurHeatMyFloor {
             double h = vm.getLongueur();
 
             if (segmentIntersecteRectangle(ax, ay, bx, by, x, y, w, h)) {
-                System.out.println("Segment refuse : collision avec meuble.");
                 return false;
             }
         }
@@ -1806,11 +1603,6 @@ public class ControleurHeatMyFloor {
         double distanceDepuisDebut
         ) {}
 
-    public boolean aThermostat() {
-        Piece p = requirePiece();
-        return p.getThermostat() != null;
-    }
-
     public org.example.domain.models.piece.Point getThermostatPosition() {
         Piece p = requirePiece();
         Thermostat t = p.getThermostat();
@@ -1901,7 +1693,7 @@ public class ControleurHeatMyFloor {
             return new org.example.domain.models.piece.Point(p.getLongueur() / 2.0, p.getLargeur() / 2.0);
         }
 
-        // Irrégulière : centre = moyenne des sommets (bon enough pour choisir la normale "intérieure")
+        // Irrégulière : centre = moyenne des sommets
         var sommets = p.getSommets();
         if (sommets == null || sommets.isEmpty()) {
             return new org.example.domain.models.piece.Point(p.getLongueur() / 2.0, p.getLargeur() / 2.0);

@@ -87,8 +87,6 @@ public final class Fil {
         // Premier point du fil
         if (chemin.isEmpty()) {
             chemin.add(prochain);
-            System.out.println("Fil : premier noeud = (" +
-                    prochain.getXPouces() + ", " + prochain.getYPouces() + ")");
             return;
         }
 
@@ -98,10 +96,6 @@ public final class Fil {
         chemin.add(prochain);
         segments.add(new SegmentFil(dernier, prochain));
         longueurTotalePouces += segmentLength(dernier, prochain);
-
-        System.out.println("Fil : segment ajouté de (" +
-                dernier.getXPouces() + ", " + dernier.getYPouces() + ") à (" +
-                prochain.getXPouces() + ", " + prochain.getYPouces() + ")");
     }
 
 
