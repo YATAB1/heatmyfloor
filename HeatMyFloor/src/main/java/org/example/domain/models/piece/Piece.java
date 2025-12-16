@@ -61,7 +61,7 @@ private Thermostat thermostat;
     }
 
     public Thermostat getThermostat() {
-        return thermostat != null ? new Thermostat(thermostat.getMurAssocie(), thermostat.getMurAssocie().longueur() / 2) : null;
+        return thermostat;
     }
 
     // pour Dimensions
@@ -212,45 +212,36 @@ private Thermostat thermostat;
      */
     public boolean contientRectangle(double x, double y, double largeur, double longueur) {
         if (forme == FormePiece.RECTANGULAIRE) {
-            // Permettre le collage exact aux murs (<= avec tolérance pour erreurs d'arrondi)
-            double tolerance = 0.001; // Tolérance de 0.001 pouce pour les erreurs d'arrondi
-            return x >= -tolerance && y >= -tolerance && 
-                   (x + largeur) <= getLongueur() + tolerance && 
-                   (y + longueur) <= getLargeur() + tolerance;
+            double tolerance = 0.001;
+            return x >= -tolerance && y >= -tolerance &&
+                    (x + largeur)  <= getLongueur() + tolerance &&
+                    (y + longueur) <= getLargeur()  + tolerance;
         } else {
-            // Pour les pièces irrégulières, vérifier plusieurs points :
-            // - Les 4 coins
-            // - Le centre
-            // - Des points le long des bords (pour détecter si le rectangle traverse un bord)
             int nbTests = Math.max(3, (int)Math.ceil(Math.max(largeur, longueur) / 10.0));
-            nbTests = Math.min(nbTests, 10); // Limiter à 10 pour la performance
-            
-            // Tester les coins
-            if (!pointDansPolygone(x, y) || 
-                !pointDansPolygone(x + largeur, y) ||
-                !pointDansPolygone(x + largeur, y + longueur) ||
-                !pointDansPolygone(x, y + longueur)) {
+            nbTests = Math.min(nbTests, 10);
+
+            // Coins
+            if (!pointDansOuSurPolygone(x, y) ||
+                    !pointDansOuSurPolygone(x + largeur, y) ||
+                    !pointDansOuSurPolygone(x + largeur, y + longueur) ||
+                    !pointDansOuSurPolygone(x, y + longueur)) {
                 return false;
             }
-            
-            // Tester le centre
-            if (!pointDansPolygone(x + largeur/2, y + longueur/2)) {
+
+            // Centre
+            if (!pointDansOuSurPolygone(x + largeur/2, y + longueur/2)) {
                 return false;
             }
-            
-            // Tester des points le long des bords
+
+            // Points le long des bords
             for (int i = 1; i < nbTests; i++) {
                 double t = (double)i / nbTests;
-                // Bord supérieur
-                if (!pointDansPolygone(x + largeur * t, y)) return false;
-                // Bord droit
-                if (!pointDansPolygone(x + largeur, y + longueur * t)) return false;
-                // Bord inférieur
-                if (!pointDansPolygone(x + largeur * (1 - t), y + longueur)) return false;
-                // Bord gauche
-                if (!pointDansPolygone(x, y + longueur * (1 - t))) return false;
+                if (!pointDansOuSurPolygone(x + largeur * t, y)) return false;                      // haut
+                if (!pointDansOuSurPolygone(x + largeur, y + longueur * t)) return false;           // droite
+                if (!pointDansOuSurPolygone(x + largeur * (1 - t), y + longueur)) return false;     // bas
+                if (!pointDansOuSurPolygone(x, y + longueur * (1 - t))) return false;               // gauche
             }
-            
+
             return true;
         }
     }

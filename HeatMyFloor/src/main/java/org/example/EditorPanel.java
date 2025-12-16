@@ -210,7 +210,10 @@ public class EditorPanel extends JPanel {
     /**
      * Constructeur simplifié (utilisé si on n’a que le SelectionService).
      */
-    public EditorPanel(SelectionService selectionService) { this(null,null,null); }
+    public EditorPanel(SelectionService selectionService) {
+        this(null, selectionService, null);
+    }
+
 
     /**
      * Constructeur principal.
@@ -401,45 +404,54 @@ public class EditorPanel extends JPanel {
                         }
                     }
                     // === THERMOSTAT : test de clic proche du thermostat ===
-                    if (controleur.aUnThermostat()) {
-                        org.example.domain.models.piece.Thermostat thermo = controleur.getThermostat(); // <- IMPORTANT
-                        if (thermo != null) {
-                            double[] posThermo = controleur.getThermostatPositionPouces();
-                            if (posThermo != null) {
+                    // === THERMOSTAT : test de clic proche du thermostat ===
+                    if (controleur != null && controleur.aUnThermostat()) {
+                        org.example.domain.models.piece.Thermostat thermo = controleur.getThermostat();
+                        double[] posThermo = controleur.getThermostatPositionPouces();
 
-                                // rectangle en pixels
-                                int cx = worldToScreenX(posThermo[0]);
-                                int cy = worldToScreenY(posThermo[1]);
+                        if (thermo != null && posThermo != null) {
 
-                                int w = (int) Math.round(thermo.getLargeurPouces() * pixelsParPouce());
-                                int h = (int) Math.round(thermo.getProfondeurPouces() * pixelsParPouce());
+                            int cx = worldToScreenX(posThermo[0]);
+                            int cy = worldToScreenY(posThermo[1]);
 
-                                // rectangle centré (on va le dessiner mieux après, mais pour sélectionner c’est ok)
-                                java.awt.Rectangle rect = new java.awt.Rectangle(cx - w / 2, cy - h / 2, w, h);
+                            int w = (int) Math.round(thermo.getLargeurPouces() * pixelsParPouce());
+                            int h = (int) Math.round(thermo.getProfondeurPouces() * pixelsParPouce());
 
-                                if (rect.contains(e.getPoint())) {
-                                    enDragThermostat = true;
-                                    clicSurObjet = true;
-                                    
-                                    // Sauvegarder l'état initial du thermostat pour undo/redo
+                            // Rectangle de hit-test autour du thermostat
+                            java.awt.Rectangle rect = new java.awt.Rectangle(
+                                    cx - w / 2,
+                                    cy - h / 2,
+                                    w,
+                                    h
+                            );
+
+                            if (rect.contains(e.getPoint())) {
+                                // On a cliqué sur le thermostat
+                                clicSurObjet = true;
+                                enDragThermostat = true;  // on se prépare à le déplacer
+
+                                // AJOUT : mémoriser l'état initial pour Undo/Redo
+                                if (gestionnaireAnnulation != null && controleur != null) {
                                     var dto = controleur.getThermostatDTO();
                                     if (dto != null) {
                                         thermoDragStartIndexMur = dto.indexMur();
-                                        thermoDragStartOffset = dto.distanceDepuisDebut();
+                                        thermoDragStartOffset   = dto.distanceDepuisDebut();
                                     } else {
                                         thermoDragStartIndexMur = null;
-                                        thermoDragStartOffset = null;
+                                        thermoDragStartOffset   = null;
                                     }
-
-                                    if (selectionService != null) {
-                                        selectionService.setSelectionCourante(thermo); // <- PLUS DE DTO
-                                    }
-                                    repaint();
-                                    return;
                                 }
+
+                                if (selectionService != null) {
+                                    selectionService.setSelectionCourante(thermo);
+                                }
+
+                                repaint();
+                                return;
                             }
                         }
                     }
+
                     // 1) Priorité aux drains (petite zone autour)
                     ControleurHeatMyFloor.ResultatRechercheDrain resultatDrain =
                             controleur.trouverDrainAu(xPouces, yPouces, RAYON_SELECTION_DRAIN);
@@ -743,6 +755,8 @@ public class EditorPanel extends JPanel {
                     }
                 }
                 // Drag du thermostat le long du mur le plus proche (tous murs, irrégulier inclus)
+                // === Drag du thermostat le long du mur le plus proche (sans dépasser les coins) ===
+                // === Drag du thermostat le long du mur le plus proche (sans dépasser les coins) ===
                 if (controleur != null && enDragThermostat) {
 
                     double xP = screenToWorldX(e.getX());
@@ -754,7 +768,9 @@ public class EditorPanel extends JPanel {
                     java.util.List<org.example.domain.models.piece.Mur> murs = piece.getMurs();
                     if (murs == null || murs.isEmpty()) return;
 
-                    // Trouver le mur le plus proche + projection
+                    org.example.domain.models.piece.Thermostat thermo = controleur.getThermostat();
+                    if (thermo == null) return;
+
                     int bestIndex = -1;
                     double bestDist2 = Double.POSITIVE_INFINITY;
                     double bestOffset = 0.0;
@@ -769,33 +785,38 @@ public class EditorPanel extends JPanel {
                         double vx = bx - ax, vy = by - ay;
 
                         double len2 = vx * vx + vy * vy;
-                        if (len2 <= 1e-9) continue;
+                        if (len2 <= 1e-9) continue; // mur de longueur quasi nulle
 
-                        // t = projection du point sur le segment [0..1]
+                        // projection du point (xP,yP) sur le segment
                         double t = ((xP - ax) * vx + (yP - ay) * vy) / len2;
-                        t = Math.max(0.0, Math.min(1.0, t));
+                        t = Math.max(0.0, Math.min(1.0, t));  // clamp sur le segment
 
                         double px = ax + t * vx;
                         double py = ay + t * vy;
 
                         double dx = xP - px;
                         double dy = yP - py;
-                        double d2 = dx * dx + dy * dy;
+                        double d2 = dx * dx + dy * dy; // distance² du point au mur
+
+                        double len = Math.sqrt(len2);
+                        double centreSouhaite = t * len; // position du centre le long du mur
+
+                        // On laisse la gestion "ne dépasse pas les coins" à la méthode commune
+                        double offsetCorrige = clampOffsetThermostat(m, thermo, centreSouhaite);
 
                         if (d2 < bestDist2) {
                             bestDist2 = d2;
                             bestIndex = i;
-
-                            double len = Math.sqrt(len2);
-                            bestOffset = t * len; // distance depuis début du mur (en pouces)
+                            bestOffset = offsetCorrige;
                         }
                     }
 
                     if (bestIndex >= 0) {
-                        // Met à jour dans le domaine
                         controleur.definirThermostatPouces(bestIndex, bestOffset);
                         repaint();
                     }
+
+                    return;
                 }
 
 
@@ -1503,14 +1524,17 @@ public class EditorPanel extends JPanel {
         if (width <= 0 || height <= 0) return;
 
         double ppi = pixelsParPouce();
-        double pieceWidthPx = pieceLargeurPouces * ppi;
-        double pieceHeightPx = pieceLongueurPouces * ppi;
 
-        viewOffsetX = (int) Math.round((width - pieceWidthPx) / 2.0);
+        // Longueur = axe X, largeur = axe Y
+        double pieceWidthPx  = pieceLongueurPouces * ppi;
+        double pieceHeightPx = pieceLargeurPouces  * ppi;
+
+        viewOffsetX = (int) Math.round((width  - pieceWidthPx)  / 2.0);
         viewOffsetY = (int) Math.round((height - pieceHeightPx) / 2.0);
 
         repaint();
     }
+
 
     /** Force un repaint explicite. */
     public void refresh() { repaint(); }
@@ -1528,6 +1552,58 @@ public class EditorPanel extends JPanel {
             gestionnaireAnnulation.enregistrer(cmd);
         }
     }
+
+    /**
+     * Utilitaire pour le panneau latéral : place le thermostat sur un mur
+     * en s'assurant que le rectangle ne dépasse pas les coins, et enregistre
+     * automatiquement l'opération dans l'Undo/Redo.
+     */
+    public void setThermostatDepuisSidePanel(Integer indexMur, Double distanceDepuisDebut) {
+        if (controleur == null || indexMur == null || distanceDepuisDebut == null) return;
+
+        org.example.domain.models.piece.Thermostat thermo = controleur.getThermostat();
+        if (thermo == null) return;
+
+        java.util.List<org.example.domain.models.piece.Mur> murs = controleur.listerMurs();
+        if (murs == null || indexMur < 0 || indexMur >= murs.size()) return;
+
+        org.example.domain.models.piece.Mur mur = murs.get(indexMur);
+
+        // Ancien état pour Undo
+        Integer ancienIndex  = null;
+        Double  ancienOffset = null;
+        if (gestionnaireAnnulation != null) {
+            var dto = controleur.getThermostatDTO();
+            if (dto != null) {
+                ancienIndex  = dto.indexMur();
+                ancienOffset = dto.distanceDepuisDebut();
+            }
+        }
+
+        double offsetCorrige = clampOffsetThermostat(mur, thermo, distanceDepuisDebut);
+        controleur.definirThermostatPouces(indexMur, offsetCorrige);
+
+        // Enregistrement Undo/Redo
+        if (gestionnaireAnnulation != null) {
+            var nouveauDTO = controleur.getThermostatDTO();
+            if (nouveauDTO != null &&
+                    (ancienIndex == null || !ancienIndex.equals(nouveauDTO.indexMur()) ||
+                            ancienOffset == null || Math.abs(ancienOffset - nouveauDTO.distanceDepuisDebut()) > 0.01)) {
+
+                org.example.domain.services.CommandeModifierThermostat cmd =
+                        new org.example.domain.services.CommandeModifierThermostat(
+                                controleur,
+                                ancienIndex, ancienOffset,
+                                nouveauDTO.indexMur(),
+                                nouveauDTO.distanceDepuisDebut()
+                        );
+                gestionnaireAnnulation.enregistrer(cmd);
+            }
+        }
+
+        repaint();
+    }
+
 
     /* ======================= Rendu principal ======================= */
 
@@ -2507,6 +2583,45 @@ public class EditorPanel extends JPanel {
 
     private static double clamp(double v, double min, double max) {
         return Math.max(min, Math.min(max, v));
+    }
+
+    /**
+     * Corrige la position du centre du thermostat pour qu'il reste entièrement
+     * sur le mur (aucun coin ne dépasse).
+     *
+     * @param mur            mur porteur du thermostat
+     * @param thermo         thermostat concerné
+     * @param offsetSouhaite distance depuis le début du mur (centre du thermostat)
+     * @return offset corrigé, toujours valide sur ce mur
+     */
+    private double clampOffsetThermostat(org.example.domain.models.piece.Mur mur,
+                                         org.example.domain.models.piece.Thermostat thermo,
+                                         double offsetSouhaite) {
+        if (mur == null || thermo == null) {
+            return offsetSouhaite;
+        }
+
+        org.example.domain.models.piece.Point a = mur.getDebut();
+        org.example.domain.models.piece.Point b = mur.getFin();
+
+        double ax = a.getX(), ay = a.getY();
+        double bx = b.getX(), by = b.getY();
+        double dx = bx - ax, dy = by - ay;
+        double len = Math.hypot(dx, dy);
+        if (len < 1e-9) {
+            return 0.0;
+        }
+
+        double demiLargeur = Math.max(0.0, thermo.getLargeurPouces() / 2.0);
+
+        double minCentre = demiLargeur;
+        double maxCentre = len - demiLargeur;
+        if (maxCentre < minCentre) {
+            // mur trop court : on place le thermostat au milieu
+            minCentre = maxCentre = len / 2.0;
+        }
+
+        return clamp(offsetSouhaite, minCentre, maxCentre);
     }
 
     /**

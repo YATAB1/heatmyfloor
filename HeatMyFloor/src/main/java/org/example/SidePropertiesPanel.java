@@ -814,36 +814,26 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     }
 
     private void placerThermostatDepuisUI() {
-        if (controleur == null) return;
+        if (controleur == null || editorPanel == null) return;
 
+        // 1) Lire la valeur saisie dans le spinner
         double val = ((Number) spThermoOffset.getValue()).doubleValue();
 
-        String unit = (String) cbThermoOffsetUnit.getSelectedItem();
-        if (unit == null) unit = "Pouces";
+        // 2) Lire l'unité (enum, pas String)
+        OptionsApplication.UniteImperiale unite =
+                (OptionsApplication.UniteImperiale) cbThermoOffsetUnit.getSelectedItem();
+        if (unite == null) unite = POUCES;
 
-        double offsetPouces = toPouces(val, unit);
+        // 3) Convertir en pouces
+        double offsetPouces = (unite == PIEDS) ? val * 12.0 : val;
 
+        // 4) Mur sélectionné
         Integer indexMur = (Integer) cbThermoMur.getSelectedItem();
         if (indexMur == null) indexMur = 0;
 
-        // Sauvegarder l'ancien état pour undo/redo
-        Integer ancienIndexMur = null;
-        Double ancienOffsetPouces = null;
-        var ancienDTO = controleur.getThermostatDTO();
-        if (ancienDTO != null) {
-            ancienIndexMur = ancienDTO.indexMur();
-            ancienOffsetPouces = ancienDTO.distanceDepuisDebut();
-        }
-
-        controleur.definirThermostatPouces(indexMur, offsetPouces);
-        
-        // Enregistrer la commande undo/redo
-        if (gestionnaireAnnulation != null) {
-            org.example.domain.services.CommandeModifierThermostat cmd = 
-                new org.example.domain.services.CommandeModifierThermostat(
-                    controleur, ancienIndexMur, ancienOffsetPouces, indexMur, offsetPouces);
-            gestionnaireAnnulation.enregistrer(cmd);
-        }
+        // 5) DÉLÉGUER à l'EditorPanel
+        // -> clamp automatique + Undo/Redo via CommandeModifierThermostat
+        editorPanel.setThermostatDepuisSidePanel(indexMur, offsetPouces);
     }
 
     private void afficherThermostatDansSidePanel() {
@@ -860,43 +850,8 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     }
 
     private void appliquerThermostatDepuisSidePanel() {
-        if (controleur == null) return;
-
-        Integer murIndex = (Integer) cbThermoMur.getSelectedItem();
-        if (murIndex == null) murIndex = 0;
-
-        double val = ((Number) spThermoOffset.getValue()).doubleValue();
-        OptionsApplication.UniteImperiale u =
-                (OptionsApplication.UniteImperiale) cbThermoOffsetUnit.getSelectedItem();
-        if (u == null) u = POUCES;
-
-        double offsetPouces = (u == PIEDS) ? val * 12.0 : val;
-
-        try {
-            // Sauvegarder l'ancien état pour undo/redo
-            Integer ancienIndexMur = null;
-            Double ancienOffsetPouces = null;
-            var ancienDTO = controleur.getThermostatDTO();
-            if (ancienDTO != null) {
-                ancienIndexMur = ancienDTO.indexMur();
-                ancienOffsetPouces = ancienDTO.distanceDepuisDebut();
-            }
-
-            controleur.definirThermostatPouces(murIndex, offsetPouces);
-            
-            // Enregistrer la commande undo/redo
-            if (gestionnaireAnnulation != null) {
-                org.example.domain.services.CommandeModifierThermostat cmd = 
-                    new org.example.domain.services.CommandeModifierThermostat(
-                        controleur, ancienIndexMur, ancienOffsetPouces, murIndex, offsetPouces);
-                gestionnaireAnnulation.enregistrer(cmd);
-            }
-            
-            // si tu as accès à l'editorPanel ici: editorPanel.repaint();
-        } catch (Exception ex) {
-            // optionnel: afficher dans un label de statut
-            System.out.println("Thermostat: " + ex.getMessage());
-        }
+        // On réutilise EXACTEMENT la même logique que le bouton "Placer thermostat"
+        placerThermostatDepuisUI();
     }
 
     /**
@@ -1130,7 +1085,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
                     // unité -> pouces (si ton combo est en String)
                     if (cbThermoOffsetUnit != null) {
-                        cbThermoOffsetUnit.setSelectedItem("Pouces");
+                        cbThermoOffsetUnit.setSelectedItem(POUCES);
                     }
 
                 } catch (Exception ignore) {
