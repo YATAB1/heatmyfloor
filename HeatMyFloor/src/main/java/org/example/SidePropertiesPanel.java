@@ -891,10 +891,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         controleur, ancienIndexMur, ancienOffsetPouces, murIndex, offsetPouces);
                 gestionnaireAnnulation.enregistrer(cmd);
             }
-            
-            // si tu as accès à l'editorPanel ici: editorPanel.repaint();
         } catch (Exception ex) {
-            // optionnel: afficher dans un label de statut
             System.out.println("Thermostat: " + ex.getMessage());
         }
     }
@@ -1094,11 +1091,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 posLabel.setText(String.format("Position : x=%.1f\", y=%.1f\"", pos.getX(), pos.getY()));
                 dimLabel.setText(" ");
 
-                // ---- Afficher uniquement le panel Thermostat ----
-//                panelPiece.setVisible(false);
-//                panelMeuble.setVisible(false);
-
-                // ---- Pré-remplir l'UI Thermostat depuis l'objet ----
                 try {
                     // mur associé: retrouver son index dans la liste des murs de la pièce
                     if (controleur != null && cbThermoMur != null) {
@@ -1109,7 +1101,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
                             int idx = 0;
                             for (int i = 0; i < murs.size(); i++) {
-                                // si Mur n'a pas equals, compare par coordonnées
                                 var m = murs.get(i);
                                 if (m.getDebut().getX() == murT.getDebut().getX()
                                         && m.getDebut().getY() == murT.getDebut().getY()
@@ -1123,18 +1114,15 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         }
                     }
 
-                    // offset sur mur: le Thermostat garde déjà la distance
                     if (spThermoOffset != null) {
                         spThermoOffset.setValue(t.getDistanceDepuisDebut());
                     }
 
-                    // unité -> pouces (si ton combo est en String)
                     if (cbThermoOffsetUnit != null) {
                         cbThermoOffsetUnit.setSelectedItem("Pouces");
                     }
 
-                } catch (Exception ignore) {
-                    // pas bloquant si un champ est null ou si la liste de murs diffère
+                } catch (Exception ignore) {    
                 }
                 panelThermostat.setVisible(true);
 

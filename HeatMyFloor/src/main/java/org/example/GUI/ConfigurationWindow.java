@@ -19,7 +19,6 @@ public class ConfigurationWindow extends JFrame {
         configPanel = new ConfigurationPanel();
         add(configPanel, BorderLayout.CENTER);
         
-        // Ajouter un listener pour rafraîchir la sidebar quand on ferme la fenêtre
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent e) {

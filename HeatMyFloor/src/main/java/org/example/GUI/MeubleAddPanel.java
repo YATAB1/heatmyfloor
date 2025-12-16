@@ -12,35 +12,22 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 import java.awt.*;
 
-/**
- * Panneau dédié à l'ajout de meubles.
- * Sépare la logique d'ajout de meubles du ToolPanel pour éviter les conflits.
- */
 public class MeubleAddPanel extends JPanel {
     private final EditorPanel editorPanel;
     
-    // Widgets UI
     private JComboBox<TypeMeuble> cbTypeMeuble;
-
-    // Les coordonnées X et Y sont supprimées - le meuble sera créé au centre de la pièce
-
     private JSpinner spLargeur;
     private JComboBox<String> cbLargeurUnit;
-
     private JSpinner spLongueur;
     private JComboBox<String> cbLongueurUnit;
-
     private JButton btAjouter;
-
     public MeubleAddPanel(EditorPanel editorPanel) {
         this.editorPanel = editorPanel;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setAlignmentX(Component.LEFT_ALIGNMENT);
         setBackground(Color.WHITE);
         setBorder(createTitledBorder("Ajouter un meuble"));
-        // Largeur maximale = largeur ToolPanel (350) - marges (20) = 330
         setMaximumSize(new Dimension(330, Integer.MAX_VALUE));
-
         buildUI();
     }
 
@@ -55,8 +42,6 @@ public class MeubleAddPanel extends JPanel {
         typeRow.add(cbTypeMeuble, BorderLayout.EAST);
         add(typeRow);
         add(Box.createVerticalStrut(6));
-
-        // Les coordonnées X et Y sont supprimées - le meuble sera créé au centre de la pièce
 
         // Largeur + unité
         JPanel largeurRow = createRowWithLabel("Largeur");
@@ -86,38 +71,6 @@ public class MeubleAddPanel extends JPanel {
 
     }
 
-//    private void chargerDimensionsParDefaut() {
-//        TypeMeuble type = (TypeMeuble) cbTypeMeuble.getSelectedItem();
-//        if (type != null) {
-//            double[] dims = FormulaireAjoutMeuble.getDimensionsParDefaut(type);
-//
-//            double longueurPouces = dims[0];
-//            double largeurPouces  = dims[1];
-//
-//            spLongueur.setValue(dims[0]);  // longueur en pouces
-//            spLargeur.setValue(dims[1]);   // largeur en pouces
-//            cbLongueurUnit.setSelectedIndex(0); // pouces
-//            cbLargeurUnit.setSelectedIndex(0);  // pouces
-//
-//            // centrer automatiquement X/Y si on a une pièce
-//            try {
-//                ControleurHeatMyFloor controleur = editorPanel.getControleur();
-//                if (controleur != null) {
-//                    IVuePiece piece = controleur.getPiece();
-//                    if (piece != null) {
-//                        double xCentre = Math.max(0, (piece.getLongueur() - longueurPouces) / 2.0);
-//                        double yCentre = Math.max(0, (piece.getLargeur()  - largeurPouces)  / 2.0);
-//                        spX.setValue(xCentre);
-//                        spY.setValue(yCentre);
-//                    }
-//                }
-//            } catch (Exception ignored) {
-//                // si on ne peut pas calculer, on garde X=0 / Y=0
-//            }
-//
-//        }
-//    }
-
     private void chargerDimensionsParDefaut() {
         TypeMeuble type = (TypeMeuble) cbTypeMeuble.getSelectedItem();
         if (type != null) {
@@ -131,14 +84,14 @@ public class MeubleAddPanel extends JPanel {
                 // Convertir en pieds
                 spLongueur.setValue(longueurPouces / 12.0);
                 spLargeur.setValue(largeurPouces / 12.0);
-                cbLongueurUnit.setSelectedIndex(1); // pieds
-                cbLargeurUnit.setSelectedIndex(1);  // pieds
+                cbLongueurUnit.setSelectedIndex(1);
+                cbLargeurUnit.setSelectedIndex(1);  
             } else {
                 // Pouces ou Pieds et pouces (on utilise pouces)
                 spLongueur.setValue(longueurPouces);
                 spLargeur.setValue(largeurPouces);
-                cbLongueurUnit.setSelectedIndex(0); // pouces
-                cbLargeurUnit.setSelectedIndex(0);  // pouces
+                cbLongueurUnit.setSelectedIndex(0); 
+                cbLargeurUnit.setSelectedIndex(0);  
             }
         }
     }
@@ -168,66 +121,6 @@ public class MeubleAddPanel extends JPanel {
                 break;
         }
     }
-
-//    private void ajouterMeuble() {
-//        try {
-//            TypeMeuble type = (TypeMeuble) cbTypeMeuble.getSelectedItem();
-//            if (type == null) {
-//                JOptionPane.showMessageDialog(this, "Veuillez sélectionner un type de meuble.",
-//                        "Erreur", JOptionPane.ERROR_MESSAGE);
-//                return;
-//            }
-//
-//            String typeString = type.name();
-//
-//            // Dimensions -> pouces
-//            double largeurPouces = convertirVersPouces(
-//                    ((Number) spLargeur.getValue()).doubleValue(),
-//                    (String) cbLargeurUnit.getSelectedItem());
-//            double longueurPouces = convertirVersPouces(
-//                    ((Number) spLongueur.getValue()).doubleValue(),
-//                    (String) cbLongueurUnit.getSelectedItem());
-//
-//            if (largeurPouces <= 0 || longueurPouces <= 0) {
-//                JOptionPane.showMessageDialog(this, "Les dimensions doivent être positives.",
-//                        "Erreur", JOptionPane.ERROR_MESSAGE);
-//                return;
-//            }
-//
-//            // Position X / Y saisis (déjà en pouces)
-//            double x = ((Number) spX.getValue()).doubleValue();
-//            double y = ((Number) spY.getValue()).doubleValue();
-//
-//            ControleurHeatMyFloor controleur = editorPanel.getControleur();
-//            if (controleur != null) {
-//                IVuePiece piece = controleur.getPiece();
-//
-//                // Si une pièce existe, on peut éventuellement contraindre un peu
-//                if (piece != null) {
-//                    // optionnel : empêcher les valeurs ultra négatives
-//                    x = Math.max(-largeurPouces, x);
-//                    y = Math.max(-longueurPouces, y);
-//                }
-//
-//                // Ajout avec les coordonnées choisies
-//                controleur.ajouterMeubleParType(
-//                        typeString,
-//                        x,
-//                        y,
-//                        largeurPouces,
-//                        longueurPouces,
-//                        Direction.Haut
-//                );
-//
-//                editorPanel.repaint();
-//            }
-//        } catch (Exception ex) {
-//            JOptionPane.showMessageDialog(this,
-//                    "Erreur lors de l'ajout du meuble :\n" + ex.getMessage(),
-//                    "Erreur", JOptionPane.ERROR_MESSAGE);
-//        }
-//    }
-
 
     private void ajouterMeuble() {
         try {
@@ -286,7 +179,7 @@ public class MeubleAddPanel extends JPanel {
                             xPouces = Math.max(0, centreX - largeurPouces / 2.0);
                             yPouces = Math.max(0, centreY - longueurPouces / 2.0);
                         } else {
-                            // Fallback : utiliser le centre par défaut
+                            // Utiliser le centre par défaut
                             xPouces = 0;
                             yPouces = 0;
                         }
@@ -301,7 +194,7 @@ public class MeubleAddPanel extends JPanel {
                             Direction.Haut
                     );
                 } else {
-                    // Fallback si pas de pièce
+                    // Si pas de pièce
                     controleur.ajouterMeubleCentre(typeString);
                 }
 
