@@ -19,7 +19,6 @@ private Thermostat thermostat;
         return thermostat;
     }
 
-
     // construire une pièce rectangulaire 
     public Piece(double longueur, double largeur) {
         this.forme = FormePiece.RECTANGULAIRE;
@@ -108,6 +107,10 @@ private Thermostat thermostat;
             // Pour les pièces irrégulières, utiliser l'algorithme ray casting
             return pointDansPolygone(p.getX(), p.getY());
         }
+    }
+
+    public boolean contientXY(double x, double y) {
+        return contient(new Point(x, y));
     }
 
     /**
