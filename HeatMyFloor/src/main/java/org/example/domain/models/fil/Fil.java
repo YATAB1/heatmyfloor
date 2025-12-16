@@ -1,42 +1,138 @@
 package org.example.domain.models.fil;
 
-import org.example.domain.models.grille.NoeudGrille;
 
-import java.util.*;
+import java.util.Collection;
+import org.example.domain.models.grille.NoeudGrille;
+import org.example.domain.models.piece.Thermostat;
+import org.example.domain.models.piece.Point;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * Représente un fil sur la membrane, formé d'une suite de noeuds.
+ * Représente le fil chauffant comme une suite d'intersections de la grille.
  */
 public final class Fil {
-    private static final double MAX_DROIT_PIEDS = 10.0;
-    private static final double POUCES_PAR_PIED = 12.0;
 
-    private final Deque<NoeudGrille> chemin = new ArrayDeque<>();
+    private final List<NoeudGrille> chemin = new ArrayList<>();
+    private final List<SegmentFil> segments = new ArrayList<>();
+
     private double longueurTotalePouces = 0.0;
+    private boolean valide = true;
 
-    public Fil(NoeudGrille origine) {
-        chemin.add(origine);
+    public Fil(List<NoeudGrille> cheminInitial) {
+        if (cheminInitial != null) {
+            definirChemin(cheminInitial);
+        }
     }
 
-    public boolean etendre(NoeudGrille suivant) {
-        NoeudGrille actuel = chemin.getLast();
-        int dCol = Math.abs(suivant.getCol() - actuel.getCol());
-        int dRow = Math.abs(suivant.getRow() - actuel.getRow());
-        if (!((dCol == 1 && dRow == 0) || (dCol == 0 && dRow == 1))) return false;
+    public void definirChemin(List<NoeudGrille> nouveauChemin) {
+        chemin.clear();
+        segments.clear();
+        longueurTotalePouces = 0.0;
+        valide = true;
 
-        double distance = Math.abs(suivant.getXPouces() - actuel.getXPouces())
-                + Math.abs(suivant.getYPouces() - actuel.getYPouces());
+        if (nouveauChemin == null || nouveauChemin.isEmpty()) {
+            valide = false;
+            return;
+        }
 
-        if (distance > MAX_DROIT_PIEDS * POUCES_PAR_PIED) return false;
+        // On accepte 1, 2, 3... nœuds
+        chemin.addAll(nouveauChemin);
 
-        longueurTotalePouces += distance;
-        chemin.addLast(suivant);
-        return true;
+        // On ne crée des segments que s'il y a au moins 2 nœuds
+        if (chemin.size() >= 2) {
+            NoeudGrille prev = chemin.get(0);
+            for (int i = 1; i < chemin.size(); i++) {
+                NoeudGrille cur = chemin.get(i);
+                segments.add(new SegmentFil(prev, cur));
+                longueurTotalePouces += segmentLength(prev, cur);
+                prev = cur;
+            }
+        }
+    }
+
+
+    private double segmentLength(NoeudGrille a, NoeudGrille b) {
+        double dx = Math.abs(b.getXPouces() - a.getXPouces());
+        double dy = Math.abs(b.getYPouces() - a.getYPouces());
+        return dx + dy;
     }
 
     public List<NoeudGrille> getChemin() {
-        return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(chemin));
+        return Collections.unmodifiableList(chemin);
     }
 
-    public double getLongueurTotalePouces() { return longueurTotalePouces; }
+    public List<SegmentFil> getSegments() {
+        return Collections.unmodifiableList(segments);
+    }
+
+    public double getLongueurTotalePouces() {
+        return longueurTotalePouces;
+    }
+
+    public boolean estValide() {
+        // valide seulement si au moins 2 points
+        return valide && chemin.size() >= 2;
+    }
+
+
+    public void setValide(boolean valide) {
+        this.valide = valide;
+    }
+    public void etendre(NoeudGrille prochain) {
+        if (prochain == null) return;
+
+        // Premier point du fil
+        if (chemin.isEmpty()) {
+            chemin.add(prochain);
+            return;
+        }
+
+        // Sinon on ajoute un segment depuis le dernier noeud
+        NoeudGrille dernier = chemin.get(chemin.size() - 1);
+
+        chemin.add(prochain);
+        segments.add(new SegmentFil(dernier, prochain));
+        longueurTotalePouces += segmentLength(dernier, prochain);
+    }
+
+
+    public NoeudGrille getDernier() {
+        if (chemin.isEmpty()) return null;
+        return chemin.get(chemin.size() - 1);
+    }
+
+    public Intersection trouverIntersectionDepart(Thermostat thermostat,
+                                                  Collection<Intersection> intersections) {
+        if (thermostat == null) {
+            throw new IllegalArgumentException("Le thermostat ne peut pas être null.");
+        }
+        if (intersections == null || intersections.isEmpty()) {
+            throw new IllegalArgumentException("La liste d'intersections ne peut pas être vide.");
+        }
+
+        Point posThermostat = thermostat.getPosition();
+
+        Intersection meilleure = null;
+        double meilleureDistance2 = Double.POSITIVE_INFINITY;
+
+        for (Intersection inter : intersections) {
+            Point p = inter.getPosition(); // on suppose que Intersection a getPosition()
+            double dx = p.getX() - posThermostat.getX();
+            double dy = p.getY() - posThermostat.getY();
+            double dist2 = dx * dx + dy * dy;
+
+            if (dist2 < meilleureDistance2) {
+                meilleureDistance2 = dist2;
+                meilleure = inter;
+            }
+        }
+
+        return meilleure;
+    }
+
+
+
 }

@@ -4,7 +4,7 @@ public class OptionsApplication {
     public enum UniteImperiale {
         POUCES("Pouces (in)"),
         PIEDS("Pieds (ft)"),
-        CM("Centimetres (cm)");
+        PIEDS_POUCES("Pieds et pouces (ft' in\")");
         
         private final String label;
         
@@ -36,8 +36,10 @@ public class OptionsApplication {
                 return valeur;
             case PIEDS:
                 return valeur * 12.0;
-            case CM:
-                return valeur * 36.0;
+            case PIEDS_POUCES:
+                // Pour pieds et pouces, on ne convertit pas directement
+                // Cette méthode n'est pas utilisée pour PIEDS_POUCES
+                return valeur;
             default:
                 return valeur;
         }
@@ -49,8 +51,10 @@ public class OptionsApplication {
                 return pouces;
             case PIEDS:
                 return pouces / 12.0;
-            case CM:
-                return pouces / 36.0;
+            case PIEDS_POUCES:
+                // Pour pieds et pouces, on ne convertit pas directement
+                // Le formatage se fait avec formaterPiedsPouces()
+                return pouces;
             default:
                 return pouces;
         }

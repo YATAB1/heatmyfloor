@@ -11,7 +11,7 @@ public class ConfigurationPanel extends JPanel {
     private ButtonGroup uniteGroup;
     private JRadioButton poucesRadio;
     private JRadioButton piedsRadio;
-    private JRadioButton cmRadio;
+    private JRadioButton piedsPoucesRadio;
     
     public ConfigurationPanel() {
         setLayout(new BorderLayout());
@@ -45,21 +45,21 @@ public class ConfigurationPanel extends JPanel {
         
         poucesRadio = new JRadioButton(OptionsApplication.UniteImperiale.POUCES.getLabel());
         piedsRadio = new JRadioButton(OptionsApplication.UniteImperiale.PIEDS.getLabel());
-        cmRadio = new JRadioButton(OptionsApplication.UniteImperiale.CM.getLabel());
+        piedsPoucesRadio = new JRadioButton(OptionsApplication.UniteImperiale.PIEDS_POUCES.getLabel());
         
         uniteGroup.add(poucesRadio);
         uniteGroup.add(piedsRadio);
-        uniteGroup.add(cmRadio);
+        uniteGroup.add(piedsPoucesRadio);
         
         poucesRadio.addActionListener(e -> sauvegarderOptions());
         piedsRadio.addActionListener(e -> sauvegarderOptions());
-        cmRadio.addActionListener(e -> sauvegarderOptions());
+        piedsPoucesRadio.addActionListener(e -> sauvegarderOptions());
         
         panel.add(poucesRadio);
         panel.add(Box.createVerticalStrut(5));
         panel.add(piedsRadio);
         panel.add(Box.createVerticalStrut(5));
-        panel.add(cmRadio);
+        panel.add(piedsPoucesRadio);
         
         return panel;
     }
@@ -74,8 +74,8 @@ public class ConfigurationPanel extends JPanel {
             case PIEDS:
                 piedsRadio.setSelected(true);
                 break;
-            case CM:
-                cmRadio.setSelected(true);
+            case PIEDS_POUCES:
+                piedsPoucesRadio.setSelected(true);
                 break;
         }
     }
@@ -85,8 +85,8 @@ public class ConfigurationPanel extends JPanel {
             OptionsApplication.setUniteCourante(OptionsApplication.UniteImperiale.POUCES);
         } else if (piedsRadio.isSelected()) {
             OptionsApplication.setUniteCourante(OptionsApplication.UniteImperiale.PIEDS);
-        } else if (cmRadio.isSelected()) {
-            OptionsApplication.setUniteCourante(OptionsApplication.UniteImperiale.CM);
+        } else if (piedsPoucesRadio.isSelected()) {
+            OptionsApplication.setUniteCourante(OptionsApplication.UniteImperiale.PIEDS_POUCES);
         }
     }
 }

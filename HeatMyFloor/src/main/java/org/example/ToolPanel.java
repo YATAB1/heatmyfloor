@@ -1,15 +1,16 @@
 package org.example;
 
+import org.example.GUI.MeubleAddPanel;
 import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.models.piece.Mur;
+import org.example.domain.models.piece.Piece;
 import org.example.domain.vue.IVueElementChauffant;
-import org.example.domain.vue.IVueMeuble;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 import java.awt.*;
-
-import static org.example.domain.models.piece.ConvertisseurImperial.cmVersPouces;
+import java.util.List;
 
 public class ToolPanel extends JPanel {
     private JToggleButton selectedButton;
@@ -48,11 +49,26 @@ public class ToolPanel extends JPanel {
     private JComboBox<String> cbAddProfondeurUnit;
     private JComboBox<String> cbAddMur;
 
-    public ToolPanel(EditorPanel editorPanel) {
+    // Panneau de contrôle création pièce irrégulière
+    private JPanel pieceCreationControlPanel;
+    private JLabel pieceCreationStatusLabel;
+    private JButton btFinaliserPiece;
+    private JButton btAnnulerPiece;
+    // Widgets Thermostat
+    private JSpinner spThermoOffset;
+    private JComboBox<String> cbThermoOffsetUnit;
+    private JComboBox<MurItem> cbThermoMur;
+
+    private final ControleurHeatMyFloor controleur;
+    public ToolPanel(EditorPanel editorPanel,ControleurHeatMyFloor controleur) {
         this.editorPanel = editorPanel;
 
+        this.controleur = controleur;
+
+
         setLayout(new BorderLayout());
-        setPreferredSize(new Dimension(320, 600));
+        setPreferredSize(new Dimension(350, 600));
+        setMinimumSize(new Dimension(300, 400));
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -74,11 +90,14 @@ public class ToolPanel extends JPanel {
         content.add(titleLabel);
         content.add(Box.createVerticalStrut(12));
 
-        content.add(createPieceSection());
+        // Panneau de contrôle pour la création de pièce irrégulière (affiché seulement en mode création)
+        pieceCreationControlPanel = createPieceCreationControlPanel();
+        content.add(pieceCreationControlPanel);
         content.add(Box.createVerticalStrut(10));
 
-        content.add(new org.example.GUI.MeubleAddPanel(editorPanel));
+        content.add(new MeubleAddPanel(editorPanel));
         content.add(Box.createVerticalStrut(10));
+        content.add(createThermostatSection());
 
         content.add(createElementsAddSection());
         content.add(Box.createVerticalStrut(12));
@@ -89,73 +108,111 @@ public class ToolPanel extends JPanel {
 
         content.add(Box.createVerticalGlue());
 
-        // Synchronisation avec la sélection d’élément chauffant dans l’EditorPanel
+        // Synchronisation avec la sélection d'élément chauffant dans l'EditorPanel
         editorPanel.addElementSelectionListener(idx -> refreshSelectionUI());
 
+        // Synchronisation avec la création de pièce irrégulière
+        editorPanel.addPieceCreationListener(() -> refreshPieceCreationPanel());
+
         refreshSelectionUI();
+        refreshPieceCreationPanel();
+        remplirListeMurs(); // Remplir les listes de murs au démarrage
+        refreshThermostatMurs();
+
     }
 
     /* ====================== Sections ====================== */
 
-    // ================== Section "Nouvelle pièce" ==================
-    private JPanel createPieceSection() {
-        JPanel p = titledBox("Nouvelle pièce (rectangulaire)");
+    /**
+     * Crée le panneau de contrôle pour la création de pièce irrégulière.
+     */
+    private JPanel createPieceCreationControlPanel() {
+        JPanel p = titledBox("Création pièce irrégulière");
+        p.setVisible(false); // Caché par défaut
 
-        // Longueur (X)
-        JPanel rowLong = rowWithLabel("Longueur (X)");
-        JSpinner spLongVal = spinner(12.0, 1.0, 500.0, 0.5);
-        JComboBox<String> cbLongUnit = unitCombo();      // Pouces / Pieds / cm
-        cbLongUnit.setSelectedItem("Pieds");             // par défaut : pieds
-        rowLong.add(pair(spLongVal, cbLongUnit), BorderLayout.EAST);
-        p.add(rowLong);
+        pieceCreationStatusLabel = new JLabel("Mode création activé");
+        pieceCreationStatusLabel.setFont(new Font("Arial", Font.PLAIN, 11));
+        pieceCreationStatusLabel.setForeground(new Color(100, 100, 100));
+        pieceCreationStatusLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        pieceCreationStatusLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(pieceCreationStatusLabel);
+
         p.add(Box.createVerticalStrut(4));
 
-        // Largeur (Y)
-        JPanel rowLarg = rowWithLabel("Largeur (Y)");
-        JSpinner spLargVal = spinner(8.0, 1.0, 500.0, 0.5);
-        JComboBox<String> cbLargUnit = unitCombo();
-        cbLargUnit.setSelectedItem("Pieds");
-        rowLarg.add(pair(spLargVal, cbLargUnit), BorderLayout.EAST);
-        p.add(rowLarg);
-        p.add(Box.createVerticalStrut(8));
+        JLabel instructionLabel = new JLabel("<html><small>" +
+                "• Clic gauche : ajouter un point<br>" +
+                "• Clic droit : supprimer dernier point<br>" +
+                "• Échap : annuler<br>" +
+                "• Minimum 3 points requis</small></html>");
+        instructionLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+        instructionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(instructionLabel);
 
-        // Bouton : crée une NOUVELLE pièce et efface l'ancienne
-        JButton btCreer = primaryButton("Créer nouvelle pièce", () -> {
-            double longVal  = ((Number) spLongVal.getValue()).doubleValue();
-            double largVal  = ((Number) spLargVal.getValue()).doubleValue();
-            String longUnit = (String) cbLongUnit.getSelectedItem();
-            String largUnit = (String) cbLargUnit.getSelectedItem();
+        JLabel warningLabel = new JLabel("<html><small><font color='orange'>" +
+                "⚠ Attention : La création effacera tous les meubles et éléments chauffants actuels.</font></small></html>");
+        warningLabel.setBorder(new EmptyBorder(4, 8, 8, 8));
+        warningLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(warningLabel);
 
-            double longueurFt = toFeet(longVal, longUnit);
-            double largeurFt  = toFeet(largVal, largUnit);
+        p.add(Box.createVerticalStrut(4));
 
-            if (longueurFt <= 0 || largeurFt <= 0) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Les dimensions doivent être > 0.",
-                        "Erreur",
-                        JOptionPane.ERROR_MESSAGE
-                );
-                return;
+        JPanel buttonPanel = new JPanel(new GridLayout(2, 1, 4, 4));
+        buttonPanel.setOpaque(false);
+        buttonPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        btFinaliserPiece = new JButton("Finaliser la pièce");
+        btFinaliserPiece.setBackground(new Color(70, 150, 70));
+        btFinaliserPiece.setForeground(Color.WHITE);
+        btFinaliserPiece.setFont(new Font("Arial", Font.BOLD, 11));
+        btFinaliserPiece.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btFinaliserPiece.setMaximumSize(new Dimension(314, 32));
+        btFinaliserPiece.addActionListener(e -> {
+            if (editorPanel.finaliserCreationPieceIrreguliere()) {
+                refreshPieceCreationPanel();
+                remplirListeMurs(); // Mettre à jour la liste des murs après création
+                refreshThermostatMurs();
+
             }
-
-            // crée la nouvelle pièce (efface meubles + éléments, etc.)
-            editorPanel.nouvellePieceRectangulairePieds(longueurFt, largeurFt);
         });
-        p.add(btCreer);
+        buttonPanel.add(btFinaliserPiece);
+
+        btAnnulerPiece = new JButton("Annuler");
+        btAnnulerPiece.setBackground(new Color(200, 100, 100));
+        btAnnulerPiece.setForeground(Color.WHITE);
+        btAnnulerPiece.setFont(new Font("Arial", Font.PLAIN, 11));
+        btAnnulerPiece.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btAnnulerPiece.setMaximumSize(new Dimension(314, 32));
+        btAnnulerPiece.addActionListener(e -> {
+            editorPanel.annulerModeCreationPieceIrreguliere();
+            refreshPieceCreationPanel();
+        });
+        buttonPanel.add(btAnnulerPiece);
+
+        p.add(buttonPanel);
 
         return p;
     }
 
-    private double toFeet(double value, String unit) {
-        switch (unit) {
-            case "Pouces":
-                return value / 12.0;
-            case "cm":
-                return cmVersPouces(value) / 12.0;
-            case "Pieds":
-            default:
-                return value;
+    /**
+     * Met à jour l'affichage du panneau de création de pièce irrégulière.
+     */
+    private void refreshPieceCreationPanel() {
+        if (pieceCreationControlPanel == null) return;
+
+        boolean enModeCreation = editorPanel.estEnModeCreationPieceIrreguliere();
+        pieceCreationControlPanel.setVisible(enModeCreation);
+
+        if (enModeCreation) {
+            int nbPoints = editorPanel.getNombreSommetsEnCours();
+            if (nbPoints < 3) {
+                pieceCreationStatusLabel.setText("<html>Points : <b>" + nbPoints + "</b> / 3 minimum<br>" +
+                        "<font color='red'>Ajoutez " + (3 - nbPoints) + " point(s) supplémentaire(s)</font></html>");
+                btFinaliserPiece.setEnabled(false);
+            } else {
+                pieceCreationStatusLabel.setText("<html>Points : <b>" + nbPoints + "</b><br>" +
+                        "<font color='green'>Prêt à finaliser</font></html>");
+                btFinaliserPiece.setEnabled(true);
+            }
         }
     }
 
@@ -188,17 +245,90 @@ public class ToolPanel extends JPanel {
         p.add(Box.createVerticalStrut(6));
 
         // Choix du mur
-        cbAddMur = new JComboBox<>(new String[]{
-                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
-        });
-        cbAddMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
-        p.add(cbAddMur);
+        JPanel murRow = rowWithLabel("Mur");
+        cbAddMur = new JComboBox<>();
+        cbAddMur.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cbAddMur.setPreferredSize(new Dimension(200, 28));
+        cbAddMur.setMaximumSize(new Dimension(310, 28));
+        murRow.add(cbAddMur, BorderLayout.EAST);
+        p.add(murRow);
+        // Remplir les murs disponibles
+        remplirListeMurs();
         p.add(Box.createVerticalStrut(6));
 
         JButton add = primaryButton("+ Ajouter élément", this::ajouterElementChauffant);
         p.add(add);
         return p;
     }
+    // ================== Section "Thermostat" ==================
+
+    private static class MurItem {
+        final int index;
+        final org.example.domain.models.piece.Mur mur;
+
+        MurItem(int index, org.example.domain.models.piece.Mur mur) {
+            this.index = index;
+            this.mur = mur;
+        }
+
+        @Override public String toString() {
+            // ce qui s’affiche dans la combo
+            return "Mur " + index;
+        }
+    }
+
+
+
+    private JPanel createThermostatSection() {
+        JPanel p = titledBox("Thermostat");
+
+        // Offset sur le mur
+        JPanel offRow = rowWithLabel("Offset sur mur");
+        spThermoOffset = spinner(0.0, 0.0, 5000.0, 0.5);
+        cbThermoOffsetUnit = unitCombo();
+        offRow.add(pair(spThermoOffset, cbThermoOffsetUnit), BorderLayout.EAST);
+        p.add(offRow);
+        p.add(Box.createVerticalStrut(4));
+
+        cbThermoMur = new JComboBox<MurItem>(new DefaultComboBoxModel<>());
+        cbThermoMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        p.add(cbThermoMur);
+        p.add(Box.createVerticalStrut(6));
+
+        // Bouton
+        JButton btn = primaryButton("Placer thermostat", this::placerThermostatDepuisUI);
+        p.add(btn);
+
+
+        refreshThermostatMurs();
+
+
+        return p;
+    }
+
+    private void refreshThermostatMurs() {
+        if (cbThermoMur == null) return;
+
+        DefaultComboBoxModel<MurItem> model = (DefaultComboBoxModel<MurItem>) cbThermoMur.getModel();
+        model.removeAllElements();
+
+        if (controleur == null) return;
+
+        org.example.domain.models.piece.Piece piece = controleur.getPieceReelle(); // ou requirePiece dans controleur
+        if (piece == null) return;
+
+        java.util.List<org.example.domain.models.piece.Mur> murs = piece.getMurs();
+        if (murs == null || murs.isEmpty()) return;
+        for (int i = 0; i < murs.size(); i++) {
+            model.addElement(new MurItem(i, murs.get(i)));
+        }
+        //if (model.getSize() > 0) cbThermoMur.setSelectedIndex(0);
+        cbThermoMur.setSelectedIndex(0);
+
+    }
+
+
+
 
     private void ajouterElementChauffant() {
         try {
@@ -215,7 +345,7 @@ public class ToolPanel extends JPanel {
                 c.ajouterElementChauffantPouces(indexMur, offsetPouces, longueurPouces, profondeurPouces);
 
                 // sélectionner automatiquement le dernier élément ajouté
-                java.util.List<IVueElementChauffant> vues = c.listerElementsChauffants();
+                List<IVueElementChauffant> vues = c.listerElementsChauffants();
                 int newIndex = vues.size() - 1;
                 if (newIndex >= 0) {
                     editorPanel.setElementSelectionIndex(newIndex);
@@ -241,8 +371,10 @@ public class ToolPanel extends JPanel {
 
         // Meuble (actuellement non utilisé, mais prêt si besoin)
         selectionMeuble.setLayout(new BoxLayout(selectionMeuble, BoxLayout.Y_AXIS));
+        selectionMeuble.setAlignmentX(Component.LEFT_ALIGNMENT);
         selectionMeuble.setBorder(titledBorder("Sélection — Meuble (pouces)"));
         selectionMeuble.setBackground(Color.WHITE);
+        selectionMeuble.setMaximumSize(new Dimension(330, Integer.MAX_VALUE));
         spMeubleLargeur  = spinner(24.0, 1.0, 5000.0, 0.5);
         spMeubleLongueur = spinner(24.0, 1.0, 5000.0, 0.5);
         selectionMeuble.add(row("Largeur", spMeubleLargeur));
@@ -251,6 +383,7 @@ public class ToolPanel extends JPanel {
         selectionMeuble.add(Box.createVerticalStrut(6));
         JPanel mBtns = new JPanel(new GridLayout(1, 2, 8, 0));
         mBtns.setOpaque(false);
+        mBtns.setAlignmentX(Component.LEFT_ALIGNMENT);
         btMeubleApply  = primaryButton("Appliquer", this::appliquerMeuble);
         btMeubleDelete = dangerButton("Supprimer", this::supprimerMeuble);
         mBtns.add(btMeubleApply);
@@ -259,8 +392,10 @@ public class ToolPanel extends JPanel {
 
         // Élément chauffant
         selectionElem.setLayout(new BoxLayout(selectionElem, BoxLayout.Y_AXIS));
+        selectionElem.setAlignmentX(Component.LEFT_ALIGNMENT);
         selectionElem.setBorder(titledBorder("Sélection — Élément chauffant"));
         selectionElem.setBackground(Color.WHITE);
+        selectionElem.setMaximumSize(new Dimension(330, Integer.MAX_VALUE));
 
         JPanel offRow = rowWithLabel("Offset");
         spSelOffset = spinner(0.0, 0.0, 5000.0, 0.5);
@@ -284,16 +419,17 @@ public class ToolPanel extends JPanel {
         selectionElem.add(Box.createVerticalStrut(4));
 
         JPanel murRow = rowWithLabel("Mur");
-        cbSelMur = new JComboBox<>(new String[]{
-                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
-        });
-        cbSelMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        cbSelMur = new JComboBox<>();
+        cbSelMur.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cbSelMur.setPreferredSize(new Dimension(200, 28));
+        cbSelMur.setMaximumSize(new Dimension(310, 28));
         murRow.add(cbSelMur, BorderLayout.EAST);
         selectionElem.add(murRow);
         selectionElem.add(Box.createVerticalStrut(6));
 
         JPanel eBtns = new JPanel(new GridLayout(1, 2, 8, 0));
         eBtns.setOpaque(false);
+        eBtns.setAlignmentX(Component.LEFT_ALIGNMENT);
         btElemApply  = primaryButton("Appliquer", this::appliquerElement);
         btElemDelete = dangerButton("Supprimer", this::supprimerElement);
         eBtns.add(btElemApply);
@@ -399,6 +535,56 @@ public class ToolPanel extends JPanel {
         }
     }
 
+    /**
+     * Remplit les combo boxes de sélection de murs avec les murs disponibles de la pièce.
+     * Fonctionne pour les pièces rectangulaires et irrégulières.
+     */
+    private void remplirListeMurs() {
+        ControleurHeatMyFloor c = editorPanel.getControleur();
+        if (c == null) {
+            // Pas de contrôleur, vider les listes
+            if (cbAddMur != null) {
+                cbAddMur.removeAllItems();
+            }
+            if (cbSelMur != null) {
+                cbSelMur.removeAllItems();
+            }
+            return;
+        }
+
+        List<Mur> murs = c.listerMurs();
+
+        // Remplir cbAddMur
+        if (cbAddMur != null) {
+            int selectedIndex = cbAddMur.getSelectedIndex();
+            cbAddMur.removeAllItems();
+            for (int i = 0; i < murs.size(); i++) {
+                cbAddMur.addItem("Mur " + i);
+            }
+            // Restaurer la sélection si possible
+            if (selectedIndex >= 0 && selectedIndex < murs.size()) {
+                cbAddMur.setSelectedIndex(selectedIndex);
+            } else if (murs.size() > 0) {
+                cbAddMur.setSelectedIndex(0);
+            }
+        }
+
+        // Remplir cbSelMur
+        if (cbSelMur != null) {
+            int selectedIndex = cbSelMur.getSelectedIndex();
+            cbSelMur.removeAllItems();
+            for (int i = 0; i < murs.size(); i++) {
+                cbSelMur.addItem("Mur " + i);
+            }
+            // Restaurer la sélection si possible
+            if (selectedIndex >= 0 && selectedIndex < murs.size()) {
+                cbSelMur.setSelectedIndex(selectedIndex);
+            } else if (murs.size() > 0) {
+                cbSelMur.setSelectedIndex(0);
+            }
+        }
+    }
+
     private void supprimerElement() {
         int idx = editorPanel.getElementSelectionneIndex();
         if (idx < 0) { selectionCards.show(selectionPanel, "empty"); return; }
@@ -425,7 +611,8 @@ public class ToolPanel extends JPanel {
         p.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.setBackground(Color.WHITE);
         p.setBorder(titledBorder(title));
-        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) = 330
+        p.setMaximumSize(new Dimension(330, Integer.MAX_VALUE));
         return p;
     }
 
@@ -440,6 +627,7 @@ public class ToolPanel extends JPanel {
     private JPanel row(String label, JComponent field) {
         JPanel row = new JPanel(new BorderLayout(6, 0));
         row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel ll = new JLabel(label);
         ll.setBorder(new EmptyBorder(2, 8, 2, 8));
         row.add(ll, BorderLayout.WEST);
@@ -450,6 +638,7 @@ public class ToolPanel extends JPanel {
     private JPanel rowWithLabel(String label) {
         JPanel row = new JPanel(new BorderLayout(6, 0));
         row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel ll = new JLabel(label);
         ll.setBorder(new EmptyBorder(2, 8, 2, 8));
         row.add(ll, BorderLayout.WEST);
@@ -460,7 +649,12 @@ public class ToolPanel extends JPanel {
         JPanel r = new JPanel();
         r.setLayout(new BoxLayout(r, BoxLayout.X_AXIS));
         r.setOpaque(false);
+        r.setAlignmentX(Component.LEFT_ALIGNMENT);
+        left.setAlignmentX(Component.LEFT_ALIGNMENT);
+        right.setAlignmentX(Component.LEFT_ALIGNMENT);
+        left.setPreferredSize(new Dimension(100, 28));
         left.setMaximumSize(new Dimension(120, 28));
+        right.setPreferredSize(new Dimension(90, 28));
         right.setMaximumSize(new Dimension(110, 28));
         r.add(left);
         r.add(Box.createHorizontalStrut(6));
@@ -470,12 +664,16 @@ public class ToolPanel extends JPanel {
 
     private JSpinner spinner(double value, double min, double max, double step) {
         JSpinner sp = new JSpinner(new SpinnerNumberModel(value, min, max, step));
+        sp.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sp.setPreferredSize(new Dimension(100, 28));
         sp.setMaximumSize(new Dimension(120, 28));
         return sp;
     }
 
     private JComboBox<String> unitCombo() {
-        JComboBox<String> cb = new JComboBox<>(new String[]{"Pouces", "Pieds", "cm"});
+        JComboBox<String> cb = new JComboBox<>(new String[]{"Pouces", "Pieds"});
+        cb.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cb.setPreferredSize(new Dimension(90, 28));
         cb.setMaximumSize(new Dimension(110, 28));
         return cb;
     }
@@ -483,7 +681,6 @@ public class ToolPanel extends JPanel {
     private double toPouces(double value, String unit) {
         switch (unit) {
             case "Pieds":  return value * 12.0;
-            case "cm":     return cmVersPouces(value);
             case "Pouces":
             default:       return value;
         }
@@ -496,7 +693,24 @@ public class ToolPanel extends JPanel {
         b.setBackground(new Color(70, 130, 180));
         b.setForeground(Color.WHITE);
         b.setFont(new Font("Arial", Font.BOLD, 12));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) - bordures panneau (~16) = ~314
+        b.setMaximumSize(new Dimension(314, 32));
+        b.setPreferredSize(new Dimension(Math.min(314, b.getPreferredSize().width), 32));
+        return b;
+    }
+
+    private JButton secondaryButton(String text, Runnable action) {
+        JButton b = new JButton(text);
+        b.addActionListener(e -> action.run());
+        b.setFocusPainted(false);
+        b.setBackground(new Color(100, 150, 200));
+        b.setForeground(Color.WHITE);
+        b.setFont(new Font("Arial", Font.PLAIN, 11));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) - bordures panneau (~16) = ~314
+        b.setMaximumSize(new Dimension(314, 32));
+        b.setPreferredSize(new Dimension(Math.min(314, b.getPreferredSize().width), 32));
         return b;
     }
 
@@ -507,7 +721,10 @@ public class ToolPanel extends JPanel {
         b.setBackground(new Color(200, 70, 70));
         b.setForeground(Color.WHITE);
         b.setFont(new Font("Arial", Font.BOLD, 12));
-        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Largeur maximale = largeur ToolPanel (350) - marges (20) - bordures panneau (~16) = ~314
+        b.setMaximumSize(new Dimension(314, 32));
+        b.setPreferredSize(new Dimension(Math.min(314, b.getPreferredSize().width), 32));
         return b;
     }
 
@@ -515,6 +732,34 @@ public class ToolPanel extends JPanel {
     public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
         for (Component component : getComponents()) enableComponents(component, enabled);
+    }
+    /** Action du bouton "Placer thermostat" */
+    private void placerThermostatDepuisUI() {
+        ControleurHeatMyFloor c = editorPanel.getControleur();
+        if (c == null) return;
+
+        int indexMur = cbThermoMur.getSelectedIndex();
+        double offsetPouces = toPouces(
+                ((Number) spThermoOffset.getValue()).doubleValue(),
+                (String) cbThermoOffsetUnit.getSelectedItem()
+        );
+
+        // Sauvegarder l'ancien état pour undo/redo
+        Integer ancienIndexMur = null;
+        Double ancienOffsetPouces = null;
+        var ancienDTO = c.getThermostatDTO();
+        if (ancienDTO != null) {
+            ancienIndexMur = ancienDTO.indexMur();
+            ancienOffsetPouces = ancienDTO.distanceDepuisDebut();
+        }
+
+        c.definirThermostatPouces(indexMur, offsetPouces);
+        
+        // Enregistrer la commande undo/redo via EditorPanel
+        // Note: ToolPanel n'a pas accès direct au GestionnaireAnnulation,
+        // mais EditorPanel peut l'enregistrer via une méthode helper
+        editorPanel.enregistrerCommandeThermostat(ancienIndexMur, ancienOffsetPouces, indexMur, offsetPouces);
+        editorPanel.repaint();
     }
 
     private void enableComponents(Component component, boolean enabled) {
@@ -525,4 +770,5 @@ public class ToolPanel extends JPanel {
             }
         }
     }
+
 }

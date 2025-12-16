@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * Représente une intersection de la membrane (grille orthogonale).
  */
-public final class NoeudGrille {
+public  class NoeudGrille {
     private final int col;
     private final int row;
     private final double xPouces;
