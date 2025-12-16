@@ -1,8 +1,12 @@
 package org.example; // adapte au même package que tes autres panels
 
 import org.example.domain.controleur.ControleurHeatMyFloor;
+import org.example.domain.services.GestionnaireAnnulation;
+import org.example.domain.models.grille.NoeudGrille;
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class FilPanel extends JPanel {
 
@@ -13,6 +17,7 @@ public class FilPanel extends JPanel {
     private final ControleurHeatMyFloor controleur;
     private final EditorPanel editorPanel;
     private final JLabel filInfoLabel;
+    private final GestionnaireAnnulation gestionnaireAnnulation;
 
     private final JLabel messageLabel;
 
@@ -22,10 +27,12 @@ public class FilPanel extends JPanel {
 
     public FilPanel(ControleurHeatMyFloor controleur,
                     EditorPanel editorPanel,
-                    JLabel filInfoLabel) {
+                    JLabel filInfoLabel,
+                    GestionnaireAnnulation gestionnaireAnnulation) {
         this.controleur = controleur;
         this.editorPanel = editorPanel;
         this.filInfoLabel = filInfoLabel;
+        this.gestionnaireAnnulation = gestionnaireAnnulation;
 
         setLayout(new FlowLayout(FlowLayout.LEFT));
         setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
@@ -109,10 +116,27 @@ public class FilPanel extends JPanel {
         double longueurPieds = ((Number) spinLongueurFil.getValue()).doubleValue();
         double distanceMaxPouces = longueurPieds * 12.0;
 
+        // Sauvegarder l'ancien chemin pour undo/redo
+        List<NoeudGrille> ancienChemin = null;
+        if (controleur.getFil() != null) {
+            ancienChemin = new ArrayList<>(controleur.getFil().getChemin());
+        }
+
         // distanceMinEntreFilsPouces est déjà une config interne via initialiserFil()
         controleur.genererFilAutomatique(distanceMaxPouces);
 
         setMessage(controleur.getDerniereErreurFil());
+
+        // Enregistrer la commande undo/redo
+        if (gestionnaireAnnulation != null) {
+            List<NoeudGrille> nouveauChemin = null;
+            if (controleur.getFil() != null) {
+                nouveauChemin = new ArrayList<>(controleur.getFil().getChemin());
+            }
+            org.example.domain.services.CommandeModifierFil cmd = 
+                new org.example.domain.services.CommandeModifierFil(controleur, ancienChemin, nouveauChemin);
+            gestionnaireAnnulation.enregistrer(cmd);
+        }
 
         if (editorPanel != null) editorPanel.repaint();
     }

@@ -94,7 +94,7 @@ public class App {
         filInfoLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
 
         // === Fil Panel ===
-        filPanel = new FilPanel(controleur, editorPanel, filInfoLabel);
+        filPanel = new FilPanel(controleur, editorPanel, filInfoLabel, gestionnaireAnnulation);
         statusBar.add(filPanel, BorderLayout.CENTER);
         statusBar.add(filInfoLabel, BorderLayout.EAST);
 
