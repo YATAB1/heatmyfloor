@@ -1216,7 +1216,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
                 revalidate();
                 repaint();
-                return; // *** TRÈS IMPORTANT ***
+                return;
             }
 
             // ====== FIL  ======
@@ -1226,7 +1226,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 if (panelMeuble != null) panelMeuble.setVisible(false);
                 if (panelPiece  != null) panelPiece.setVisible(false);
                 if (panelDrain  != null) panelDrain.setVisible(false);
-                // (si plus tard tu as panelFil, tu pourras le mettre visible ici)
 
                 // Titre / type
                 titreSelectionLabel.setText("Sélection : fil chauffant");
@@ -1257,7 +1256,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             repaint();
 
         } finally {
-            majUIEnCours = false;   // on réactive les listeners (bouton, spinners, etc.)
+            majUIEnCours = false;   
         }
     }
 
@@ -1278,13 +1277,11 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             double xVal = ((Number) spMeubleX.getValue()).doubleValue();
             double yVal = ((Number) spMeubleY.getValue()).doubleValue();
 
-            // Lire les dimensions depuis les champs pieds/pouces
             int ftLargeur = Integer.parseInt(txtMeubleLargeurFt.getText().trim().replace(',', '.'));
             double inLargeur = Double.parseDouble(txtMeubleLargeurIn.getText().trim().replace(',', '.'));
             int ftLongueur = Integer.parseInt(txtMeubleLongueurFt.getText().trim().replace(',', '.'));
             double inLongueur = Double.parseDouble(txtMeubleLongueurIn.getText().trim().replace(',', '.'));
 
-            // Conversion -> pouces
             double x = toPouces(xVal, (String) cbMeubleXUnit.getSelectedItem());
             double y = toPouces(yVal, (String) cbMeubleYUnit.getSelectedItem());
             double largeur = ConvertisseurImperial.feetInchesToInches(ftLargeur, inLargeur);
