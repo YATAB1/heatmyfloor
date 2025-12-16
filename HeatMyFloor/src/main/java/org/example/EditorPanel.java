@@ -319,7 +319,7 @@ public class EditorPanel extends JPanel {
                         if (grille != null) {
                             NoeudGrille noeud = trouverNoeudLePlusProche(grille, xPouces, yPouces);
                             if (noeud != null) {
-                                boolean ok = controleur.etendreFil(noeud);
+                                    boolean ok = controleur.etendreFil(noeud);
 //                                if (ok) {
 //                                    System.out.println("Noeud accepté pour le fil");
 //                                } else {
@@ -378,27 +378,34 @@ public class EditorPanel extends JPanel {
                     }
                     // === THERMOSTAT : test de clic proche du thermostat ===
                     if (controleur.aUnThermostat()) {
-                        double[] posThermo = controleur.getThermostatPositionPouces();
-                        if (posThermo != null) {
-                            int tx = worldToScreenX(posThermo[0]);
-                            int ty = worldToScreenY(posThermo[1]);
+                        org.example.domain.models.piece.Thermostat thermo = controleur.getThermostat(); // <- IMPORTANT
+                        if (thermo != null) {
+                            double[] posThermo = controleur.getThermostatPositionPouces();
+                            if (posThermo != null) {
 
-                            double distPx = e.getPoint().distance(tx, ty);
-                            // rayon de sélection ~ 8 pixels
-                            if (distPx <= 8.0) {
-                                enDragThermostat = true;
-                                clicSurObjet = true;
+                                // rectangle en pixels
+                                int cx = worldToScreenX(posThermo[0]);
+                                int cy = worldToScreenY(posThermo[1]);
 
-                                if (selectionService != null) {
-                                    selectionService.setSelectionCourante(controleur.getThermostatDTO());
+                                int w = (int) Math.round(thermo.getLargeurPouces() * pixelsParPouce());
+                                int h = (int) Math.round(thermo.getProfondeurPouces() * pixelsParPouce());
+
+                                // rectangle centré (on va le dessiner mieux après, mais pour sélectionner c’est ok)
+                                java.awt.Rectangle rect = new java.awt.Rectangle(cx - w / 2, cy - h / 2, w, h);
+
+                                if (rect.contains(e.getPoint())) {
+                                    enDragThermostat = true;
+                                    clicSurObjet = true;
+
+                                    if (selectionService != null) {
+                                        selectionService.setSelectionCourante(thermo); // <- PLUS DE DTO
+                                    }
+                                    repaint();
+                                    return;
                                 }
-                                repaint();
-                                return;
                             }
-
                         }
                     }
-
                     // 1) Priorité aux drains (petite zone autour)
                     ControleurHeatMyFloor.ResultatRechercheDrain resultatDrain =
                             controleur.trouverDrainAu(xPouces, yPouces, RAYON_SELECTION_DRAIN);
@@ -667,54 +674,62 @@ public class EditorPanel extends JPanel {
                         repaint();
                     }
                 }
-                // Drag du thermostat le long du mur le plus proche
+                // Drag du thermostat le long du mur le plus proche (tous murs, irrégulier inclus)
                 if (controleur != null && enDragThermostat) {
+
                     double xP = screenToWorldX(e.getX());
                     double yP = screenToWorldY(e.getY());
 
-                    // on s'assure de rester à l'intérieur de la pièce
-                    xP = clamp(xP, 0.0, pieceLongueurPouces);
-                    yP = clamp(yP, 0.0, pieceLargeurPouces);
+                    org.example.domain.models.piece.Piece piece = controleur.getPieceReelle();
+                    if (piece == null) return;
 
-                    // distance aux 4 murs (en pouces)
-                    double distHaut   = yP;                          // y ~ 0
-                    double distBas    = pieceLargeurPouces - yP;     // y ~ largeur
-                    double distGauche = xP;                          // x ~ 0
-                    double distDroite = pieceLongueurPouces - xP;    // x ~ longueur
+                    java.util.List<org.example.domain.models.piece.Mur> murs = piece.getMurs();
+                    if (murs == null || murs.isEmpty()) return;
 
-                    int indexMur;
-                    double offset;
+                    // Trouver le mur le plus proche + projection
+                    int bestIndex = -1;
+                    double bestDist2 = Double.POSITIVE_INFINITY;
+                    double bestOffset = 0.0;
 
-                    // On choisit le mur le plus proche
-                    if (distHaut <= distBas && distHaut <= distGauche && distHaut <= distDroite) {
-                        // Mur "haut" (0) : on suit X
-                        indexMur = 0;
-                        offset = xP;
-                    } else if (distDroite <= distBas && distDroite <= distGauche) {
-                        // Mur droit (1) : on suit Y
-                        indexMur = 1;
-                        offset = yP;
-                    } else if (distBas <= distGauche) {
-                        // Mur bas (2) : on suit X mais inversé
-                        indexMur = 2;
-                        offset = pieceLongueurPouces - xP;
-                    } else {
-                        // Mur gauche (3) : on suit Y mais inversé
-                        indexMur = 3;
-                        offset = pieceLargeurPouces - yP;
+                    for (int i = 0; i < murs.size(); i++) {
+                        org.example.domain.models.piece.Mur m = murs.get(i);
+                        org.example.domain.models.piece.Point a = m.getDebut();
+                        org.example.domain.models.piece.Point b = m.getFin();
+
+                        double ax = a.getX(), ay = a.getY();
+                        double bx = b.getX(), by = b.getY();
+                        double vx = bx - ax, vy = by - ay;
+
+                        double len2 = vx * vx + vy * vy;
+                        if (len2 <= 1e-9) continue;
+
+                        // t = projection du point sur le segment [0..1]
+                        double t = ((xP - ax) * vx + (yP - ay) * vy) / len2;
+                        t = Math.max(0.0, Math.min(1.0, t));
+
+                        double px = ax + t * vx;
+                        double py = ay + t * vy;
+
+                        double dx = xP - px;
+                        double dy = yP - py;
+                        double d2 = dx * dx + dy * dy;
+
+                        if (d2 < bestDist2) {
+                            bestDist2 = d2;
+                            bestIndex = i;
+
+                            double len = Math.sqrt(len2);
+                            bestOffset = t * len; // distance depuis début du mur (en pouces)
+                        }
                     }
 
-                    // On borne l'offset à la longueur du mur
-                    if (indexMur == 0 || indexMur == 2) {
-                        offset = clamp(offset, 0.0, pieceLongueurPouces);
-                    } else {
-                        offset = clamp(offset, 0.0, pieceLargeurPouces);
+                    if (bestIndex >= 0) {
+                        // Met à jour dans le domaine
+                        controleur.definirThermostatPouces(bestIndex, bestOffset);
+                        repaint();
                     }
-
-                    // On met à jour dans le domaine
-                    controleur.definirThermostatPouces(indexMur, offset);
-                    repaint();
                 }
+
 
                 // Drag d'un élément chauffant mural : peut maintenant changer de mur
                 if (controleur != null && elementSelectionneIndex >= 0 && enDragElement) {
@@ -1463,11 +1478,11 @@ public class EditorPanel extends JPanel {
         }
         drawThermostat(g2);           // 7) thermostat
         drawInfo(g2);
-        drawFil(g2);   // dessiner le fil AVANT de dispose()
         if ("Édition".equals(mode) && OUTIL_FIL.equals(outilActif)) {
             dessinerAireMembrane(g2);
             dessinerIntersectionsMembrane(g2);
         }
+        drawFil(g2);
         g2.dispose();
 
     }
@@ -2764,71 +2779,6 @@ public class EditorPanel extends JPanel {
         }
     }
 
-//    private void dessinerAireMembrane(Graphics2D g2) {
-//        if (controleur == null) return;
-//
-//        IVuePiece p = controleur.getPiece();
-//        if (p == null) return;
-//
-//        // On récupère les dimensions de la pièce en pouces
-//        double largeurY = p.getLargeur();   // hauteur
-//        double longueurX = p.getLongueur(); // largeur
-//
-//        // On convertit 0..longueur / 0..largeur en coordonnées écran
-//        //  ADAPTE avec tes vraies fonctions de conversion
-//        int xMin = worldToScreenX(0.0);
-//        int xMax = worldToScreenX(longueurX);
-//        int yMax = worldToScreenY(0.0);
-//        int yMin = worldToScreenY(largeurY);
-//
-//        int rectX = Math.min(xMin, xMax);
-//        int rectY = Math.min(yMin, yMax);
-//        int rectW = Math.abs(xMax - xMin);
-//        int rectH = Math.abs(yMax - yMin);
-//
-//        // 1) Fond membrane : grand rectangle orange transparent
-//        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-//        Color fondMembrane = new Color(255, 165, 0, 40);   // orange très léger
-//        g2.setColor(fondMembrane);
-//        g2.fillRect(rectX, rectY, rectW, rectH);
-//
-//        // 2) On "perce des trous" pour chaque meuble (zones interdites)
-//        Color fondPiece = getBackground();   // même couleur que le fond
-//        for (IVueMeuble vm : controleur.listerMeubles()) {
-//            double mx = vm.getX();
-//            double my = vm.getY();
-//            double mw = vm.getLargeur();
-//            double mh = vm.getLongueur();
-//
-//            int mx1 = worldToScreenX(mx);
-//            int mx2 = worldToScreenX(mx + mw);
-//            int my1 = worldToScreenY(my + mh); // selon ton repère Y, adapte si besoin
-//            int my2 = worldToScreenY(my);
-//
-//            int rx = Math.min(mx1, mx2);
-//            int ry = Math.min(my1, my2);
-//            int rw = Math.abs(mx2 - mx1);
-//            int rh = Math.abs(my2 - my1);
-//
-//            g2.setColor(fondPiece);
-//            g2.fillRect(rx, ry, rw, rh);
-//
-//            //  on dessine un contour orange pour montrer que c’est un trou
-//            Stroke oldStrokeMeuble = g2.getStroke();
-//            g2.setColor(new Color(255, 140, 0, 220));   // orange bien visible
-//            g2.setStroke(new BasicStroke(3f));
-//            g2.drawRect(rx, ry, rw, rh);
-//            g2.setStroke(oldStrokeMeuble);
-//        }
-//
-//        // 3) Contour bien visible autour de la zone de membrane
-//        g2.setColor(new Color(255, 140, 0, 200)); // orange plus vif
-//        Stroke old = g2.getStroke();
-//        g2.setStroke(new BasicStroke(3f));
-//        g2.drawRect(rectX, rectY, rectW, rectH);
-//        g2.setStroke(old);
-//    }
-
     private void dessinerAireMembrane(Graphics2D g2) {
         if (controleur == null) return;
 
@@ -2879,27 +2829,91 @@ public class EditorPanel extends JPanel {
 
     /** Dessine les intersections de la membrane comme des points visibles. */
     private void drawThermostat(Graphics2D g2) {
-        if (controleur == null) return;
+        if (controleur == null || !controleur.aUnThermostat()) return;
 
-        double[] pos = controleur.getThermostatPositionPouces();
-        if (pos == null) return;  // aucun thermostat
+        org.example.domain.models.piece.Thermostat thermo = controleur.getThermostat();
+        if (thermo == null) return;
 
-        double ppi = pixelsParPouce();
-        int x = (int) Math.round(viewOffsetX + pos[0] * ppi);
-        int y = (int) Math.round(viewOffsetY + pos[1] * ppi);
+        org.example.domain.models.piece.Point pos = thermo.getPosition();
+        org.example.domain.models.piece.Mur mur = thermo.getMurAssocie();
+        if (mur == null) return;
 
-        int r = (int) Math.round(6 * zoomLevel);
-        if (r < 4) r = 6;
+        // dimensions (en pouces)
+        double wPouces = thermo.getLargeurPouces();     // le long du mur
+        double hPouces = thermo.getProfondeurPouces();  // vers l'intérieur
 
-        // disque rouge
-        g2.setColor(new Color(220, 50, 50));
-        g2.fillOval(x - r, y - r, 4* r, 4 * r);
+        // vecteur tangent unitaire au mur
+        org.example.domain.models.piece.Point a = mur.getDebut();
+        org.example.domain.models.piece.Point b = mur.getFin();
+        double tx = b.getX() - a.getX();
+        double ty = b.getY() - a.getY();
+        double tlen = Math.hypot(tx, ty);
+        if (tlen < 1e-9) return;
+        tx /= tlen; ty /= tlen;
 
-        // contour noir
-        g2.setColor(Color.BLACK);
-        g2.setStroke(new BasicStroke(1.5f));
-        g2.drawOval(x - r, y - r, 4 * r, 4 * r);
+        // normales candidates (perpendiculaires)
+        double nx1 = -ty, ny1 = tx;
+        double nx2 =  ty, ny2 = -tx;
+
+        // choisir la normale qui pointe vers l’intérieur
+        org.example.domain.models.piece.Point centre = controleur.getCentrePiecePouces();
+        double toCx = centre.getX() - pos.getX();
+        double toCy = centre.getY() - pos.getY();
+
+        double dot = toCx * nx1 + toCy * ny1;
+        double nx = (dot >= 0) ? nx1 : nx2;
+        double ny = (dot >= 0) ? ny1 : ny2;
+
+        // Le thermostat doit être collé au mur mais placé vers l'intérieur :
+        // On place son "dos" sur le mur et le rectangle part vers l'intérieur.
+        // Coin haut-gauche en coordonnées monde:
+        // centre du rectangle = pos + normale*(h/2)
+        double cx = pos.getX() + nx * (hPouces / 2.0);
+        double cy = pos.getY() + ny * (hPouces / 2.0);
+
+        // 4 coins du rectangle orienté
+        // demi-largeur le long du mur, demi-profondeur vers l'intérieur
+        double hw = wPouces / 2.0;
+        double hh = hPouces / 2.0;
+
+        // coin1 = centre - tangent*hw - normal*hh
+        double x1 = cx - tx * hw - nx * hh;
+        double y1 = cy - ty * hw - ny * hh;
+
+        // coin2 = centre + tangent*hw - normal*hh
+        double x2 = cx + tx * hw - nx * hh;
+        double y2 = cy + ty * hw - ny * hh;
+
+        // coin3 = centre + tangent*hw + normal*hh
+        double x3 = cx + tx * hw + nx * hh;
+        double y3 = cy + ty * hw + ny * hh;
+
+        // coin4 = centre - tangent*hw + normal*hh
+        double x4 = cx - tx * hw + nx * hh;
+        double y4 = cy - ty * hw + ny * hh;
+
+        int sx1 = worldToScreenX(x1), sy1 = worldToScreenY(y1);
+        int sx2 = worldToScreenX(x2), sy2 = worldToScreenY(y2);
+        int sx3 = worldToScreenX(x3), sy3 = worldToScreenY(y3);
+        int sx4 = worldToScreenX(x4), sy4 = worldToScreenY(y4);
+
+        java.awt.Polygon poly = new java.awt.Polygon(
+                new int[]{sx1, sx2, sx3, sx4},
+                new int[]{sy1, sy2, sy3, sy4},
+                4
+        );
+
+        // style
+        java.awt.Color fill = new java.awt.Color(220, 60, 60);
+        java.awt.Color border = java.awt.Color.BLACK;
+
+        g2.setColor(fill);
+        g2.fillPolygon(poly);
+        g2.setColor(border);
+        g2.setStroke(new java.awt.BasicStroke(2f));
+        g2.drawPolygon(poly);
     }
+
 
     private void dessinerIntersectionsMembrane(Graphics2D g2) {
         if (controleur == null) return;

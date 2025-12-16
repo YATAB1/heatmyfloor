@@ -2,28 +2,21 @@ package org.example.domain.models.piece;
 
 public class Thermostat {
 
+    // Taille affichée (en pouces) — adapte si tu veux
+    public static final double LARGEUR_POUCES = 6.0;     // le long du mur
+    public static final double PROFONDEUR_POUCES = 4.0;  // vers l'intérieur de la pièce
+
     private Mur murAssocie;
-    /**
-     * Distance le long du mur à partir de son point de début.
-     */
     private double distanceDepuisDebut;
-
-    /**
-     * Position du thermostat dans la pièce (coordonnées absolues).
-     */
     private Point position;
-
-    // --------- Constructeur ---------
 
     public Thermostat(Mur murAssocie, double distanceDepuisDebut) {
         if (murAssocie == null) {
             throw new IllegalArgumentException("Le mur associé au thermostat ne peut pas être null.");
         }
         this.murAssocie = new Mur(murAssocie);
-        setDistanceDepuisDebut(distanceDepuisDebut); // calcule aussi la position
+        setDistanceDepuisDebut(distanceDepuisDebut);
     }
-
-    // --------- Getters ---------
 
     public Point getPosition() {
         return new Point(position);
@@ -37,7 +30,13 @@ public class Thermostat {
         return distanceDepuisDebut;
     }
 
-    // --------- Setters / comportements ---------
+    public double getLargeurPouces() {
+        return LARGEUR_POUCES;
+    }
+
+    public double getProfondeurPouces() {
+        return PROFONDEUR_POUCES;
+    }
 
     public void setDistanceDepuisDebut(double distanceDepuisDebut) {
         double longueur = murAssocie.longueur();
@@ -68,8 +67,6 @@ public class Thermostat {
         recalculerPosition();
     }
 
-    // --------- Méthodes internes ---------
-
     private void recalculerPosition() {
         double longueur = murAssocie.longueur();
         double ratio = (longueur == 0) ? 0 : distanceDepuisDebut / longueur;
@@ -82,6 +79,4 @@ public class Thermostat {
 
         this.position = new Point(x, y);
     }
-
-
 }

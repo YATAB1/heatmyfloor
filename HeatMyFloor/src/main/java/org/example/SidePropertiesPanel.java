@@ -1,24 +1,31 @@
-package org.example;
+    package org.example;
 
-import org.example.domain.controleur.ControleurHeatMyFloor;
-import org.example.domain.models.fil.Fil;
-import org.example.domain.services.SelectionListener;
-import org.example.domain.services.SelectionService;
-import org.example.domain.vue.IVueMeuble;
-import org.example.domain.vue.IVuePiece;
+    import org.example.domain.controleur.ControleurHeatMyFloor;
+    import org.example.domain.models.fil.Fil;
+    import org.example.domain.models.piece.Unite;
+    import org.example.domain.services.SelectionListener;
+    import org.example.domain.services.SelectionService;
+    import org.example.domain.vue.IVueMeuble;
+    import org.example.domain.vue.IVuePiece;
 
-import org.example.domain.services.GestionnaireAnnulation;
-import org.example.domain.services.CommandeDeplacerMeuble;
-import org.example.domain.services.CommandeRedimmensionnerMeuble;
-import org.example.domain.services.CommandeSupprimerMeuble;
-import org.example.domain.services.CommandeModifierSommet;
-import org.example.domain.services.CommandeRedimensionnerPiece;
-import org.example.domain.services.OptionsApplication;
-import org.example.domain.models.piece.ConvertisseurImperial;
+    import org.example.domain.services.GestionnaireAnnulation;
+    import org.example.domain.services.CommandeDeplacerMeuble;
+    import org.example.domain.services.CommandeRedimmensionnerMeuble;
+    import org.example.domain.services.CommandeSupprimerMeuble;
+    import org.example.domain.services.CommandeModifierSommet;
+    import org.example.domain.services.CommandeRedimensionnerPiece;
+    import org.example.domain.services.OptionsApplication;
+    import org.example.domain.models.piece.ConvertisseurImperial;
 
-import javax.swing.*;
-import java.awt.*;
-import java.util.ArrayList;
+    import javax.swing.*;
+    import java.awt.*;
+    import java.util.ArrayList;
+
+    import org.example.domain.services.OptionsApplication;
+
+
+    import static org.example.domain.services.OptionsApplication.UniteImperiale.PIEDS;
+    import static org.example.domain.services.OptionsApplication.UniteImperiale.POUCES;
 
 public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
@@ -87,6 +94,33 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     private JPanel panelPiece;
     private JPanel panelDrain;
     private JPanel panelPoint;
+    private JPanel panelThermostat;
+
+    // =================== THERMOSTAT ===================
+
+    private JSpinner spThermoOffset;
+    private JComboBox<org.example.domain.services.OptionsApplication.UniteImperiale> cbThermoOffsetUnit;
+
+    private JComboBox<Integer> cbThermoMur;
+    private JButton btnPlacerThermostat;
+    private JButton btnThermoAppliquer;
+
+
+    private static final class MurItem {
+        final int index;
+        final org.example.domain.models.piece.Mur mur;
+
+        MurItem(int index, org.example.domain.models.piece.Mur mur) {
+            this.index = index;
+            this.mur = mur;
+        }
+
+        @Override
+        public String toString() {
+            return "Mur " + index;
+        }
+    }
+
 
     // --- Champs pour l'édition de point ---
     private JSpinner spPointX;
@@ -460,56 +494,64 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
         // Initialiser l'interface
         mettreAJourInterfacePiece();
-// ====== INFOS THERMOSTAT (affichées dans Pièce) ======
-        rowP++;
-        cp.gridwidth = 2;
-        cp.gridx = 0;
-        cp.gridy = rowP;
-        cp.fill = GridBagConstraints.HORIZONTAL;
-        cp.anchor = GridBagConstraints.WEST;
-        cp.insets = new Insets(2, 3, 2, 3);
 
-        lblThermoPresent = new JLabel("Thermostat : aucun");
-        lblThermoPresent.setHorizontalAlignment(SwingConstants.CENTER);
-        panelPiece.add(lblThermoPresent, cp);
+        // =====================
+        // THERMOSTAT
+        // =====================
+        this.panelThermostat = new JPanel(new GridBagLayout());
+        this.panelThermostat.setOpaque(false);
+        this.panelThermostat.setBorder(BorderFactory.createTitledBorder("Thermostat"));
+        this.panelThermostat.setMaximumSize(new Dimension(290, Integer.MAX_VALUE));
+        this.panelThermostat.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        rowP++;
-        cp.gridwidth = 1;
+        GridBagConstraints t = new GridBagConstraints();
+        t.insets = new Insets(4, 6, 4, 6);
+        t.fill = GridBagConstraints.HORIZONTAL;
+        t.weightx = 1.0;
 
-// Mur
-        cp.gridx = 0;
-        cp.gridy = rowP;
-        panelPiece.add(new JLabel("Mur :"), cp);
+        // Offset label
+        t.gridx = 0;
+        t.gridy = 0;
+        this.panelThermostat.add(new JLabel("Offset sur mur :"), t);
 
-        cp.gridx = 1;
-        txtThermoMur = new JTextField(12);
-        txtThermoMur.setHorizontalAlignment(JTextField.CENTER);
-        txtThermoMur.setEditable(false);
-        panelPiece.add(txtThermoMur, cp);
+        // Offset spinner + unité (à droite)
+        spThermoOffset = new JSpinner(new SpinnerNumberModel(0.0, 0.0, 10000.0, 0.5));
+        cbThermoOffsetUnit = new JComboBox<>(OptionsApplication.UniteImperiale.values());
 
-        rowP++;
+        JPanel thermoOffsetRight = new JPanel();
+        thermoOffsetRight.setOpaque(false);
+        thermoOffsetRight.setLayout(new BoxLayout(thermoOffsetRight, BoxLayout.X_AXIS));
+        thermoOffsetRight.add(spThermoOffset);
+        thermoOffsetRight.add(Box.createHorizontalStrut(6));
+        thermoOffsetRight.add(cbThermoOffsetUnit);
 
-// Offset
-        cp.gridx = 0;
-        cp.gridy = rowP;
-        panelPiece.add(new JLabel("Offset (\") :"), cp);
+        t.gridx = 1;
+        this.panelThermostat.add(thermoOffsetRight, t);
 
-        cp.gridx = 1;
-        txtThermoOffset = new JTextField(8);
-        txtThermoOffset.setHorizontalAlignment(JTextField.CENTER);
-        txtThermoOffset.setEditable(false);
-        panelPiece.add(txtThermoOffset, cp);
-        rowP++;
+        // Mur label
+        t.gridy++;
+        t.gridx = 0;
+        this.panelThermostat.add(new JLabel("Mur :"), t);
 
-        // Composant invisible pour combler l'espace vertical et égaliser la hauteur
-        cp.gridx = 0;
-        cp.gridy = rowP;
-        cp.gridwidth = 2;
-        cp.weighty = 1.0; // Prendre tout l'espace vertical restant
-        cp.fill = GridBagConstraints.VERTICAL;
-        JPanel spacerPiece = new JPanel();
-        spacerPiece.setOpaque(false);
-        panelPiece.add(spacerPiece, cp);
+        // Mur combo
+        cbThermoMur = new JComboBox<>();
+        t.gridx = 1;
+        this.panelThermostat.add(cbThermoMur, t);
+
+        // Bouton placer
+        t.gridy++;
+        t.gridx = 0;
+        t.gridwidth = 2;
+
+        JButton btnPlacerThermo = new JButton("Placer thermostat");
+        btnPlacerThermo.addActionListener(e -> placerThermostatDepuisUI());
+        this.panelThermostat.add(btnPlacerThermo, t);
+
+        // Remplir la liste des murs maintenant (si piece existe déjà)
+        refreshThermostatMurs();
+
+        // Caché par défaut
+        this.panelThermostat.setVisible(false);
 
         // =========================================================
         // ================  PANEL DRAIN SÉLECTIONNÉ  ==============
@@ -738,6 +780,8 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         contenu.add(panelDrain);
         contenu.add(Box.createVerticalStrut(15));
         contenu.add(panelPoint);
+        contenu.add(Box.createVerticalStrut(15));
+        contenu.add(panelThermostat);
 
         add(new JScrollPane(
                         contenu,
@@ -748,6 +792,76 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
     private JComboBox<String> createUnitCombo() {
         return new JComboBox<>(new String[] { "Pouces", "Pieds" });
+    }
+
+    private void refreshThermostatMurs() {
+        if (cbThermoMur == null) return;
+        cbThermoMur.removeAllItems();
+
+        if (controleur == null) return;
+
+        org.example.domain.models.piece.Piece p = controleur.getPieceReelle();
+        if (p == null) return;
+
+        java.util.List<org.example.domain.models.piece.Mur> murs = p.getMurs();
+        if (murs == null) return;
+
+        for (int i = 0; i < murs.size(); i++) {
+            cbThermoMur.addItem(i); // ✅ on stocke l’index
+        }
+
+        if (cbThermoMur.getItemCount() > 0) cbThermoMur.setSelectedIndex(0);
+    }
+
+    private void placerThermostatDepuisUI() {
+        if (controleur == null) return;
+
+        double val = ((Number) spThermoOffset.getValue()).doubleValue();
+
+        String unit = (String) cbThermoOffsetUnit.getSelectedItem();
+        if (unit == null) unit = "Pouces";
+
+        double offsetPouces = toPouces(val, unit);
+
+        Integer indexMur = (Integer) cbThermoMur.getSelectedItem();
+        if (indexMur == null) indexMur = 0;
+
+        controleur.definirThermostatPouces(indexMur, offsetPouces);
+    }
+
+    private void afficherThermostatDansSidePanel() {
+        refreshThermostatMurs();
+
+        if (controleur == null || !controleur.aUnThermostat()) return;
+
+        // Offset en pouces par défaut
+        double[] pos = controleur.getThermostatPositionPouces();
+        // Si tu as un getter offset direct c’est mieux, sinon on laisse 0
+        // (optionnel) : spThermoOffset.setValue(controleur.getThermostatOffsetPouces());
+
+        cbThermoOffsetUnit.setSelectedItem(POUCES);
+    }
+
+    private void appliquerThermostatDepuisSidePanel() {
+        if (controleur == null) return;
+
+        Integer murIndex = (Integer) cbThermoMur.getSelectedItem();
+        if (murIndex == null) murIndex = 0;
+
+        double val = ((Number) spThermoOffset.getValue()).doubleValue();
+        OptionsApplication.UniteImperiale u =
+                (OptionsApplication.UniteImperiale) cbThermoOffsetUnit.getSelectedItem();
+        if (u == null) u = POUCES;
+
+        double offsetPouces = (u == PIEDS) ? val * 12.0 : val;
+
+        try {
+            controleur.definirThermostatPouces(murIndex, offsetPouces);
+            // si tu as accès à l'editorPanel ici: editorPanel.repaint();
+        } catch (Exception ex) {
+            // optionnel: afficher dans un label de statut
+            System.out.println("Thermostat: " + ex.getMessage());
+        }
     }
 
     /**
@@ -849,7 +963,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         }
     }
 
-
     @Override
     public void onSelectionChanged(Object nouvelleSelection) {
         majUIEnCours = true;
@@ -861,6 +974,8 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             if (panelPiece != null) panelPiece.setVisible(false);
             if (panelDrain != null) panelDrain.setVisible(false);
             if (panelPoint != null) panelPoint.setVisible(false);
+            if (panelThermostat != null) panelThermostat.setVisible(false);
+
 
             // Par défaut, aucun drain sélectionné
             if (nouvelleSelection == null || !(nouvelleSelection instanceof ControleurHeatMyFloor.ResultatRechercheDrain)) {
@@ -922,29 +1037,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 // NE PAS mettre à jour les champs directement ici
                 // Laisser mettreAJourInterfacePiece() gérer cela selon le mode
 
-// ---- MAJ thermostat dans le panel pièce ----
-                if (controleur != null && lblThermoPresent != null && txtThermoMur != null && txtThermoOffset != null) {
-                    ControleurHeatMyFloor.ThermostatDTO dto = controleur.getThermostatDTO();
-
-                    if (dto == null) {
-                        lblThermoPresent.setText("Thermostat : aucun");
-                        txtThermoMur.setText("");
-                        txtThermoOffset.setText("");
-                    } else {
-                        lblThermoPresent.setText("Thermostat : présent");
-
-                        String murTxt = switch (dto.indexMur()) {
-                            case 0 -> "Mur haut (0)";
-                            case 1 -> "Mur droit (1)";
-                            case 2 -> "Mur bas (2)";
-                            case 3 -> "Mur gauche (3)";
-                            default -> "Mur " + dto.indexMur();
-                        };
-                        txtThermoMur.setText(murTxt);
-                        txtThermoOffset.setText(String.format("%.2f", dto.distanceDepuisDebut()));
-                    }
-                }
-
                 panelPiece.setVisible(true);
 
                 // Mettre à jour l'interface selon le mode sélectionné
@@ -955,90 +1047,66 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 repaint();
                 return;
             }
-// ====== THERMOSTAT ======
-            if (nouvelleSelection instanceof ControleurHeatMyFloor.ThermostatDTO dto) {
-
-                titreSelectionLabel.setText("Sélection : thermostat");
-                typeLabel.setText("Type : thermostat");
-
-                // on peut afficher la position exacte (optionnel)
-                double[] pos = (controleur != null) ? controleur.getThermostatPositionPouces() : null;
-                if (pos != null) {
-                    posLabel.setText(formaterPosition(pos[0], pos[1]));
-                } else {
-                    posLabel.setText("Position : -");
-                }
-
-                dimLabel.setText("Infos thermostat");
-
-                // ✅ on remplit aussi les champs pièce (pratique)
-                if (controleur != null) {
-                    IVuePiece p = controleur.getPiece();
-                    if (p != null) {
-                        txtPieceLargeurFt.setText(String.valueOf( ConvertisseurImperial.inchesToFeet(p.getLargeur())));
-                        txtPieceLargeurIn.setText(String.format("%.1f",ConvertisseurImperial.inchesRemainder(p.getLargeur())));
-                        txtPieceLongueurFt.setText(String.valueOf(ConvertisseurImperial.inchesToFeet(p.getLongueur())));
-                        txtPieceLongueurIn.setText(String.format("%.1f",ConvertisseurImperial.inchesRemainder(p.getLongueur())));
-                    }
-                }
-
-                // ✅ MAJ thermostat dans le panel pièce
-                lblThermoPresent.setText("Thermostat : présent");
-
-                String murTxt = switch (dto.indexMur()) {
-                    case 0 -> "Mur haut (0)";
-                    case 1 -> "Mur droit (1)";
-                    case 2 -> "Mur bas (2)";
-                    case 3 -> "Mur gauche (3)";
-                    default -> "Mur " + dto.indexMur();
-                };
-
-                txtThermoMur.setText(murTxt);
-                txtThermoOffset.setText(String.format("%.2f", dto.distanceDepuisDebut()));
-
-                panelPiece.setVisible(true);  // ✅ on réutilise ton panelPiece
-                revalidate();
-                repaint();
-                return;
-            }
 
             // ====== THERMOSTAT ======
-            if (nouvelleSelection instanceof ControleurHeatMyFloor.ThermostatDTO dto) {
+            if (nouvelleSelection instanceof org.example.domain.models.piece.Thermostat t) {
 
+                // Header à droite
                 titreSelectionLabel.setText("Sélection : thermostat");
                 typeLabel.setText("Type : thermostat");
 
-                // on peut afficher la position exacte (optionnel)
-                double[] pos = (controleur != null) ? controleur.getThermostatPositionPouces() : null;
-                if (pos != null) {
-                    posLabel.setText(String.format("Position : x=%.1f\", y=%.1f\"", pos[0], pos[1]));
-                } else {
-                    posLabel.setText("Position : -");
+                org.example.domain.models.piece.Point pos = t.getPosition();
+                posLabel.setText(String.format("Position : x=%.1f\", y=%.1f\"", pos.getX(), pos.getY()));
+                dimLabel.setText(" ");
+
+                // ---- Afficher uniquement le panel Thermostat ----
+//                panelPiece.setVisible(false);
+//                panelMeuble.setVisible(false);
+
+                // ---- Pré-remplir l'UI Thermostat depuis l'objet ----
+                try {
+                    // mur associé: retrouver son index dans la liste des murs de la pièce
+                    if (controleur != null && cbThermoMur != null) {
+                        var piece = controleur.getPieceReelle();
+                        if (piece != null) {
+                            var murs = piece.getMurs();
+                            var murT = t.getMurAssocie();
+
+                            int idx = 0;
+                            for (int i = 0; i < murs.size(); i++) {
+                                // si Mur n'a pas equals, compare par coordonnées
+                                var m = murs.get(i);
+                                if (m.getDebut().getX() == murT.getDebut().getX()
+                                        && m.getDebut().getY() == murT.getDebut().getY()
+                                        && m.getFin().getX() == murT.getFin().getX()
+                                        && m.getFin().getY() == murT.getFin().getY()) {
+                                    idx = i;
+                                    break;
+                                }
+                            }
+                            cbThermoMur.setSelectedIndex(Math.max(0, Math.min(idx, cbThermoMur.getItemCount()-1)));
+                        }
+                    }
+
+                    // offset sur mur: le Thermostat garde déjà la distance
+                    if (spThermoOffset != null) {
+                        spThermoOffset.setValue(t.getDistanceDepuisDebut());
+                    }
+
+                    // unité -> pouces (si ton combo est en String)
+                    if (cbThermoOffsetUnit != null) {
+                        cbThermoOffsetUnit.setSelectedItem("Pouces");
+                    }
+
+                } catch (Exception ignore) {
+                    // pas bloquant si un champ est null ou si la liste de murs diffère
                 }
-
-                dimLabel.setText(String.format("Mur #%d, offset %.2f\"",
-                        dto.indexMur(), dto.distanceDepuisDebut()));
-
-
-                //  MAJ thermostat dans le panel pièce
-                lblThermoPresent.setText("Thermostat : présent");
-
-                String murTxt = switch (dto.indexMur()) {
-                    case 0 -> "Mur haut (0)";
-                    case 1 -> "Mur droit (1)";
-                    case 2 -> "Mur bas (2)";
-                    case 3 -> "Mur gauche (3)";
-                    default -> "Mur " + dto.indexMur();
-                };
-
-                txtThermoMur.setText(murTxt);
-                txtThermoOffset.setText(String.format("%.2f", dto.distanceDepuisDebut()));
+                panelThermostat.setVisible(true);
 
                 revalidate();
                 repaint();
                 return;
             }
-
             // ====== DRAIN ======
             if (nouvelleSelection instanceof ControleurHeatMyFloor.ResultatRechercheDrain resultatDrain) {
 
@@ -1659,7 +1727,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         } else {
             double xConverti = OptionsApplication.convertirDepuisPouces(xPouces, unite);
             double yConverti = OptionsApplication.convertirDepuisPouces(yPouces, unite);
-            String symbole = unite == OptionsApplication.UniteImperiale.POUCES ? "\"" : "ft";
+            String symbole = unite == POUCES ? "\"" : "ft";
             return String.format("Position : x=%.1f %s, y=%.1f %s", xConverti, symbole, yConverti, symbole);
         }
     }
@@ -1678,7 +1746,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         } else {
             double largeurConverti = OptionsApplication.convertirDepuisPouces(largeurPouces, unite);
             double longueurConverti = OptionsApplication.convertirDepuisPouces(longueurPouces, unite);
-            String symbole = unite == OptionsApplication.UniteImperiale.POUCES ? "\"" : "ft";
+            String symbole = unite == POUCES ? "\"" : "ft";
             return String.format("Dimensions : %.1f %s x %.1f %s", largeurConverti, symbole, longueurConverti, symbole);
         }
     }
