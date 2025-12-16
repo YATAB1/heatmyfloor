@@ -151,6 +151,7 @@ public class FilPanel extends JPanel {
         // (si tu as la ref au bouton, sinon ignore)
         // btnAuto.setEnabled(false);
 
+        List<NoeudGrille> finalAncienChemin = ancienChemin;
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
             @Override
             protected Void doInBackground() {
@@ -172,7 +173,7 @@ public class FilPanel extends JPanel {
                 nouveauChemin = new ArrayList<>(controleur.getFil().getChemin());
             }
             org.example.domain.services.CommandeModifierFil cmd =
-                new org.example.domain.services.CommandeModifierFil(controleur, ancienChemin, nouveauChemin);
+                new org.example.domain.services.CommandeModifierFil(controleur, finalAncienChemin, nouveauChemin);
             gestionnaireAnnulation.enregistrer(cmd);
         }
 
