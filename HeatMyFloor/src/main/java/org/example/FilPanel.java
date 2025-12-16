@@ -105,17 +105,63 @@ public class FilPanel extends JPanel {
         if (editorPanel != null) editorPanel.repaint();
     }
 
+//    private void handleAuto() {
+//        double longueurPieds = ((Number) spinLongueurFil.getValue()).doubleValue();
+//        double distanceMaxPouces = longueurPieds * 12.0;
+//
+//        // distanceMinEntreFilsPouces est déjà une config interne via initialiserFil()
+//        controleur.genererFilAutomatique(distanceMaxPouces);
+//
+//        setMessage(controleur.getDerniereErreurFil());
+//
+//        if (editorPanel != null) editorPanel.repaint();
+//
+//        System.out.println("FilPanel controleur = " + System.identityHashCode(controleur));
+//
+//    }
+
     private void handleAuto() {
+        if (controleur == null) return;
+
+        System.out.println("FilPanel controleur = " + System.identityHashCode(controleur));
+
+
         double longueurPieds = ((Number) spinLongueurFil.getValue()).doubleValue();
         double distanceMaxPouces = longueurPieds * 12.0;
 
-        // distanceMinEntreFilsPouces est déjà une config interne via initialiserFil()
-        controleur.genererFilAutomatique(distanceMaxPouces);
+        // (optionnel) Message UI
+        setMessage("Génération en cours...");
 
-        setMessage(controleur.getDerniereErreurFil());
+        // Désactiver le bouton pour éviter double-clic
+        // (si tu as la ref au bouton, sinon ignore)
+        // btnAuto.setEnabled(false);
 
-        if (editorPanel != null) editorPanel.repaint();
+        SwingWorker<Void, Void> worker = new SwingWorker<>() {
+            @Override
+            protected Void doInBackground() {
+                // IMPORTANT : ici on n'est plus sur l'EDT
+                controleur.genererFilAutomatique(distanceMaxPouces);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                // Retour sur l'EDT : on peut repaint / MAJ message
+                String err = controleur.getDerniereErreurFil();
+                setMessage(err == null ? "" : err);
+
+                if (editorPanel != null) editorPanel.repaint();
+
+                // btnAuto.setEnabled(true);
+            }
+
+            //System.out.println("FilPanel controleur = " + System.identityHashCode(controleur));
+
+        };
+
+        worker.execute();
     }
+
 
     public boolean isModeManuel() { return modeManuel; }
 

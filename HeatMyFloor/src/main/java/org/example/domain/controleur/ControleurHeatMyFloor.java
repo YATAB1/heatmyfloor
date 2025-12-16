@@ -861,7 +861,6 @@ public class ControleurHeatMyFloor {
         return distanceMinEntreFilsPouces;
     }
 
-
     public void genererFilAutomatique(double distanceMaxPouces) {
         derniereErreurFil = null;
 
@@ -874,89 +873,229 @@ public class ControleurHeatMyFloor {
             return;
         }
 
-        // thermostat obligatoire
+        // 1) thermostat obligatoire
         double[] posThermo = getThermostatPositionPouces();
         if (posThermo == null) {
             derniereErreurFil = "Impossible : aucun thermostat défini.";
             return;
         }
 
-        // IMPORTANT : on part du noeud de grille le plus proche du thermostat
+        // 2) noeud de départ = noeud le plus proche du thermostat, MAIS dans la pièce
         NoeudGrille depart = trouverNoeudLePlusProche(posThermo[0], posThermo[1]);
-        if (depart == null || !noeudAutorise(depart)) {
-            derniereErreurFil = "Impossible : thermostat invalide (hors zone).";
+        if (depart == null) {
+            derniereErreurFil = "Impossible : aucun noeud proche du thermostat.";
             return;
         }
 
-        // reset fil
+        Piece p = requirePiece();
+        if (!p.contient(new org.example.domain.models.piece.Point(depart.getXPouces(), depart.getYPouces()))) {
+            derniereErreurFil = "Impossible : thermostat hors zone (pas de noeud valide).";
+            return;
+        }
+
+        // 3) reset fil
         supprimerFil();
 
-        // démarrer le fil
+        // 4) démarrer le fil (etendreFil applique la règle thermostat)
         if (!etendreFil(depart)) {
             if (derniereErreurFil == null) derniereErreurFil = "Impossible de démarrer le fil.";
             return;
         }
 
-        // --- Préparer la liste de "cibles" à visiter en serpentin ---
-        int minRow = Integer.MAX_VALUE, maxRow = Integer.MIN_VALUE;
-        int minCol = Integer.MAX_VALUE, maxCol = Integer.MIN_VALUE;
+        // -------------------------------------------------------
+        // Anti-freeze : limite dure sur le nombre d'étapes
+        // -------------------------------------------------------
+        final int MAX_STEPS = Math.max(2000, grille.getNoeuds().size() * 8);
+        int steps = 0;
 
-        for (NoeudGrille n : grille.getNoeuds()) {
-            if (!noeudAutorise(n)) continue;
-            minRow = Math.min(minRow, n.getRow());
-            maxRow = Math.max(maxRow, n.getRow());
-            minCol = Math.min(minCol, n.getCol());
-            maxCol = Math.max(maxCol, n.getCol());
-        }
+        // visit set pour éviter de tourner en rond
+        java.util.Set<String> visited = new java.util.HashSet<>();
+        visited.add(depart.id());
 
-        if (minRow == Integer.MAX_VALUE) {
-            derniereErreurFil = "Auto: aucun noeud autorisé dans la pièce.";
-            return;
-        }
+        // direction serpentin : on essaie de balayer "globalement"
+        boolean preferRight = true;
+        NoeudGrille courant = depart;
 
-        // respect distance min entre fils => saut de rangées
-        double pas = grille.getMembrane().getPasIntersectionsPouces();
-        int stepRows = Math.max(1, (int) Math.ceil(getDistanceMinEntreFilsPouces() / pas));
-
-        List<NoeudGrille> cibles = new ArrayList<>();
-        boolean versDroite = true;
-
-        for (int r = minRow; r <= maxRow; r += stepRows) {
-            List<NoeudGrille> ligne = new ArrayList<>();
-
-            for (NoeudGrille n : grille.getNoeuds()) {
-                if (n.getRow() == r && noeudAutorise(n)) {
-                    ligne.add(n);
-                }
-            }
-
-            if (ligne.isEmpty()) continue;
-
-            ligne.sort(Comparator.comparingInt(NoeudGrille::getCol));
-            if (!versDroite) Collections.reverse(ligne);
-
-            cibles.addAll(ligne);
-            versDroite = !versDroite;
-        }
-
-        // --- Visiter toutes les cibles en rejoignant via BFS (grille.voisins) ---
-        NoeudGrille courant = filActuel.getDernier();
-
-        for (NoeudGrille cible : cibles) {
-            if (getLongueurFilPouces() >= distanceMaxPouces) return;
-            if (cible == null) continue;
-            if (cible.equals(courant)) continue;
-
-            if (!rejoindreNoeud(courant, cible, distanceMaxPouces)) {
-                if (derniereErreurFil == null) {
-                    derniereErreurFil = "Auto: bloqué (obstacle, intersection ou limite).";
-                }
+        while (getLongueurFilPouces() < distanceMaxPouces) {
+            steps++;
+            if (steps > MAX_STEPS) {
+                derniereErreurFil = "Auto: arrêt sécurité (boucle trop longue).";
                 return;
             }
 
-            courant = filActuel.getDernier();
+            // 1) récupérer voisins (graphe officiel)
+            java.util.List<NoeudGrille> voisins = grille.voisins(courant);
+            if (voisins == null || voisins.isEmpty()) {
+                derniereErreurFil = "Auto: plus de voisins.";
+                return;
+            }
+
+            // 2) filtrer voisins autorisés + non visités
+            java.util.List<NoeudGrille> candidats = new java.util.ArrayList<>();
+            for (NoeudGrille v : voisins) {
+                if (v == null) continue;
+
+                // doit être dans la pièce
+                if (!p.contient(new org.example.domain.models.piece.Point(v.getXPouces(), v.getYPouces()))) continue;
+
+                // éviter tourner en rond
+                if (visited.contains(v.id())) continue;
+
+                // éviter segments invalides (meubles)
+                if (!estSegmentValide(courant, v)) continue;
+
+                // respecter longueur max (petit check local)
+                double segLen = Math.abs(v.getXPouces() - courant.getXPouces()) + Math.abs(v.getYPouces() - courant.getYPouces());
+                if (getLongueurFilPouces() + segLen > distanceMaxPouces) continue;
+
+                candidats.add(v);
+            }
+
+            if (candidats.isEmpty()) {
+                // plus rien de possible : on arrête proprement (pas un crash)
+                derniereErreurFil = "Auto: bloqué (aucun mouvement possible).";
+                return;
+            }
+
+            // 3) choix du candidat : heuristique simple pour “balayer”
+            NoeudGrille choisi = candidats.get(0);
+            double bestScore = Double.NEGATIVE_INFINITY;
+
+            for (NoeudGrille v : candidats) {
+                // score = préférence direction + éviter coller sur place
+                double dx = v.getXPouces() - courant.getXPouces();
+                double dy = v.getYPouces() - courant.getYPouces();
+
+                // encourage horizontal selon preferRight, sinon vertical
+                double score = 0.0;
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    // horizontal
+                    score += (preferRight ? dx : -dx) * 10.0;
+                } else {
+                    // vertical -> petit bonus pour continuer avancer
+                    score += dy * 2.0;
+                }
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    choisi = v;
+                }
+            }
+
+            // 4) appliquer
+            boolean ok = etendreFil(choisi);
+            if (!ok) {
+                // si etendreFil refuse : stop proprement (évite boucle infinie)
+                if (derniereErreurFil == null) derniereErreurFil = "Auto: segment refusé.";
+                return;
+            }
+
+            visited.add(choisi.id());
+            courant = choisi;
+
+            // petit switch de préférence pour donner l'effet serpentin
+            // (quand on se déplace verticalement, on flip)
+            if (choisi.getRow() != depart.getRow() && (courant.getCol() == depart.getCol())) {
+                preferRight = !preferRight;
+            }
         }
     }
+
+//    public void genererFilAutomatique(double distanceMaxPouces) {
+//        derniereErreurFil = null;
+//
+//        if (distanceMaxPouces <= 0) {
+//            derniereErreurFil = "Longueur maximale invalide.";
+//            return;
+//        }
+//        if (grille == null) {
+//            derniereErreurFil = "Impossible : grille non disponible.";
+//            return;
+//        }
+//
+//        // thermostat obligatoire
+//        double[] posThermo = getThermostatPositionPouces();
+//        if (posThermo == null) {
+//            derniereErreurFil = "Impossible : aucun thermostat défini.";
+//            return;
+//        }
+//
+//        // IMPORTANT : on part du noeud de grille le plus proche du thermostat
+//        NoeudGrille depart = trouverNoeudLePlusProche(posThermo[0], posThermo[1]);
+//        if (depart == null || !noeudAutorise(depart)) {
+//            derniereErreurFil = "Impossible : thermostat invalide (hors zone).";
+//            return;
+//        }
+//
+//        // reset fil
+//        supprimerFil();
+//
+//        // démarrer le fil
+//        if (!etendreFil(depart)) {
+//            if (derniereErreurFil == null) derniereErreurFil = "Impossible de démarrer le fil.";
+//            return;
+//        }
+//
+//        // --- Préparer la liste de "cibles" à visiter en serpentin ---
+//        int minRow = Integer.MAX_VALUE, maxRow = Integer.MIN_VALUE;
+//        int minCol = Integer.MAX_VALUE, maxCol = Integer.MIN_VALUE;
+//
+//        for (NoeudGrille n : grille.getNoeuds()) {
+//            if (!noeudAutorise(n)) continue;
+//            minRow = Math.min(minRow, n.getRow());
+//            maxRow = Math.max(maxRow, n.getRow());
+//            minCol = Math.min(minCol, n.getCol());
+//            maxCol = Math.max(maxCol, n.getCol());
+//        }
+//
+//        if (minRow == Integer.MAX_VALUE) {
+//            derniereErreurFil = "Auto: aucun noeud autorisé dans la pièce.";
+//            return;
+//        }
+//
+//        // respect distance min entre fils => saut de rangées
+//        double pas = grille.getMembrane().getPasIntersectionsPouces();
+//        int stepRows = Math.max(1, (int) Math.ceil(getDistanceMinEntreFilsPouces() / pas));
+//
+//        List<NoeudGrille> cibles = new ArrayList<>();
+//        boolean versDroite = true;
+//
+//        for (int r = minRow; r <= maxRow; r += stepRows) {
+//            List<NoeudGrille> ligne = new ArrayList<>();
+//
+//            for (NoeudGrille n : grille.getNoeuds()) {
+//                if (n.getRow() == r && noeudAutorise(n)) {
+//                    ligne.add(n);
+//                }
+//            }
+//
+//            if (ligne.isEmpty()) continue;
+//
+//            ligne.sort(Comparator.comparingInt(NoeudGrille::getCol));
+//            if (!versDroite) Collections.reverse(ligne);
+//
+//            cibles.addAll(ligne);
+//            versDroite = !versDroite;
+//        }
+//
+//        // --- Visiter toutes les cibles en rejoignant via BFS (grille.voisins) ---
+//        NoeudGrille courant = filActuel.getDernier();
+//
+//        for (NoeudGrille cible : cibles) {
+//            if (getLongueurFilPouces() >= distanceMaxPouces) return;
+//            if (cible == null) continue;
+//            if (cible.equals(courant)) continue;
+//
+//            if (!rejoindreNoeud(courant, cible, distanceMaxPouces)) {
+//                if (derniereErreurFil == null) {
+//                    derniereErreurFil = "Auto: bloqué (obstacle, intersection ou limite).";
+//                }
+//                return;
+//            }
+//
+//            courant = filActuel.getDernier();
+//        }
+//    }
 
     private java.util.List<java.util.List<NoeudGrille>> splitEnRunsContigus(java.util.List<NoeudGrille> sortedByCol) {
         java.util.List<java.util.List<NoeudGrille>> runs = new java.util.ArrayList<>();

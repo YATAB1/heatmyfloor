@@ -313,10 +313,10 @@ public class EditorPanel extends JPanel {
                             return;
                         }
 
-                    // 🧵 Mode FIL : le clic sert à étendre le fil, on ne fait PAS la logique drains/meubles
+                    //  Mode FIL : le clic sert à étendre le fil, on ne fait PAS la logique drains/meubles
                     if (OUTIL_FIL.equals(outilActif)) {
 
-                        // ✅ 1) Si pas en mode manuel, on ignore les clics sur la grille
+                        //  1) Si pas en mode manuel, on ignore les clics sur la grille
                         // (le fil se fera seulement via "Générer automatiquement")
                         if (org.example.App.filPanel != null && !org.example.App.filPanel.isModeManuel()) {
                             // optionnel : petit message
@@ -345,7 +345,7 @@ public class EditorPanel extends JPanel {
                             }
                         }
 
-                        return; // ⛔ pas de sélection drain/meuble en mode FIL
+                        return; //  pas de sélection drain/meuble en mode FIL
                     }
                     // 0) Tentative de sélection du fil (si on n'est PAS en mode "draw")
                     //if (!"draw".equals(outilActif) && controleur.aUnFil()) {
@@ -1463,33 +1463,66 @@ public class EditorPanel extends JPanel {
      * - infos overlay
      * - fil
      */
+//    @Override
+//    protected void paintComponent(Graphics g) {
+//        super.paintComponent(g);
+//        Graphics2D g2 = (Graphics2D) g.create();
+//        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+//
+//        drawPiece(g2);                // 1) pièce
+//        drawGridInsidePiece(g2);      // 2) grille
+//        drawMurs(g2);                 // 2.5) numéros des murs (après la grille pour être visibles)
+//        drawElementsChauffants(g2);
+//         // 3) éléments chauffants (sous les meubles)
+//        drawMeubles(g2);              // 4) meubles
+//        drawDrains(g2);               // 5) drains
+//        // 6) points en cours de création ou édition
+//        if (estEnModeCreation() || estEnModeEdition()) {
+//            irregularRoomRenderer.render(g2, viewOffsetX, viewOffsetY, pixelsParPouce());
+//        }
+//        drawThermostat(g2);           // 7) thermostat
+//        drawInfo(g2);
+//        if ("Édition".equals(mode) && OUTIL_FIL.equals(outilActif)) {
+//            dessinerAireMembrane(g2);
+//            dessinerIntersectionsMembrane(g2);
+//        }
+//        drawFil(g2);
+//        g2.dispose();
+//
+//    }
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        drawPiece(g2);                // 1) pièce
-        drawGridInsidePiece(g2);      // 2) grille
-        drawMurs(g2);                 // 2.5) numéros des murs (après la grille pour être visibles)
-        drawElementsChauffants(g2);
-         // 3) éléments chauffants (sous les meubles)
-        drawMeubles(g2);              // 4) meubles
-        drawDrains(g2);               // 5) drains
-        // 6) points en cours de création ou édition
-        if (estEnModeCreation() || estEnModeEdition()) {
-            irregularRoomRenderer.render(g2, viewOffsetX, viewOffsetY, pixelsParPouce());
-        }
-        drawThermostat(g2);           // 7) thermostat
-        drawInfo(g2);
+        drawPiece(g2);
+        drawMurs(g2);
+
+        // ✅ Membrane + points AVANT le fil
         if ("Édition".equals(mode) && OUTIL_FIL.equals(outilActif)) {
             dessinerAireMembrane(g2);
             dessinerIntersectionsMembrane(g2);
         }
-        drawFil(g2);
-        g2.dispose();
 
+        drawGridInsidePiece(g2);
+        drawElementsChauffants(g2);
+        drawMeubles(g2);
+        drawDrains(g2);
+
+        if (estEnModeCreation()) {
+            irregularRoomRenderer.render(g2, viewOffsetX, viewOffsetY, pixelsParPouce());
+        }
+
+        drawThermostat(g2);
+        drawInfo(g2);
+
+        // ✅ Fil en dernier : toujours visible
+        drawFil(g2);
+
+        g2.dispose();
     }
+
 
     private void drawPiece(Graphics2D g2) {
         // Ne pas dessiner la pièce seulement en mode création (nouvelle pièce)
@@ -2040,6 +2073,8 @@ public class EditorPanel extends JPanel {
 
         // 2) Dessin du fil généré (si un Fil existe dans le contrôleur)
         if (controleur != null && controleur.aUnFil()) {
+            System.out.println("EditorPanel controleur = " + System.identityHashCode(controleur));
+
             java.util.List<SegmentFil> segments = controleur.getSegmentsFil();
             if (segments != null && !segments.isEmpty()) {
 
