@@ -8,8 +8,7 @@ public class Piece {
     private List<Point> sommets;
     private List<Mur> murs;
 
-//yassine tabet
-private Thermostat thermostat;
+    private Thermostat thermostat;
 
     public void placerThermostat(Mur mur, double distanceDepuisDebut) {
         this.thermostat = new Thermostat(mur, distanceDepuisDebut);

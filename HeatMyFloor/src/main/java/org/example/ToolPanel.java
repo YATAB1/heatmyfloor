@@ -54,17 +54,12 @@ public class ToolPanel extends JPanel {
     private JLabel pieceCreationStatusLabel;
     private JButton btFinaliserPiece;
     private JButton btAnnulerPiece;
-
-
-    // yassine tabet
     // Widgets Thermostat
     private JSpinner spThermoOffset;
     private JComboBox<String> cbThermoOffsetUnit;
     private JComboBox<MurItem> cbThermoMur;
 
     private final ControleurHeatMyFloor controleur;
-
-
     public ToolPanel(EditorPanel editorPanel,ControleurHeatMyFloor controleur) {
         this.editorPanel = editorPanel;
 
@@ -295,10 +290,6 @@ public class ToolPanel extends JPanel {
         p.add(offRow);
         p.add(Box.createVerticalStrut(4));
 
-        // Choix du mur
-//        cbThermoMur = new JComboBox<>(new String[]{
-//                "Mur haut (0)", "Mur droit (1)", "Mur bas (2)", "Mur gauche (3)"
-//        });
         cbThermoMur = new JComboBox<MurItem>(new DefaultComboBoxModel<>());
         cbThermoMur.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         p.add(cbThermoMur);

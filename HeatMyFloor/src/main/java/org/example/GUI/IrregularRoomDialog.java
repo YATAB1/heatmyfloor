@@ -60,7 +60,6 @@ public class IrregularRoomDialog extends JDialog {
         scrollPane.setPreferredSize(new Dimension(550, 200));
         add(scrollPane, BorderLayout.CENTER);
         
-        // Panneau pour ajouter un sommet
         JPanel addPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         addPanel.setBorder(BorderFactory.createTitledBorder("Ajouter un sommet"));
         

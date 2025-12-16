@@ -7,15 +7,12 @@ import org.example.domain.services.GestionnaireAnnulation;
 import org.example.domain.services.ServicePersistance;
 import org.example.domain.services.SelectionService;
 import org.example.GUI.StartupWindow;
-import javax.swing.JMenuItem;
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import javax.swing.JFileChooser;
-import javax.swing.JOptionPane;
-import javax.swing.border.EmptyBorder;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.io.File;
 import java.io.IOException;
 

@@ -814,26 +814,36 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     }
 
     private void placerThermostatDepuisUI() {
-        if (controleur == null || editorPanel == null) return;
+        if (controleur == null) return;
 
-        // 1) Lire la valeur saisie dans le spinner
         double val = ((Number) spThermoOffset.getValue()).doubleValue();
 
-        // 2) Lire l'unité (enum, pas String)
-        OptionsApplication.UniteImperiale unite =
-                (OptionsApplication.UniteImperiale) cbThermoOffsetUnit.getSelectedItem();
-        if (unite == null) unite = POUCES;
+        String unit = (String) cbThermoOffsetUnit.getSelectedItem();
+        if (unit == null) unit = "Pouces";
 
-        // 3) Convertir en pouces
-        double offsetPouces = (unite == PIEDS) ? val * 12.0 : val;
+        double offsetPouces = toPouces(val, unit);
 
-        // 4) Mur sélectionné
         Integer indexMur = (Integer) cbThermoMur.getSelectedItem();
         if (indexMur == null) indexMur = 0;
 
-        // 5) DÉLÉGUER à l'EditorPanel
-        // -> clamp automatique + Undo/Redo via CommandeModifierThermostat
-        editorPanel.setThermostatDepuisSidePanel(indexMur, offsetPouces);
+        // Sauvegarder l'ancien état pour undo/redo
+        Integer ancienIndexMur = null;
+        Double ancienOffsetPouces = null;
+        var ancienDTO = controleur.getThermostatDTO();
+        if (ancienDTO != null) {
+            ancienIndexMur = ancienDTO.indexMur();
+            ancienOffsetPouces = ancienDTO.distanceDepuisDebut();
+        }
+
+        controleur.definirThermostatPouces(indexMur, offsetPouces);
+        
+        // Enregistrer la commande undo/redo
+        if (gestionnaireAnnulation != null) {
+            org.example.domain.services.CommandeModifierThermostat cmd = 
+                new org.example.domain.services.CommandeModifierThermostat(
+                    controleur, ancienIndexMur, ancienOffsetPouces, indexMur, offsetPouces);
+            gestionnaireAnnulation.enregistrer(cmd);
+        }
     }
 
     private void afficherThermostatDansSidePanel() {
@@ -850,8 +860,40 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     }
 
     private void appliquerThermostatDepuisSidePanel() {
-        // On réutilise EXACTEMENT la même logique que le bouton "Placer thermostat"
-        placerThermostatDepuisUI();
+        if (controleur == null) return;
+
+        Integer murIndex = (Integer) cbThermoMur.getSelectedItem();
+        if (murIndex == null) murIndex = 0;
+
+        double val = ((Number) spThermoOffset.getValue()).doubleValue();
+        OptionsApplication.UniteImperiale u =
+                (OptionsApplication.UniteImperiale) cbThermoOffsetUnit.getSelectedItem();
+        if (u == null) u = POUCES;
+
+        double offsetPouces = (u == PIEDS) ? val * 12.0 : val;
+
+        try {
+            // Sauvegarder l'ancien état pour undo/redo
+            Integer ancienIndexMur = null;
+            Double ancienOffsetPouces = null;
+            var ancienDTO = controleur.getThermostatDTO();
+            if (ancienDTO != null) {
+                ancienIndexMur = ancienDTO.indexMur();
+                ancienOffsetPouces = ancienDTO.distanceDepuisDebut();
+            }
+
+            controleur.definirThermostatPouces(murIndex, offsetPouces);
+            
+            // Enregistrer la commande undo/redo
+            if (gestionnaireAnnulation != null) {
+                org.example.domain.services.CommandeModifierThermostat cmd = 
+                    new org.example.domain.services.CommandeModifierThermostat(
+                        controleur, ancienIndexMur, ancienOffsetPouces, murIndex, offsetPouces);
+                gestionnaireAnnulation.enregistrer(cmd);
+            }
+        } catch (Exception ex) {
+            System.out.println("Thermostat: " + ex.getMessage());
+        }
     }
 
     /**
@@ -1049,11 +1091,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 posLabel.setText(String.format("Position : x=%.1f\", y=%.1f\"", pos.getX(), pos.getY()));
                 dimLabel.setText(" ");
 
-                // ---- Afficher uniquement le panel Thermostat ----
-//                panelPiece.setVisible(false);
-//                panelMeuble.setVisible(false);
-
-                // ---- Pré-remplir l'UI Thermostat depuis l'objet ----
                 try {
                     // mur associé: retrouver son index dans la liste des murs de la pièce
                     if (controleur != null && cbThermoMur != null) {
@@ -1064,7 +1101,6 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
                             int idx = 0;
                             for (int i = 0; i < murs.size(); i++) {
-                                // si Mur n'a pas equals, compare par coordonnées
                                 var m = murs.get(i);
                                 if (m.getDebut().getX() == murT.getDebut().getX()
                                         && m.getDebut().getY() == murT.getDebut().getY()
@@ -1078,18 +1114,15 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         }
                     }
 
-                    // offset sur mur: le Thermostat garde déjà la distance
                     if (spThermoOffset != null) {
                         spThermoOffset.setValue(t.getDistanceDepuisDebut());
                     }
 
-                    // unité -> pouces (si ton combo est en String)
                     if (cbThermoOffsetUnit != null) {
-                        cbThermoOffsetUnit.setSelectedItem(POUCES);
+                        cbThermoOffsetUnit.setSelectedItem("Pouces");
                     }
 
-                } catch (Exception ignore) {
-                    // pas bloquant si un champ est null ou si la liste de murs diffère
+                } catch (Exception ignore) {    
                 }
                 panelThermostat.setVisible(true);
 
