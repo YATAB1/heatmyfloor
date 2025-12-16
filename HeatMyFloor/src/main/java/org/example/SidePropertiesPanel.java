@@ -826,7 +826,24 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         Integer indexMur = (Integer) cbThermoMur.getSelectedItem();
         if (indexMur == null) indexMur = 0;
 
+        // Sauvegarder l'ancien état pour undo/redo
+        Integer ancienIndexMur = null;
+        Double ancienOffsetPouces = null;
+        var ancienDTO = controleur.getThermostatDTO();
+        if (ancienDTO != null) {
+            ancienIndexMur = ancienDTO.indexMur();
+            ancienOffsetPouces = ancienDTO.distanceDepuisDebut();
+        }
+
         controleur.definirThermostatPouces(indexMur, offsetPouces);
+        
+        // Enregistrer la commande undo/redo
+        if (gestionnaireAnnulation != null) {
+            org.example.domain.services.CommandeModifierThermostat cmd = 
+                new org.example.domain.services.CommandeModifierThermostat(
+                    controleur, ancienIndexMur, ancienOffsetPouces, indexMur, offsetPouces);
+            gestionnaireAnnulation.enregistrer(cmd);
+        }
     }
 
     private void afficherThermostatDansSidePanel() {
@@ -856,7 +873,25 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         double offsetPouces = (u == PIEDS) ? val * 12.0 : val;
 
         try {
+            // Sauvegarder l'ancien état pour undo/redo
+            Integer ancienIndexMur = null;
+            Double ancienOffsetPouces = null;
+            var ancienDTO = controleur.getThermostatDTO();
+            if (ancienDTO != null) {
+                ancienIndexMur = ancienDTO.indexMur();
+                ancienOffsetPouces = ancienDTO.distanceDepuisDebut();
+            }
+
             controleur.definirThermostatPouces(murIndex, offsetPouces);
+            
+            // Enregistrer la commande undo/redo
+            if (gestionnaireAnnulation != null) {
+                org.example.domain.services.CommandeModifierThermostat cmd = 
+                    new org.example.domain.services.CommandeModifierThermostat(
+                        controleur, ancienIndexMur, ancienOffsetPouces, murIndex, offsetPouces);
+                gestionnaireAnnulation.enregistrer(cmd);
+            }
+            
             // si tu as accès à l'editorPanel ici: editorPanel.repaint();
         } catch (Exception ex) {
             // optionnel: afficher dans un label de statut

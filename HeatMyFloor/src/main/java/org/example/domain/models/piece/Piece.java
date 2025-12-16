@@ -184,6 +184,10 @@ private Thermostat thermostat;
         this.thermostat = new Thermostat(mur, distance);
     }
 
+    public void supprimerThermostat() {
+        this.thermostat = null;
+    }
+
     public boolean contient(Point p) {
         if (forme == FormePiece.RECTANGULAIRE) {
             double x = p.getX(), y = p.getY();

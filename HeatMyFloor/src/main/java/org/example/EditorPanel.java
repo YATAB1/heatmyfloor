@@ -108,6 +108,9 @@ public class EditorPanel extends JPanel {
     /** Position de départ du drag de meuble pour Undo/Redo. */
     private double dragStartX;
     private double dragStartY;
+    /** État initial du thermostat avant drag pour Undo/Redo. */
+    private Integer thermoDragStartIndexMur = null;
+    private Double thermoDragStartOffset = null;
 
     // --- Mode création pièce irrégulière ---
     private final IrregularRoomCreationHandler irregularRoomHandler = new IrregularRoomCreationHandler();
@@ -417,6 +420,16 @@ public class EditorPanel extends JPanel {
                                 if (rect.contains(e.getPoint())) {
                                     enDragThermostat = true;
                                     clicSurObjet = true;
+                                    
+                                    // Sauvegarder l'état initial du thermostat pour undo/redo
+                                    var dto = controleur.getThermostatDTO();
+                                    if (dto != null) {
+                                        thermoDragStartIndexMur = dto.indexMur();
+                                        thermoDragStartOffset = dto.distanceDepuisDebut();
+                                    } else {
+                                        thermoDragStartIndexMur = null;
+                                        thermoDragStartOffset = null;
+                                    }
 
                                     if (selectionService != null) {
                                         selectionService.setSelectionCourante(thermo); // <- PLUS DE DTO
@@ -640,6 +653,27 @@ public class EditorPanel extends JPanel {
                         }
                     }
 
+                    // Enregistrer la commande undo/redo pour le drag du thermostat
+                    if (enDragThermostat && gestionnaireAnnulation != null && controleur != null) {
+                        var nouveauDTO = controleur.getThermostatDTO();
+                        if (nouveauDTO != null && thermoDragStartIndexMur != null && thermoDragStartOffset != null) {
+                            // Vérifier si la position a réellement changé
+                            if (nouveauDTO.indexMur() != thermoDragStartIndexMur || 
+                                Math.abs(nouveauDTO.distanceDepuisDebut() - thermoDragStartOffset) > 0.01) {
+                                org.example.domain.services.CommandeModifierThermostat cmd = 
+                                    new org.example.domain.services.CommandeModifierThermostat(
+                                        controleur,
+                                        thermoDragStartIndexMur,
+                                        thermoDragStartOffset,
+                                        nouveauDTO.indexMur(),
+                                        nouveauDTO.distanceDepuisDebut());
+                                gestionnaireAnnulation.enregistrer(cmd);
+                            }
+                        }
+                        thermoDragStartIndexMur = null;
+                        thermoDragStartOffset = null;
+                    }
+                    
                     enModeDrag = false;
                     enDragElement = false;
                     enDragThermostat = false;   // <<< AJOUT
@@ -1480,6 +1514,20 @@ public class EditorPanel extends JPanel {
 
     /** Force un repaint explicite. */
     public void refresh() { repaint(); }
+
+    /**
+     * Méthode helper pour enregistrer une commande undo/redo pour le thermostat.
+     * Utilisée par ToolPanel qui n'a pas accès direct au GestionnaireAnnulation.
+     */
+    public void enregistrerCommandeThermostat(Integer ancienIndexMur, Double ancienOffsetPouces,
+                                               Integer nouveauIndexMur, Double nouveauOffsetPouces) {
+        if (gestionnaireAnnulation != null && controleur != null) {
+            org.example.domain.services.CommandeModifierThermostat cmd = 
+                new org.example.domain.services.CommandeModifierThermostat(
+                    controleur, ancienIndexMur, ancienOffsetPouces, nouveauIndexMur, nouveauOffsetPouces);
+            gestionnaireAnnulation.enregistrer(cmd);
+        }
+    }
 
     /* ======================= Rendu principal ======================= */
 

@@ -828,6 +828,12 @@ public class ControleurHeatMyFloor {
         p.placerThermostatSurMur(mur, offsetPouces);
     }
 
+    /** Supprime le thermostat de la pièce. */
+    public void supprimerThermostat() {
+        Piece p = requirePiece();
+        p.supprimerThermostat();
+    }
+
     /** Indique s'il existe un thermostat dans la pièce actuelle. */
     public boolean aUnThermostat() {
         Piece p = requirePiece();

@@ -753,7 +753,21 @@ public class ToolPanel extends JPanel {
                 (String) cbThermoOffsetUnit.getSelectedItem()
         );
 
+        // Sauvegarder l'ancien état pour undo/redo
+        Integer ancienIndexMur = null;
+        Double ancienOffsetPouces = null;
+        var ancienDTO = c.getThermostatDTO();
+        if (ancienDTO != null) {
+            ancienIndexMur = ancienDTO.indexMur();
+            ancienOffsetPouces = ancienDTO.distanceDepuisDebut();
+        }
+
         c.definirThermostatPouces(indexMur, offsetPouces);
+        
+        // Enregistrer la commande undo/redo via EditorPanel
+        // Note: ToolPanel n'a pas accès direct au GestionnaireAnnulation,
+        // mais EditorPanel peut l'enregistrer via une méthode helper
+        editorPanel.enregistrerCommandeThermostat(ancienIndexMur, ancienOffsetPouces, indexMur, offsetPouces);
         editorPanel.repaint();
     }
 
