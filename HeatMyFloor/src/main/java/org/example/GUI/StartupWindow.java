@@ -203,7 +203,7 @@ public class StartupWindow extends JDialog {
         gbc.gridx = 1;
         formPanel.add(spLongueur, gbc);
         
-        cbLongueurUnit = new JComboBox<>(new String[]{"Pieds", "Pouces", "cm"});
+        cbLongueurUnit = new JComboBox<>(new String[]{"Pieds", "Pouces"});
         cbLongueurUnit.setSelectedItem("Pieds");
         gbc.gridx = 2;
         formPanel.add(cbLongueurUnit, gbc);
@@ -218,7 +218,7 @@ public class StartupWindow extends JDialog {
         gbc.gridx = 1;
         formPanel.add(spLargeur, gbc);
         
-        cbLargeurUnit = new JComboBox<>(new String[]{"Pieds", "Pouces", "cm"});
+        cbLargeurUnit = new JComboBox<>(new String[]{"Pieds", "Pouces"});
         cbLargeurUnit.setSelectedItem("Pieds");
         gbc.gridx = 2;
         formPanel.add(cbLargeurUnit, gbc);
@@ -308,7 +308,7 @@ public class StartupWindow extends JDialog {
         spY.setPreferredSize(new Dimension(80, 25));
         addPanel.add(spY);
         
-        cbUnit = new JComboBox<>(new String[]{"Pouces", "Pieds", "cm"});
+        cbUnit = new JComboBox<>(new String[]{"Pouces", "Pieds"});
         cbUnit.setSelectedItem("Pouces");
         addPanel.add(cbUnit);
         
@@ -434,8 +434,6 @@ public class StartupWindow extends JDialog {
         switch (unit) {
             case "Pouces":
                 return value;
-            case "cm":
-                return cmVersPouces(value);
             case "Pieds":
             default:
                 return value * 12.0;

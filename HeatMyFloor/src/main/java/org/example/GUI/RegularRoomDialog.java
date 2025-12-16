@@ -48,7 +48,7 @@ public class RegularRoomDialog extends JDialog {
         gbc.gridx = 1;
         formPanel.add(spLongueur, gbc);
         
-        cbLongueurUnit = new JComboBox<>(new String[]{"Pieds", "Pouces", "cm"});
+        cbLongueurUnit = new JComboBox<>(new String[]{"Pieds", "Pouces"});
         cbLongueurUnit.setSelectedItem("Pieds");
         gbc.gridx = 2;
         formPanel.add(cbLongueurUnit, gbc);
@@ -63,7 +63,7 @@ public class RegularRoomDialog extends JDialog {
         gbc.gridx = 1;
         formPanel.add(spLargeur, gbc);
         
-        cbLargeurUnit = new JComboBox<>(new String[]{"Pieds", "Pouces", "cm"});
+        cbLargeurUnit = new JComboBox<>(new String[]{"Pieds", "Pouces"});
         cbLargeurUnit.setSelectedItem("Pieds");
         gbc.gridx = 2;
         formPanel.add(cbLargeurUnit, gbc);
@@ -115,8 +115,6 @@ public class RegularRoomDialog extends JDialog {
         switch (unit) {
             case "Pouces":
                 return value;
-            case "cm":
-                return cmVersPouces(value);
             case "Pieds":
             default:
                 return value * 12.0;

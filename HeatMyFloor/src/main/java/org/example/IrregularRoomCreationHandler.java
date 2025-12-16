@@ -72,6 +72,27 @@ public class IrregularRoomCreationHandler {
     }
     
     /**
+     * Active le mode édition de pièce irrégulière avec les sommets existants.
+     * @param sommetsExistants la liste des sommets existants à éditer
+     */
+    public void activerModeEdition(List<Point> sommetsExistants) {
+        if (sommetsExistants == null || sommetsExistants.size() < 3) {
+            throw new IllegalArgumentException("Une pièce irrégulière doit avoir au moins 3 sommets.");
+        }
+        active = true;
+        sommetsEnCours.clear();
+        // Charger les sommets existants
+        for (Point p : sommetsExistants) {
+            sommetsEnCours.add(new Point(p));
+        }
+        pointEnDrag = null;
+        arêteSurvolée = null;
+        pointSurvolé = null;
+        pointSélectionné = null;
+        notifierPieceCreationListeners();
+    }
+    
+    /**
      * Annule le mode création de pièce irrégulière.
      */
     public void annuler() {

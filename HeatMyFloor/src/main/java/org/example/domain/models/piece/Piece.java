@@ -9,7 +9,6 @@ public class Piece {
     private List<Mur> murs;
     private Thermostat thermostat;
 
-    // construire une pièce rectangulaire 
     public Piece(double longueur, double largeur) {
         this.forme = FormePiece.RECTANGULAIRE;
         this.sommets = new ArrayList<>();
@@ -20,7 +19,6 @@ public class Piece {
         genererMurs();
     }
 
-    // construire une pièce irrégulière 
     public Piece(List<Point> sommets) {
         this.forme = FormePiece.IRREGULIERE;
         this.sommets = new ArrayList<>();
@@ -30,7 +28,6 @@ public class Piece {
         genererMurs();
     }
 
-    // Génération automatique des murs
     private void genererMurs() {
         murs = new ArrayList<>();
         for (int i = 0; i < sommets.size(); i++) {
@@ -40,7 +37,6 @@ public class Piece {
         }
     }
 
-    // getters avec copies déf
     public FormePiece getForme() {
         return forme;
     }
@@ -61,22 +57,42 @@ public class Piece {
         return thermostat != null ? new Thermostat(thermostat.getMurAssocie(), thermostat.getMurAssocie().longueur() / 2) : null;
     }
 
-    // pour Dimensions 
     public double getLargeur() {
-        return sommets.get(2).getY() - sommets.get(0).getY();
+        if (forme == FormePiece.RECTANGULAIRE) {
+            return sommets.get(2).getY() - sommets.get(0).getY();
+        } else {
+            // Pour les pièces irrégulières, calculer le bounding box réel
+            if (sommets.isEmpty()) return 0;
+            double minY = sommets.get(0).getY();
+            double maxY = sommets.get(0).getY();
+            for (Point p : sommets) {
+                minY = Math.min(minY, p.getY());
+                maxY = Math.max(maxY, p.getY());
+            }
+            return maxY - minY;
+        }
     }
 
     public double getLongueur() {
-        return sommets.get(1).getX() - sommets.get(0).getX();
+        if (forme == FormePiece.RECTANGULAIRE) {
+            return sommets.get(1).getX() - sommets.get(0).getX();
+        } else {
+            // Pour les pièces irrégulières, calculer le bounding box réel
+            if (sommets.isEmpty()) return 0;
+            double minX = sommets.get(0).getX();
+            double maxX = sommets.get(0).getX();
+            for (Point p : sommets) {
+                minX = Math.min(minX, p.getX());
+                maxX = Math.max(maxX, p.getX());
+            }
+            return maxX - minX;
+        }
     }
 
-    // Redimensionner prete pour le tp4
-    // TODO: Ajouter une méthode pour modifier les pièces irrégulières (modifier les sommets)
-    // Cette méthode ne fonctionne que pour les pièces rectangulaires.
     public void redimensionner(double nouvelleLongueur, double nouvelleLargeur) {
         if (forme != FormePiece.RECTANGULAIRE) {
             throw new UnsupportedOperationException("redimensionner() n'est supporté que pour les pièces rectangulaires. " +
-                    "Pour modifier une pièce irrégulière, utilisez une méthode dédiée (à implémenter).");
+                    "Pour modifier une pièce irrégulière, utilisez redimensionnerProportionnellement() ou modifierSommets().");
         }
         sommets.clear();
         sommets.add(new Point(0, 0));
@@ -85,14 +101,81 @@ public class Piece {
         sommets.add(new Point(0, nouvelleLargeur));
         genererMurs();
     }
+    
+    /**
+     * Modifie les sommets d'une pièce irrégulière.
+     * @param nouveauxSommets la nouvelle liste de sommets (doit contenir au moins 3 points)
+     * @throws UnsupportedOperationException si la pièce est rectangulaire
+     * @throws IllegalArgumentException si la liste de sommets est invalide
+     */
+    public void modifierSommets(List<Point> nouveauxSommets) {
+        if (forme == FormePiece.RECTANGULAIRE) {
+            throw new UnsupportedOperationException("modifierSommets() n'est supporté que pour les pièces irrégulières. " +
+                    "Pour une pièce rectangulaire, utilisez redimensionner().");
+        }
+        if (nouveauxSommets == null || nouveauxSommets.size() < 3) {
+            throw new IllegalArgumentException("Une pièce irrégulière doit avoir au moins 3 sommets.");
+        }
+        
+        // Créer une copie des nouveaux sommets
+        sommets.clear();
+        for (Point p : nouveauxSommets) {
+            sommets.add(new Point(p));
+        }
+        genererMurs();
+    }
+    
+    /**
+     * Modifie un sommet spécifique d'une pièce irrégulière.
+     * @param index l'index du sommet à modifier (0-based)
+     * @param nouveauPoint le nouveau point
+     * @throws UnsupportedOperationException si la pièce est rectangulaire
+     * @throws IndexOutOfBoundsException si l'index est invalide
+     */
+    public void modifierSommet(int index, Point nouveauPoint) {
+        if (forme == FormePiece.RECTANGULAIRE) {
+            throw new UnsupportedOperationException("modifierSommet() n'est supporté que pour les pièces irrégulières.");
+        }
+        if (index < 0 || index >= sommets.size()) {
+            throw new IndexOutOfBoundsException("Index de sommet invalide: " + index);
+        }
+        if (nouveauPoint == null) {
+            throw new IllegalArgumentException("Le nouveau point ne peut pas être null.");
+        }
+        
+        sommets.set(index, new Point(nouveauPoint));
+        genererMurs();
+    }
+    
+    /**
+     * Redimensionne proportionnellement une pièce irrégulière.
+     * Multiplie les coordonnées de tous les sommets par les facteurs donnés.
+     * @param facteurX facteur de multiplication pour les coordonnées X (ex: 2.0 pour doubler)
+     * @param facteurY facteur de multiplication pour les coordonnées Y (ex: 1.5 pour multiplier par 1.5)
+     * @throws UnsupportedOperationException si la pièce est rectangulaire
+     */
+    public void redimensionnerProportionnellement(double facteurX, double facteurY) {
+        if (forme == FormePiece.RECTANGULAIRE) {
+            throw new UnsupportedOperationException("redimensionnerProportionnellement() n'est supporté que pour les pièces irrégulières. " +
+                    "Pour une pièce rectangulaire, utilisez redimensionner().");
+        }
+        if (facteurX <= 0 || facteurY <= 0) {
+            throw new IllegalArgumentException("Les facteurs de redimensionnement doivent être positifs.");
+        }
+        
+        // Multiplier toutes les coordonnées par les facteurs
+        for (Point sommet : sommets) {
+            sommet.setX(sommet.getX() * facteurX);
+            sommet.setY(sommet.getY() * facteurY);
+        }
+        genererMurs();
+    }
 
-    // pour Placer le thermostat sur un mur
     public void placerThermostatSurMur(Mur mur, double distance) {
         if (mur == null) throw new IllegalArgumentException("Mur invalide");
         this.thermostat = new Thermostat(mur, distance);
     }
 
-    // Vérifie si un point est à l'intérieur
     public boolean contient(Point p) {
         if (forme == FormePiece.RECTANGULAIRE) {
             double x = p.getX(), y = p.getY();
@@ -293,13 +376,282 @@ public class Piece {
                pointDansOuSurPolygone(x + largeur, y + longueur) &&
                pointDansOuSurPolygone(x, y + longueur);
     }
+    
+    /**
+     * Cherche une position valide proche en se déplaçant progressivement depuis la position proposée.
+     * Cette méthode préserve la position de la souris en cherchant la position valide la plus proche
+     * avec de très petits pas, ce qui évite de pousser le meuble trop loin, surtout pour les murs convexes.
+     * 
+     * @param x coordonnée X proposée (position de la souris)
+     * @param y coordonnée Y proposée (position de la souris)
+     * @param largeur largeur du rectangle
+     * @param longueur longueur du rectangle
+     * @param minX minimum X du bounding box
+     * @param maxX maximum X du bounding box
+     * @param minY minimum Y du bounding box
+     * @param maxY maximum Y du bounding box
+     * @return une position valide [x, y] ou null si aucune position valide n'est trouvée
+     */
+    private double[] chercherPositionValideProcheDepuisPosition(double x, double y, double largeur, double longueur,
+                                                                 double minX, double maxX, double minY, double maxY) {
+        // Si la position est déjà valide, la retourner telle quelle
+        if (estPositionValide(x, y, largeur, longueur)) {
+            return new double[]{x, y};
+        }
+        
+        // Calculer le centre du rectangle proposé
+        double centreRectX = x + largeur / 2;
+        double centreRectY = y + longueur / 2;
+        
+        // Trouver le segment de mur le plus proche du centre du rectangle
+        double minDist = Double.MAX_VALUE;
+        Point p1Proche = null;
+        Point p2Proche = null;
+        double[] projCentre = null;
+        
+        for (int i = 0; i < sommets.size(); i++) {
+            Point p1 = sommets.get(i);
+            Point p2 = sommets.get((i + 1) % sommets.size());
+            
+            // Calculer la distance du centre du rectangle à ce segment
+            double[] proj = projeterPointSurSegment(centreRectX, centreRectY, p1.getX(), p1.getY(), p2.getX(), p2.getY());
+            double dist = Math.sqrt(Math.pow(centreRectX - proj[0], 2) + Math.pow(centreRectY - proj[1], 2));
+            
+            if (dist < minDist) {
+                minDist = dist;
+                p1Proche = p1;
+                p2Proche = p2;
+                projCentre = proj;
+            }
+        }
+        
+        if (p1Proche == null || p2Proche == null || projCentre == null) {
+            return null;
+        }
+        
+        // Calculer la direction normale vers l'intérieur depuis le segment le plus proche
+        double dx = p2Proche.getX() - p1Proche.getX();
+        double dy = p2Proche.getY() - p1Proche.getY();
+        double len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 0.001) {
+            return null;
+        }
+        
+        // Normaliser le vecteur du segment
+        dx /= len;
+        dy /= len;
+        
+        // Calculer la normale (perpendiculaire) pointant vers l'intérieur
+        double normX = -dy;
+        double normY = dx;
+        
+        // Vérifier quelle normale pointe vers l'intérieur
+        double testX = projCentre[0] + normX * 0.1;
+        double testY = projCentre[1] + normY * 0.1;
+        if (!pointDansPolygone(testX, testY)) {
+            // L'autre normale pointe vers l'intérieur
+            normX = dy;
+            normY = -dx;
+        }
+        
+        // Recherche itérative : se déplacer progressivement vers l'intérieur depuis la position proposée
+        // avec de très petits pas pour préserver la position de la souris
+        double stepSize = Math.min(largeur, longueur) * 0.005; // Pas de 0.5% pour une précision maximale
+        int maxIterations = 500; // Beaucoup d'itérations pour trouver la position la plus proche
+        
+        double currentX = x;
+        double currentY = y;
+        double bestX = x;
+        double bestY = y;
+        double bestDist = Double.MAX_VALUE;
+        
+        for (int i = 0; i < maxIterations; i++) {
+            // Vérifier si la position actuelle est valide
+            if (estPositionValide(currentX, currentY, largeur, longueur)) {
+                // Calculer la distance depuis la position originale (souris)
+                double dist = Math.sqrt(Math.pow(currentX - x, 2) + Math.pow(currentY - y, 2));
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestX = currentX;
+                    bestY = currentY;
+                }
+                // Si on est très proche de la position originale, retourner immédiatement
+                if (dist < stepSize * 3) {
+                    return new double[]{currentX, currentY};
+                }
+            }
+            
+            // Se déplacer vers l'intérieur
+            currentX += normX * stepSize;
+            currentY += normY * stepSize;
+            
+            // Clamp au bounding box
+            currentX = Math.max(minX, Math.min(currentX, maxX - largeur));
+            currentY = Math.max(minY, Math.min(currentY, maxY - longueur));
+        }
+        
+        // Retourner la meilleure position trouvée (la plus proche de la position proposée)
+        if (bestDist < Double.MAX_VALUE) {
+            return new double[]{bestX, bestY};
+        }
+        
+        return null;
+    }
+    
+    /**
+     * Cherche une position valide proche en tenant compte de la forme concave/convexe du polygone.
+     * Utilise une recherche itérative en se déplaçant progressivement vers l'intérieur du polygone.
+     * 
+     * @param x coordonnée X proposée
+     * @param y coordonnée Y proposée
+     * @param largeur largeur du rectangle
+     * @param longueur longueur du rectangle
+     * @param minX minimum X du bounding box
+     * @param maxX maximum X du bounding box
+     * @param minY minimum Y du bounding box
+     * @param maxY maximum Y du bounding box
+     * @return une position valide [x, y] ou null si aucune position valide n'est trouvée
+     */
+    private double[] chercherPositionValideProche(double x, double y, double largeur, double longueur,
+                                                   double minX, double maxX, double minY, double maxY) {
+        // Calculer le centre du polygone (centre de gravité)
+        double centreX = 0;
+        double centreY = 0;
+        for (Point p : sommets) {
+            centreX += p.getX();
+            centreY += p.getY();
+        }
+        centreX /= sommets.size();
+        centreY /= sommets.size();
+        
+        // Vérifier si le centre est dans le polygone, sinon utiliser un point garanti à l'intérieur
+        if (!pointDansPolygone(centreX, centreY)) {
+            // Si le centre n'est pas dans le polygone (polygone concave), 
+            // trouver un point garanti à l'intérieur en utilisant le premier sommet
+            // et en se déplaçant légèrement vers l'intérieur
+            Point premierSommet = sommets.get(0);
+            Point secondSommet = sommets.get(1);
+            Point dernierSommet = sommets.get(sommets.size() - 1);
+            
+            // Calculer les vecteurs depuis le premier sommet
+            double v1x = secondSommet.getX() - premierSommet.getX();
+            double v1y = secondSommet.getY() - premierSommet.getY();
+            double v2x = dernierSommet.getX() - premierSommet.getX();
+            double v2y = dernierSommet.getY() - premierSommet.getY();
+            
+            // Normaliser et moyenner pour obtenir une direction vers l'intérieur
+            double len1 = Math.sqrt(v1x * v1x + v1y * v1y);
+            double len2 = Math.sqrt(v2x * v2x + v2y * v2y);
+            if (len1 > 0.001) {
+                v1x /= len1;
+                v1y /= len1;
+            }
+            if (len2 > 0.001) {
+                v2x /= len2;
+                v2y /= len2;
+            }
+            
+            // Direction moyenne vers l'intérieur (bissectrice)
+            double dirX = (v1x + v2x) / 2.0;
+            double dirY = (v1y + v2y) / 2.0;
+            double lenDir = Math.sqrt(dirX * dirX + dirY * dirY);
+            if (lenDir > 0.001) {
+                dirX /= lenDir;
+                dirY /= lenDir;
+            }
+            
+            // Se déplacer légèrement vers l'intérieur depuis le premier sommet
+            double offset = Math.min(largeur, longueur) * 0.1; // 10% de la plus petite dimension
+            centreX = premierSommet.getX() + dirX * offset;
+            centreY = premierSommet.getY() + dirY * offset;
+            
+            // Si ce point n'est toujours pas valide, utiliser le premier sommet directement
+            if (!pointDansPolygone(centreX, centreY)) {
+                centreX = premierSommet.getX();
+                centreY = premierSommet.getY();
+            }
+        }
+        
+        // Clamp initial au bounding box
+        double clampedX = Math.max(minX, Math.min(x, maxX - largeur));
+        double clampedY = Math.max(minY, Math.min(y, maxY - longueur));
+        
+        // Si la position clampée est valide, la retourner
+        if (estPositionValide(clampedX, clampedY, largeur, longueur)) {
+            return new double[]{clampedX, clampedY};
+        }
+        
+        // Recherche itérative: se déplacer progressivement du point clampé vers le centre
+        // jusqu'à trouver une position valide
+        double stepSize = Math.min(largeur, longueur) * 0.1; // Pas de 10% de la plus petite dimension
+        int maxIterations = 50; // Limiter les itérations pour éviter les boucles infinies
+        
+        double currentX = clampedX;
+        double currentY = clampedY;
+        
+        for (int i = 0; i < maxIterations; i++) {
+            // Vérifier si la position actuelle est valide
+            if (estPositionValide(currentX, currentY, largeur, longueur)) {
+                return new double[]{currentX, currentY};
+            }
+            
+            // Calculer la direction vers le centre
+            double dx = centreX - (currentX + largeur / 2);
+            double dy = centreY - (currentY + longueur / 2);
+            double distance = Math.sqrt(dx * dx + dy * dy);
+            
+            // Si on est très proche du centre, arrêter
+            if (distance < stepSize) {
+                break;
+            }
+            
+            // Normaliser la direction
+            if (distance > 0.001) {
+                dx /= distance;
+                dy /= distance;
+            }
+            
+            // Se déplacer vers le centre
+            currentX += dx * stepSize;
+            currentY += dy * stepSize;
+            
+            // Clamp au bounding box à chaque étape
+            currentX = Math.max(minX, Math.min(currentX, maxX - largeur));
+            currentY = Math.max(minY, Math.min(currentY, maxY - longueur));
+        }
+        
+        // Dernière tentative: recherche par spirale autour du centre
+        double angle = 0;
+        double radius = stepSize;
+        for (int spiral = 0; spiral < 20; spiral++) {
+            for (int angleStep = 0; angleStep < 8; angleStep++) {
+                double testX = centreX - largeur / 2 + radius * Math.cos(angle);
+                double testY = centreY - longueur / 2 + radius * Math.sin(angle);
+                
+                // Clamp au bounding box
+                testX = Math.max(minX, Math.min(testX, maxX - largeur));
+                testY = Math.max(minY, Math.min(testY, maxY - longueur));
+                
+                if (estPositionValide(testX, testY, largeur, longueur)) {
+                    return new double[]{testX, testY};
+                }
+                
+                angle += Math.PI / 4; // 45 degrés
+            }
+            radius += stepSize;
+        }
+        
+        // Aucune position valide trouvée
+        return null;
+    }
 
     /**
      * Contraint un rectangle à rester à l'intérieur de la pièce.
      * Pour les pièces irrégulières, essaie de trouver une position valide proche.
      * 
-     * TODO: Edge case connu - Si deux coins du meuble sont entre les sommets d'une "montagne" 
-     * (concavité du polygone), le meuble peut sortir de la pièce. À traiter.
+     * Gère correctement les murs concaves/convexes en utilisant une recherche itérative
+     * qui se déplace progressivement vers l'intérieur du polygone au lieu de simplement
+     * clamper au bounding box (qui ne tient pas compte de la forme réelle du polygone).
      * 
      * @param x coordonnée X proposée
      * @param y coordonnée Y proposée
@@ -358,48 +710,23 @@ public class Piece {
                 maxY = Math.max(maxY, p.getY());
             }
             
-            // Essayer de projeter chaque coin invalide individuellement
-            if (!bgValide) {
-                double[] proj = projeterPointSurBordPolygone(x, y);
-                if (estPositionValide(proj[0], proj[1], largeur, longueur)) {
-                    return new double[]{proj[0], proj[1]};
-                }
-            }
-            if (!bdValide) {
-                double[] proj = projeterPointSurBordPolygone(x + largeur, y);
-                double testX = proj[0] - largeur;
-                double testY = proj[1];
-                if (estPositionValide(testX, testY, largeur, longueur)) {
-                    return new double[]{testX, testY};
-                }
-            }
-            if (!hdValide) {
-                double[] proj = projeterPointSurBordPolygone(x + largeur, y + longueur);
-                double testX = proj[0] - largeur;
-                double testY = proj[1] - longueur;
-                if (estPositionValide(testX, testY, largeur, longueur)) {
-                    return new double[]{testX, testY};
-                }
-            }
-            if (!hgValide) {
-                double[] proj = projeterPointSurBordPolygone(x, y + longueur);
-                double testX = proj[0];
-                double testY = proj[1] - longueur;
-                if (estPositionValide(testX, testY, largeur, longueur)) {
-                    return new double[]{testX, testY};
-                }
+            // Chercher une position valide proche en se déplaçant progressivement depuis la position proposée
+            // Cette approche préserve la position de la souris et évite de pousser le meuble trop loin
+            double[] positionProche = chercherPositionValideProcheDepuisPosition(x, y, largeur, longueur, minX, maxX, minY, maxY);
+            if (positionProche != null) {
+                return positionProche;
             }
             
-            // Si aucune projection individuelle ne fonctionne, clamp au bounding box
+            // Si aucune projection individuelle ne fonctionne, chercher une position valide
+            // en tenant compte de la forme concave/convexe du polygone
+            double[] positionValide = chercherPositionValideProche(x, y, largeur, longueur, minX, maxX, minY, maxY);
+            if (positionValide != null) {
+                return positionValide;
+            }
+            
+            // En dernier recours absolu, clamp au bounding box (peut ne pas être valide mais évite les erreurs)
             double clampedX = Math.max(minX, Math.min(x, maxX - largeur));
             double clampedY = Math.max(minY, Math.min(y, maxY - longueur));
-            
-            // Vérifier si la position clampée est valide
-            if (estPositionValide(clampedX, clampedY, largeur, longueur)) {
-                return new double[]{clampedX, clampedY};
-            }
-            
-            // En dernier recours, retourner la position clampée
             return new double[]{clampedX, clampedY};
         }
     }

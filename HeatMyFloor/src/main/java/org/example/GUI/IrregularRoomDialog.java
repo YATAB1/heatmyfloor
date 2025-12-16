@@ -74,7 +74,7 @@ public class IrregularRoomDialog extends JDialog {
         spY.setPreferredSize(new Dimension(80, 25));
         addPanel.add(spY);
         
-        cbUnit = new JComboBox<>(new String[]{"Pouces", "Pieds", "cm"});
+        cbUnit = new JComboBox<>(new String[]{"Pouces", "Pieds"});
         cbUnit.setSelectedItem("Pouces");
         addPanel.add(cbUnit);
         
@@ -210,8 +210,6 @@ public class IrregularRoomDialog extends JDialog {
         switch (unit) {
             case "Pouces":
                 return value;
-            case "cm":
-                return cmVersPouces(value);
             case "Pieds":
             default:
                 return value * 12.0;

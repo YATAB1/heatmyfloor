@@ -3,6 +3,7 @@ package org.example.GUI;
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.models.meubles.Direction;
 import org.example.domain.models.meubles.TypeMeuble;
+import org.example.domain.services.OptionsApplication;
 import org.example.EditorPanel;
 import org.example.domain.vue.IVuePiece;
 
@@ -10,8 +11,6 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 import java.awt.*;
-
-import static org.example.domain.models.piece.ConvertisseurImperial.cmVersPouces;
 
 /**
  * Panneau dédié à l'ajout de meubles.
@@ -23,11 +22,7 @@ public class MeubleAddPanel extends JPanel {
     // Widgets UI
     private JComboBox<TypeMeuble> cbTypeMeuble;
 
-    // Position du meuble
-    private JSpinner spPosX;
-    private JComboBox<String> cbPosXUnit;
-    private JSpinner spPosY;
-    private JComboBox<String> cbPosYUnit;
+    // Les coordonnées X et Y sont supprimées - le meuble sera créé au centre de la pièce
 
     private JSpinner spLargeur;
     private JComboBox<String> cbLargeurUnit;
@@ -61,30 +56,7 @@ public class MeubleAddPanel extends JPanel {
         add(typeRow);
         add(Box.createVerticalStrut(6));
 
-        // ====== Position X ======
-//        JPanel xRow = createRowWithLabel("X (\")");
-//        spX = createSpinner(0.0, -5000.0, 5000.0, 0.5);
-//        xRow.add(spX, BorderLayout.EAST);
-//        add(xRow);
-//        add(Box.createVerticalStrut(4));
-        JPanel posXRow = createRowWithLabel("X (\")");
-        spPosX = createSpinner(0.0, 0.0, 5000.0, 0.5);
-        cbPosXUnit = createUnitCombo();
-        posXRow.add(createPair(spPosX, cbPosXUnit), BorderLayout.EAST);
-        add(posXRow);
-        add(Box.createVerticalStrut(4));
-        // ====== Position Y ======
-//        JPanel yRow = createRowWithLabel("Y (\")");
-//        spY = createSpinner(0.0, -5000.0, 5000.0, 0.5);
-//        yRow.add(spY, BorderLayout.EAST);
-//        add(yRow);
-//        add(Box.createVerticalStrut(6));
-        JPanel posYRow = createRowWithLabel("Y (\")");
-        spPosY = createSpinner(0.0, 0.0, 5000.0, 0.5);
-        cbPosYUnit = createUnitCombo();
-        posYRow.add(createPair(spPosY, cbPosYUnit), BorderLayout.EAST);
-        add(posYRow);
-        add(Box.createVerticalStrut(6));
+        // Les coordonnées X et Y sont supprimées - le meuble sera créé au centre de la pièce
 
         // Largeur + unité
         JPanel largeurRow = createRowWithLabel("Largeur");
@@ -109,9 +81,8 @@ public class MeubleAddPanel extends JPanel {
         // Charger les dimensions par défaut pour le type sélectionné
         chargerDimensionsParDefaut();
 
-        // unités par défaut : pouces
-        cbPosXUnit.setSelectedIndex(0);
-        cbPosYUnit.setSelectedIndex(0);
+        // unités par défaut selon l'option choisie dans le menu Options
+        chargerUnitesDepuisOptions();
 
     }
 
@@ -151,10 +122,50 @@ public class MeubleAddPanel extends JPanel {
         TypeMeuble type = (TypeMeuble) cbTypeMeuble.getSelectedItem();
         if (type != null) {
             double[] dims = FormulaireAjoutMeuble.getDimensionsParDefaut(type);
-            spLongueur.setValue(dims[0]);  // longueur en pouces
-            spLargeur.setValue(dims[1]);   // largeur en pouces
-            cbLongueurUnit.setSelectedIndex(0); // pouces
-            cbLargeurUnit.setSelectedIndex(0);  // pouces
+            double longueurPouces = dims[0];
+            double largeurPouces = dims[1];
+            
+            // Convertir selon l'unité choisie dans OptionsApplication
+            OptionsApplication.UniteImperiale unite = OptionsApplication.getUniteCourante();
+            if (unite == OptionsApplication.UniteImperiale.PIEDS) {
+                // Convertir en pieds
+                spLongueur.setValue(longueurPouces / 12.0);
+                spLargeur.setValue(largeurPouces / 12.0);
+                cbLongueurUnit.setSelectedIndex(1); // pieds
+                cbLargeurUnit.setSelectedIndex(1);  // pieds
+            } else {
+                // Pouces ou Pieds et pouces (on utilise pouces)
+                spLongueur.setValue(longueurPouces);
+                spLargeur.setValue(largeurPouces);
+                cbLongueurUnit.setSelectedIndex(0); // pouces
+                cbLargeurUnit.setSelectedIndex(0);  // pouces
+            }
+        }
+    }
+
+    /**
+     * Charge les unités par défaut selon l'option choisie dans le menu Options.
+     * Pour la création de meubles, on utilise l'unité sélectionnée dans OptionsApplication.
+     */
+    private void chargerUnitesDepuisOptions() {
+        OptionsApplication.UniteImperiale unite = OptionsApplication.getUniteCourante();
+        
+        // Pour les dimensions (largeur/longueur), on utilise l'unité choisie dans Options
+        switch (unite) {
+            case POUCES:
+                cbLargeurUnit.setSelectedIndex(0); // pouces
+                cbLongueurUnit.setSelectedIndex(0); // pouces
+                break;
+            case PIEDS:
+                cbLargeurUnit.setSelectedIndex(1); // pieds
+                cbLongueurUnit.setSelectedIndex(1); // pieds
+                break;
+            case PIEDS_POUCES:
+                // Pour pieds et pouces, on utilise pouces (car on ne peut pas avoir deux champs)
+                // L'utilisateur peut toujours changer manuellement
+                cbLargeurUnit.setSelectedIndex(0); // pouces
+                cbLongueurUnit.setSelectedIndex(0); // pouces
+                break;
         }
     }
 
@@ -243,29 +254,44 @@ public class MeubleAddPanel extends JPanel {
                 return;
             }
 
-            // ====== Récupérer position (convertie en pouces) ======
-            double xVal = ((Number) spPosX.getValue()).doubleValue();
-            double yVal = ((Number) spPosY.getValue()).doubleValue();
-
-            double xPouces = convertirVersPouces(xVal,
-                    (String) cbPosXUnit.getSelectedItem());
-            double yPouces = convertirVersPouces(yVal,
-                    (String) cbPosYUnit.getSelectedItem());
-
             ControleurHeatMyFloor controleur = editorPanel.getControleur();
             if (controleur != null) {
                 org.example.domain.vue.IVuePiece piece = controleur.getPiece();
 
-//                // Si X = 0 et Y = 0 ⇒ on centre le meuble dans la pièce
-//                if (piece != null && xVal == 0.0 && yVal == 0.0) {
-//                    double centreX = Math.max(0, (piece.getLongueur() - largeurPouces) / 2.0);
-//                    double centreY = Math.max(0, (piece.getLargeur() - longueurPouces) / 2.0);
-//                    xPouces = centreX;
-//                    yPouces = centreY;
-//                }
-
-                // Ajout réel
+                // Calculer le centre de la pièce pour placer le meuble
+                double xPouces, yPouces;
+                
                 if (piece != null) {
+                    // Calculer le centre selon la forme de la pièce
+                    org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
+                    
+                    if (forme == org.example.domain.models.piece.FormePiece.RECTANGULAIRE) {
+                        // Pour une pièce rectangulaire : centre = (longueur/2, largeur/2)
+                        // Mais on doit ajuster pour que le coin supérieur gauche du meuble soit centré
+                        xPouces = Math.max(0, (piece.getLongueur() - largeurPouces) / 2.0);
+                        yPouces = Math.max(0, (piece.getLargeur() - longueurPouces) / 2.0);
+                    } else {
+                        // Pour une pièce irrégulière : calculer le centroïde (centre de gravité)
+                        java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
+                        if (sommets != null && !sommets.isEmpty()) {
+                            double sommeX = 0, sommeY = 0;
+                            for (org.example.domain.models.piece.Point p : sommets) {
+                                sommeX += p.getX();
+                                sommeY += p.getY();
+                            }
+                            double centreX = sommeX / sommets.size();
+                            double centreY = sommeY / sommets.size();
+                            
+                            // Ajuster pour que le coin supérieur gauche du meuble soit centré
+                            xPouces = Math.max(0, centreX - largeurPouces / 2.0);
+                            yPouces = Math.max(0, centreY - longueurPouces / 2.0);
+                        } else {
+                            // Fallback : utiliser le centre par défaut
+                            xPouces = 0;
+                            yPouces = 0;
+                        }
+                    }
+                    
                     controleur.ajouterMeubleParType(
                             typeString,
                             xPouces,
@@ -293,8 +319,6 @@ public class MeubleAddPanel extends JPanel {
         switch (unite) {
             case "Pieds":
                 return valeur * 12.0;
-            case "cm":
-                return cmVersPouces(valeur);
             case "Pouces":
             default:
                 return valeur;
@@ -347,7 +371,7 @@ public class MeubleAddPanel extends JPanel {
     }
 
     private JComboBox<String> createUnitCombo() {
-        JComboBox<String> cb = new JComboBox<>(new String[]{"Pouces", "Pieds", "cm"});
+        JComboBox<String> cb = new JComboBox<>(new String[]{"Pouces", "Pieds"});
         cb.setAlignmentX(Component.LEFT_ALIGNMENT);
         cb.setPreferredSize(new Dimension(90, 28));
         cb.setMaximumSize(new Dimension(110, 28));

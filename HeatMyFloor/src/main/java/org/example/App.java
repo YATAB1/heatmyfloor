@@ -7,8 +7,7 @@ import org.example.domain.services.GestionnaireAnnulation;
 import org.example.domain.services.ServicePersistance;
 import org.example.domain.services.SelectionService;
 import org.example.GUI.StartupWindow;
-
-
+import javax.swing.JMenuItem;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.InputEvent;
@@ -25,13 +24,22 @@ import java.io.IOException;
 public class App {
     private static EditorPanel editorPanel;
     private static ToolPanel toolPanel;
-    private static JToggleButton editionModeButton;
+    private static SidePropertiesPanel sidePropertiesPanel;
     private static JToggleButton visualisationModeButton;
+    private static JButton deleteFilButton;
 
     private static GestionnaireAnnulation gestionnaireAnnulation;
     private static ControleurHeatMyFloor controleur;
+    private static SelectionService selectionService;
     private static File fichierCourant;
     private static JFrame mainFrame;
+
+    private static ButtonGroup toolsGroup;
+    private static JToggleButton drawButton;
+
+    static FilPanel filPanel;
+
+
 
 
     public static void main(String[] args) {
@@ -57,39 +65,53 @@ public class App {
         JToolBar toolbar = createToolBar();
         contentPanel.add(toolbar, BorderLayout.NORTH);
 
-        // === Barre de statut (coordonnées souris) ===
-        JLabel coordLabel = new JLabel("x: -, y: -");
-        coordLabel.setBorder(new EmptyBorder(2, 8, 2, 8));
-
-        JPanel statusBar = new JPanel(new BorderLayout());
-        statusBar.add(coordLabel, BorderLayout.WEST);
-
-        contentPanel.add(statusBar, BorderLayout.SOUTH);
-
         // === Contrôleur de domaine ===
         controleur = new ControleurHeatMyFloor();
-
-        // Service de sélection (une seule instance)
-        SelectionService selectionService = new SelectionService();
-
+        selectionService = new SelectionService();
         gestionnaireAnnulation = new GestionnaireAnnulation();
-
 
         // Panneau d'édition (centre)
         editorPanel = new EditorPanel(controleur, selectionService, gestionnaireAnnulation);
+
+        // === Barre de statut (coordonnées souris) ===
+        JLabel coordLabel = new JLabel("x: -, y: -");
+        coordLabel.setBorder(new EmptyBorder(2, 6, 2, 6));   // un peu de marge interne
+        JPanel coordPanel = new JPanel(new BorderLayout());
+        coordPanel.add(coordLabel, BorderLayout.CENTER);
+        coordPanel.setBorder(BorderFactory.createLineBorder(new Color(180, 180, 180)));
+        coordPanel.setOpaque(true);
+        coordPanel.setBackground(Color.GRAY);
+
+        JPanel statusBar = new JPanel(new BorderLayout());
+        statusBar.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(200, 200, 200))); // petite ligne grise en haut
+        statusBar.add(coordLabel, BorderLayout.WEST);
+
+
+        // === Label d'info pour le fil (en haut du mainPanel) ===
+        JLabel filInfoLabel = new JLabel("Aucun fil défini");
+        filInfoLabel.setBorder(new EmptyBorder(4, 8, 4, 8));
+
+        // === Fil Panel ===
+        filPanel = new FilPanel(controleur, editorPanel, filInfoLabel);
+        statusBar.add(filPanel, BorderLayout.CENTER);
+        statusBar.add(filInfoLabel, BorderLayout.EAST);
+
+
+        contentPanel.add(statusBar, BorderLayout.SOUTH);
+
         editorPanel.setCoordLabel(coordLabel);
 
         // Panneau d'outils (gauche)
         toolPanel = new ToolPanel(editorPanel);
 
         // Panneau de droite (infos de sélection)
-        SidePropertiesPanel sidePropertiesPanel = new SidePropertiesPanel(selectionService, controleur,editorPanel,gestionnaireAnnulation);
-        
+        sidePropertiesPanel = new SidePropertiesPanel(selectionService, controleur,editorPanel,gestionnaireAnnulation);
+
         // Écouter les changements de sélection de point pour mettre à jour la sidebar
         editorPanel.addPointSelectionListener(() -> sidePropertiesPanel.mettreÀJourPointSélectionné());
 
         JPanel mainPanel = new JPanel(new BorderLayout());
-
+        //mainPanel.add(filInfoLabel, BorderLayout.NORTH);
         mainPanel.add(toolPanel, BorderLayout.WEST);
         mainPanel.add(editorPanel, BorderLayout.CENTER);
         mainPanel.add(sidePropertiesPanel, BorderLayout.EAST);
@@ -101,13 +123,13 @@ public class App {
         // Afficher la fenêtre de démarrage par-dessus la fenêtre principale
         StartupWindow startupWindow = new StartupWindow(mainFrame);
         StartupWindow.StartupResult result = startupWindow.showDialog();
-        
+
         // Traiter le résultat de la fenêtre de démarrage
         if (result == StartupWindow.StartupResult.CANCEL) {
             System.exit(0);
             return;
         }
-        
+
         SwingUtilities.invokeLater(() -> {
             if (result == StartupWindow.StartupResult.CREATE_REGULAR) {
                 // Créer une pièce régulière
@@ -149,10 +171,23 @@ public class App {
         JMenu fileMenu = new JMenu("Fichier");
         fileMenu.setMnemonic(KeyEvent.VK_F);
 
-        JMenuItem newItem = new JMenuItem("Nouveau");
-        newItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK));
-        newItem.addActionListener(e -> handleNew());
-        fileMenu.add(newItem);
+        // Menu "Nouveau" avec sous-menu
+        JMenu newMenu = new JMenu("Nouveau");
+        newMenu.setMnemonic(KeyEvent.VK_N);
+        
+        newMenu.addSeparator();
+        
+        JMenuItem createRegularRoomItem = new JMenuItem("Pièce rectangulaire");
+        createRegularRoomItem.addActionListener(e -> handleCreateRegularRoom());
+        newMenu.add(createRegularRoomItem);
+
+        JMenuItem createIrregularRoomItem = new JMenuItem("Pièce irrégulière");
+        createIrregularRoomItem.addActionListener(e -> handleCreateIrregularRoom());
+        newMenu.add(createIrregularRoomItem);
+        
+        fileMenu.add(newMenu);
+
+        fileMenu.addSeparator();
 
         JMenuItem openItem = new JMenuItem("Ouvrir");
         openItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK));
@@ -208,15 +243,25 @@ public class App {
 
     private static void handleConfiguration() {
         org.example.GUI.ConfigurationWindow configWindow = new org.example.GUI.ConfigurationWindow(mainFrame);
+        // Rafraîchir la sidebar quand on ferme la fenêtre de configuration
+        configWindow.setOnCloseCallback(() -> {
+            if (sidePropertiesPanel != null) {
+                // Rafraîchir l'affichage de la sélection courante
+                Object selection = selectionService != null ? selectionService.getSelectionCourante() : null;
+                if (selection != null) {
+                    sidePropertiesPanel.onSelectionChanged(selection);
+                }
+            }
+        });
         configWindow.afficher();
     }
-    
+
     /**
      * Met à jour le titre de la fenêtre principale avec le nom du fichier courant.
      */
     private static void mettreAJourTitreFenetre() {
         if (mainFrame == null) return;
-        
+
         String titreBase = "HeatMyFloor - Éditeur de planchers chauffants";
         if (fichierCourant != null) {
             String nomFichier = fichierCourant.getName();
@@ -242,7 +287,7 @@ public class App {
 
         ButtonGroup modeGroup = new ButtonGroup();
 
-        editionModeButton = new JToggleButton("✎ Édition");
+        JToggleButton editionModeButton = new JToggleButton("✎ Édition");
         editionModeButton.setSelected(true);
         editionModeButton.setFocusPainted(false);
         editionModeButton.setPreferredSize(new Dimension(100, 35));
@@ -283,9 +328,10 @@ public class App {
 
         toolbar.add(Box.createHorizontalStrut(10));
 
-        ButtonGroup toolsGroup = new ButtonGroup();
-
-        JToggleButton drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
+        //ButtonGroup toolsGroup = new ButtonGroup();
+        toolsGroup = new ButtonGroup();
+        //JToggleButton drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
+        drawButton = createToggleToolButton("draw.png", "Dessiner fil chauffant");
         drawButton.addActionListener(e -> handleDrawTool());
         toolsGroup.add(drawButton);
         toolbar.add(drawButton);
@@ -308,19 +354,11 @@ public class App {
         toolbar.addSeparator();
         toolbar.add(Box.createHorizontalStrut(10));
 
-        JToggleButton bufferZoneButton = createToggleToolButton("buffer_zone.png", "Zone tampon");
-        bufferZoneButton.addActionListener(e -> handleBufferZone());
-        toolsGroup.add(bufferZoneButton);
-        toolbar.add(bufferZoneButton);
-
-        toolbar.add(Box.createHorizontalStrut(5));
-
-        JToggleButton deadZoneButton = createToggleToolButton("dead_zone.png", "Zone interdite");
-        deadZoneButton.addActionListener(e -> handleForbiddenZone());
-        toolsGroup.add(deadZoneButton);
-        toolbar.add(deadZoneButton);
-
-
+        JButton modifyVertexButton = new JButton("Modifier sommet");
+        modifyVertexButton.setFocusPainted(false);
+        modifyVertexButton.setPreferredSize(new Dimension(130, 35));
+        modifyVertexButton.addActionListener(e -> handleModifyVertex());
+        toolbar.add(modifyVertexButton);
 
         toolbar.add(Box.createHorizontalGlue());
         return toolbar;
@@ -368,10 +406,36 @@ public class App {
     }
 
     private static void handleDrawTool() {
-        if (editorPanel != null) {
-            editorPanel.setOutilActif("draw");
+        if (editorPanel == null) return;
+
+        if (EditorPanel.OUTIL_FIL.equals(editorPanel.getOutilActif())) {
+            // 2ᵉ clic → on désactive le fil
+            editorPanel.setOutilActif("");
+            toolsGroup.clearSelection();
+
+            if (filPanel != null) {
+                filPanel.showPanel(false);
+                filPanel.getParent().revalidate();
+                filPanel.getParent().repaint();
+            }
+        } else {
+            // 1er clic → on active le fil
+            editorPanel.setOutilActif(EditorPanel.OUTIL_FIL);
+
+            if (filPanel != null) {
+                filPanel.showPanel(true);
+                filPanel.getParent().revalidate();
+                filPanel.getParent().repaint();
+            }
         }
     }
+
+//    private static void handleDrawTool() {
+//        if (editorPanel != null) {
+//            editorPanel.setOutilActif(EditorPanel.OUTIL_FIL);
+//        }
+//    }
+
 
     private static void handleMoveTool() {
         if (editorPanel != null) {
@@ -422,31 +486,6 @@ public class App {
         if (gestionnaireAnnulation != null && gestionnaireAnnulation.peutRetablir()) {
             gestionnaireAnnulation.retablir();
             if (editorPanel != null) editorPanel.repaint();
-        }
-    }
-
-    private static void handleNew() {
-        int reponse = JOptionPane.showConfirmDialog(
-                null,
-                "Voulez-vous créer un nouveau projet ? Les modifications non sauvegardées seront perdues.",
-                "Nouveau projet",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.QUESTION_MESSAGE
-        );
-
-        if (reponse == JOptionPane.YES_OPTION) {
-            // Créer un nouveau projet avec une pièce par défaut
-            Projet nouveauProjet = new Projet(new Piece(144, 96));
-            controleur.chargerProjet(nouveauProjet);
-            fichierCourant = null;
-            mettreAJourTitreFenetre();
-
-            // Mettre à jour les dimensions de la pièce dans l'EditorPanel
-            editorPanel.setPieceDimensionsPouces(96, 144);
-
-            // Rafraîchir l'affichage
-            editorPanel.repaint();
-
         }
     }
 
@@ -550,7 +589,7 @@ public class App {
                     extension = "." + extensions[0];
                 }
             }
-            
+
             // Ajouter l'extension si elle n'est pas présente
             if (!fichier.getName().endsWith(".hmf") && !fichier.getName().endsWith(".json")) {
                 fichier = new File(fichier.getParent(), fichier.getName() + extension);
@@ -558,10 +597,10 @@ public class App {
                 // Si l'extension existe mais ne correspond pas au filtre, la remplacer
                 String nomFichier = fichier.getName();
                 if (nomFichier.endsWith(".hmf") && extension.equals(".json")) {
-                    fichier = new File(fichier.getParent(), 
+                    fichier = new File(fichier.getParent(),
                         nomFichier.substring(0, nomFichier.length() - 4) + ".json");
                 } else if (nomFichier.endsWith(".json") && extension.equals(".hmf")) {
-                    fichier = new File(fichier.getParent(), 
+                    fichier = new File(fichier.getParent(),
                         nomFichier.substring(0, nomFichier.length() - 5) + ".hmf");
                 }
             }
@@ -629,4 +668,155 @@ public class App {
                 );
         }
     }
+
+    /**
+     * Gère la création d'une pièce régulière via le menu.
+     */
+    private static void handleCreateRegularRoom() {
+        if (editorPanel == null || controleur == null) return;
+
+        // Créer un dialogue pour demander les dimensions
+        JDialog dialog = new JDialog(mainFrame, "Pièce rectangulaire", true);
+        dialog.setLayout(new BorderLayout());
+        dialog.setSize(350, 200);
+        dialog.setLocationRelativeTo(mainFrame);
+
+        JPanel contentPanel = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(5, 5, 5, 5);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // Longueur
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        contentPanel.add(new JLabel("Longueur (X):"), gbc);
+        gbc.gridx = 1;
+        JSpinner spLongVal = new JSpinner(new SpinnerNumberModel(12.0, 1.0, 500.0, 0.5));
+        contentPanel.add(spLongVal, gbc);
+        gbc.gridx = 2;
+        JComboBox<String> cbLongUnit = new JComboBox<>(new String[]{"Pouces", "Pieds"});
+        cbLongUnit.setSelectedItem("Pieds");
+        contentPanel.add(cbLongUnit, gbc);
+
+        // Largeur
+        gbc.gridx = 0;
+        gbc.gridy = 1;
+        contentPanel.add(new JLabel("Largeur (Y):"), gbc);
+        gbc.gridx = 1;
+        JSpinner spLargVal = new JSpinner(new SpinnerNumberModel(8.0, 1.0, 500.0, 0.5));
+        contentPanel.add(spLargVal, gbc);
+        gbc.gridx = 2;
+        JComboBox<String> cbLargUnit = new JComboBox<>(new String[]{"Pouces", "Pieds"});
+        cbLargUnit.setSelectedItem("Pieds");
+        contentPanel.add(cbLargUnit, gbc);
+
+        // Boutons
+        JPanel buttonPanel = new JPanel(new FlowLayout());
+        JButton okButton = new JButton("Créer");
+        JButton cancelButton = new JButton("Annuler");
+        buttonPanel.add(okButton);
+        buttonPanel.add(cancelButton);
+
+        dialog.add(contentPanel, BorderLayout.CENTER);
+        dialog.add(buttonPanel, BorderLayout.SOUTH);
+
+        okButton.addActionListener(e -> {
+            double longVal = ((Number) spLongVal.getValue()).doubleValue();
+            double largVal = ((Number) spLargVal.getValue()).doubleValue();
+            String longUnit = (String) cbLongUnit.getSelectedItem();
+            String largUnit = (String) cbLargUnit.getSelectedItem();
+
+            double longueurFt = toFeet(longVal, longUnit);
+            double largeurFt = toFeet(largVal, largUnit);
+
+            if (longueurFt <= 0 || largeurFt <= 0) {
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        "Les dimensions doivent être > 0.",
+                        "Erreur",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }
+
+            editorPanel.nouvellePieceRectangulairePieds(longueurFt, largeurFt);
+            fichierCourant = null;
+            mettreAJourTitreFenetre();
+            dialog.dispose();
+        });
+
+        cancelButton.addActionListener(e -> dialog.dispose());
+
+        dialog.setVisible(true);
+    }
+
+    /**
+     * Gère la création d'une pièce irrégulière via le menu.
+     */
+    private static void handleCreateIrregularRoom() {
+        if (editorPanel == null) return;
+
+        int reponse = JOptionPane.showConfirmDialog(
+                mainFrame,
+                "La création d'une nouvelle pièce irrégulière effacera tous les meubles et éléments chauffants actuels.\n" +
+                "Voulez-vous continuer ?",
+                "Pièce irrégulière",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        if (reponse == JOptionPane.YES_OPTION) {
+            editorPanel.activerModeCreationPieceIrreguliere();
+            fichierCourant = null;
+            mettreAJourTitreFenetre();
+        }
+    }
+
+    /**
+     * Gère le bouton "Modifier sommet" dans la barre d'outils.
+     */
+    private static void handleModifyVertex() {
+        if (editorPanel == null || controleur == null) return;
+
+        // Vérifier qu'une pièce est sélectionnée
+        org.example.domain.vue.IVuePiece piece = controleur.getPiece();
+        if (piece == null) {
+            JOptionPane.showMessageDialog(
+                    mainFrame,
+                    "Aucune pièce sélectionnée.",
+                    "Édition des sommets",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
+        // Vérifier que c'est une pièce irrégulière
+        org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
+        if (forme != org.example.domain.models.piece.FormePiece.IRREGULIERE) {
+            JOptionPane.showMessageDialog(
+                    mainFrame,
+                    "L'édition des sommets n'est disponible que pour les pièces irrégulières.",
+                    "Information",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        // Activer le mode édition
+        editorPanel.activerModeEditionPieceIrreguliere();
+    }
+
+    /**
+     * Convertit une valeur en pieds selon l'unité.
+     */
+    private static double toFeet(double value, String unit) {
+        switch (unit) {
+            case "Pouces":
+                return value / 12.0;
+            case "Pieds":
+            default:
+                return value;
+        }
+    }
+
 }
