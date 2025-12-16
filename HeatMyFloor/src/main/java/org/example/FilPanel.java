@@ -165,7 +165,6 @@ public class FilPanel extends JPanel {
         SwingWorker<Void, Void> worker = new SwingWorker<>() {
             @Override
             protected Void doInBackground() {
-                // ✅ Une seule génération (pas deux)
                 controleur.genererFilAutomatique(distanceMaxPouces);
                 return null;
             }
@@ -174,8 +173,6 @@ public class FilPanel extends JPanel {
             protected void done() {
                 String err = controleur.getDerniereErreurFil();
                 setMessage(err == null ? "" : err);
-
-                // Enregistrer commande undo/redo
                 if (gestionnaireAnnulation != null) {
                     List<NoeudGrille> nouveauChemin = null;
                     if (controleur.getFil() != null && controleur.getFil().getChemin() != null) {

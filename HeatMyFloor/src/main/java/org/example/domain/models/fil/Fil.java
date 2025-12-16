@@ -5,8 +5,6 @@ import java.util.Collection;
 import org.example.domain.models.grille.NoeudGrille;
 import org.example.domain.models.piece.Thermostat;
 import org.example.domain.models.piece.Point;
-// si Intersection est dans le même package (models.fil) tu n'as PAS besoin de l'import.
-// sinon, adapte l'import ci-dessous à ton vrai package :
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -111,10 +109,6 @@ public final class Fil {
         if (chemin.isEmpty()) return null;
         return chemin.get(chemin.size() - 1);
     }
-
-//yassine ytabet
-
-    //yassine ytabet
 
     public Intersection trouverIntersectionDepart(Thermostat thermostat,
                                                   Collection<Intersection> intersections) {

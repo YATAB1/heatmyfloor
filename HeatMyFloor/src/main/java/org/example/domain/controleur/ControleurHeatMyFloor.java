@@ -2,44 +2,18 @@ package org.example.domain.controleur;
 
 import org.example.domain.models.grille.*;
 import org.example.domain.models.meubles.*;
-
 import org.example.domain.models.fil.Fil;
 import org.example.domain.models.fil.SegmentFil;
-
-import org.example.domain.models.meubles.Direction;
-import org.example.domain.models.meubles.Meuble;
-import org.example.domain.models.piece.Piece;
-
-import org.example.domain.models.fil.Fil;
-import org.example.domain.models.fil.SegmentFil;
-import org.example.domain.models.grille.NoeudGrille;
-import org.example.domain.models.grille.Grille;
-import org.example.domain.models.grille.Membrane;
-
-import org.example.domain.models.meubles.Direction;
-import org.example.domain.models.meubles.Meuble;
 import org.example.domain.models.piece.*;
 import org.example.domain.models.projet.Projet;
 import org.example.domain.vue.IVueMeuble;
 import org.example.domain.vue.IVuePiece;
+import org.example.domain.vue.IVueElementChauffant;
 import org.example.domain.models.chauffants.ElementChauffantMur;
 
 import static org.example.domain.models.piece.ConvertisseurImperial.*;
-import org.example.domain.vue.IVueElementChauffant;
 
-import org.example.domain.models.piece.Mur;
-import org.example.domain.models.piece.Thermostat;
-import org.example.domain.models.piece.Point;
-
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.*;
-import java.util.HashMap;
-import java.util.Map;
 
 public class ControleurHeatMyFloor {
 
@@ -323,7 +297,6 @@ public class ControleurHeatMyFloor {
                     double xDrainFinal = positionProjetee[0];
                     double yDrainFinal = positionProjetee[1];
 
-                    // Option B (alternative) utiliser modifierDrainParIndex :
                     double diam = d.getDiametrePouces();
                     org.example.domain.models.meubles.Drain nouveau =
                             new org.example.domain.models.meubles.Drain(
@@ -508,8 +481,6 @@ public class ControleurHeatMyFloor {
 //        mDrain.modifierDrainParIndex(indexDrain, nouveau);
 //    }
 
-// Dans ton service domaine (PlanService / Domaine / etc.)
-
     public void deplacerDrainMeuble(int indexMeuble,
                                     int indexDrain,
                                     double nouveauX,
@@ -580,7 +551,7 @@ public class ControleurHeatMyFloor {
 //    }
 
     public void changerDiametreDrainMeuble(int indexMeuble, int indexDrain, double diametrePouces) {
-        Meuble m = requireMeuble(indexMeuble); // ou l'équivalent chez toi
+        Meuble m = requireMeuble(indexMeuble);
 
         if (!(m instanceof MeubleAvecDrain meubleAvecDrain)) {
             throw new IllegalArgumentException("Ce meuble ne peut pas avoir de drains.");
@@ -1147,8 +1118,7 @@ public class ControleurHeatMyFloor {
                 if (v == null) continue;
                 if (!noeudAutorise(v)) continue;
 
-                // IMPORTANT: on évite de repasser sur le fil déjà tracé (sinon intersections / collisions)
-                // => on bloque les noeuds déjà dans le chemin du fil
+                // Éviter de repasser sur le fil déjà tracé pour éviter les intersections
                 if (filActuel != null && filActuel.getChemin() != null && contientNoeudFil(v)) continue;
 
                 String vid = v.id();
@@ -1208,7 +1178,6 @@ public class ControleurHeatMyFloor {
 
     /**
      * Rejoint une cible en utilisant uniquement des pas voisins existants (vertical puis horizontal).
-     * (Simple et suffisant pour votre grille orthogonale.)
      */
     private boolean rejoindreNoeudParVoisins(NoeudGrille start,
                                              NoeudGrille cible,
@@ -1533,7 +1502,7 @@ public class ControleurHeatMyFloor {
                 return false;
             }
 
-            // 🔥 FORCER le noeud de départ = thermostat
+            // Forcer le noeud de départ = thermostat
             grille.setThermostatNode(
                     thermo.getPosition().getX(),
                     thermo.getPosition().getY()

@@ -10,23 +10,16 @@ import org.example.domain.vue.IVuePiece;
 import org.example.domain.controleur.ControleurHeatMyFloor;
 import org.example.domain.vue.IVueElementChauffant;
 import org.example.domain.vue.IVueMeuble;
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.Stroke;
-
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
-import java.util.ArrayList;
-import java.util.List;
-
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 import javax.imageio.ImageIO;
 
 import static org.example.domain.controleur.ControleurHeatMyFloor.PAS_GRILLE_DEFAUT;
@@ -322,7 +315,6 @@ public class EditorPanel extends JPanel {
                         //  1) Si pas en mode manuel, on ignore les clics sur la grille
                         // (le fil se fera seulement via "Générer automatiquement")
                         if (org.example.App.filPanel != null && !org.example.App.filPanel.isModeManuel()) {
-                            // optionnel : petit message
                             org.example.App.filPanel.setMessage("Mode auto : utilisez 'Générer automatiquement' (activez Manuel pour cliquer).");
                             return;
                         }
@@ -396,7 +388,7 @@ public class EditorPanel extends JPanel {
                                     selectionService.setSelectionCourante(controleur.getFil());
                                 }
                                 repaint();
-                                return; // on ne va PAS tester drains / meubles après
+                                return; 
                             }
                         }
                     }
@@ -568,8 +560,6 @@ public class EditorPanel extends JPanel {
                                                 new org.example.domain.services.CommandeModifierFil(controleur, ancienChemin, null);
                                             gestionnaireAnnulation.enregistrer(cmd);
                                         }
-
-                                        // optionnel : on nettoie la sélection
                                         if (selectionService != null) {
                                             selectionService.clearSelection();
                                         }
@@ -1577,7 +1567,7 @@ public class EditorPanel extends JPanel {
         drawPiece(g2);
         drawMurs(g2);
 
-        // ✅ Membrane + points AVANT le fil
+        // Membrane + points AVANT le fil
         if ("Édition".equals(mode) && OUTIL_FIL.equals(outilActif)) {
             dessinerAireMembrane(g2);
             dessinerIntersectionsMembrane(g2);
@@ -1595,7 +1585,7 @@ public class EditorPanel extends JPanel {
         drawThermostat(g2);
         drawInfo(g2);
 
-        // ✅ Fil en dernier : toujours visible
+        // Fil en dernier : toujours visible
         drawFil(g2);
 
         g2.dispose();
@@ -2899,7 +2889,7 @@ public class EditorPanel extends JPanel {
     private void dessinerAireMembrane(Graphics2D g2) {
         if (controleur == null) return;
 
-        Piece piece = controleur.getPieceReelle(); // ⚠️ PAS IVuePiece
+        Piece piece = controleur.getPieceReelle(); // PAS IVuePiece
         if (piece == null) return;
 
         List<org.example.domain.models.piece.Point> sommets = piece.getSommets();
@@ -2928,7 +2918,7 @@ public class EditorPanel extends JPanel {
 
     private Polygon buildPiecePolygonScreen() {
         // Ici il faut la "vraie pièce" du modèle (pas IVuePiece rectangulaire)
-        org.example.domain.models.piece.Piece piece = controleur.getPieceReelle(); // adapte au nom chez toi
+        org.example.domain.models.piece.Piece piece = controleur.getPieceReelle();
         if (piece == null) return null;
 
         java.util.List<org.example.domain.models.piece.Point> sommets = piece.getSommets();

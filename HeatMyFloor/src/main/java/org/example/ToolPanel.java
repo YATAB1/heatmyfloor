@@ -54,9 +54,6 @@ public class ToolPanel extends JPanel {
     private JLabel pieceCreationStatusLabel;
     private JButton btFinaliserPiece;
     private JButton btAnnulerPiece;
-
-
-    // yassine tabet
     // Widgets Thermostat
     private JSpinner spThermoOffset;
     private JComboBox<String> cbThermoOffsetUnit;

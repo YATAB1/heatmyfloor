@@ -2,7 +2,7 @@ package org.example.domain.models.piece;
 
 public class Thermostat {
 
-    // Taille affichée (en pouces) — adapte si tu veux
+    // Taille affichée (en pouces)
     public static final double LARGEUR_POUCES = 6.0;     // le long du mur
     public static final double PROFONDEUR_POUCES = 4.0;  // vers l'intérieur de la pièce
 

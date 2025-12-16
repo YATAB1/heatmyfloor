@@ -891,10 +891,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         controleur, ancienIndexMur, ancienOffsetPouces, murIndex, offsetPouces);
                 gestionnaireAnnulation.enregistrer(cmd);
             }
-            
-            // si tu as accès à l'editorPanel ici: editorPanel.repaint();
         } catch (Exception ex) {
-            // optionnel: afficher dans un label de statut
             System.out.println("Thermostat: " + ex.getMessage());
         }
     }
@@ -1128,7 +1125,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                         spThermoOffset.setValue(t.getDistanceDepuisDebut());
                     }
 
-                    // unité -> pouces (si ton combo est en String)
+                    // Conversion unité -> pouces
                     if (cbThermoOffsetUnit != null) {
                         cbThermoOffsetUnit.setSelectedItem("Pouces");
                     }
