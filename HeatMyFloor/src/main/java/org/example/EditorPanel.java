@@ -328,6 +328,12 @@ public class EditorPanel extends JPanel {
                         if (grille != null) {
                             NoeudGrille noeud = trouverNoeudLePlusProche(grille, xPouces, yPouces);
                             if (noeud != null) {
+                                // Sauvegarder l'ancien chemin pour undo/redo
+                                List<NoeudGrille> ancienChemin = null;
+                                if (controleur.getFil() != null) {
+                                    ancienChemin = new ArrayList<>(controleur.getFil().getChemin());
+                                }
+                                
                                 boolean ok = controleur.etendreFil(noeud);
 
                                 if (!ok) {
@@ -338,6 +344,17 @@ public class EditorPanel extends JPanel {
                                 } else {
                                     if (org.example.App.filPanel != null) {
                                         org.example.App.filPanel.setMessage("");
+                                    }
+                                    
+                                    // Enregistrer la commande undo/redo
+                                    if (gestionnaireAnnulation != null) {
+                                        List<NoeudGrille> nouveauChemin = null;
+                                        if (controleur.getFil() != null) {
+                                            nouveauChemin = new ArrayList<>(controleur.getFil().getChemin());
+                                        }
+                                        org.example.domain.services.CommandeModifierFil cmd = 
+                                            new org.example.domain.services.CommandeModifierFil(controleur, ancienChemin, nouveauChemin);
+                                        gestionnaireAnnulation.enregistrer(cmd);
                                     }
                                 }
 
@@ -524,7 +541,20 @@ public class EditorPanel extends JPanel {
 
                                     // *** NOUVEAU : en mode gomme → supprimer le fil s'il existe ***
                                     if ("delete".equals(outilActif) && controleur != null && controleur.aUnFil()) {
+                                        // Sauvegarder l'ancien chemin pour undo/redo
+                                        List<NoeudGrille> ancienChemin = null;
+                                        if (controleur.getFil() != null) {
+                                            ancienChemin = new ArrayList<>(controleur.getFil().getChemin());
+                                        }
+                                        
                                         controleur.supprimerFil();
+                                        
+                                        // Enregistrer la commande undo/redo
+                                        if (gestionnaireAnnulation != null) {
+                                            org.example.domain.services.CommandeModifierFil cmd = 
+                                                new org.example.domain.services.CommandeModifierFil(controleur, ancienChemin, null);
+                                            gestionnaireAnnulation.enregistrer(cmd);
+                                        }
 
                                         // optionnel : on nettoie la sélection
                                         if (selectionService != null) {
