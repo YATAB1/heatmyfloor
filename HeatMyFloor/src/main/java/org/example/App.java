@@ -26,10 +26,11 @@ public class App {
     private static ToolPanel toolPanel;
     private static SidePropertiesPanel sidePropertiesPanel;
     private static JToggleButton visualisationModeButton;
-    private static JButton deleteFilButton;
+
+    private static JLabel filInfoLabel;
 
     private static GestionnaireAnnulation gestionnaireAnnulation;
-    private static ControleurHeatMyFloor controleur;
+    static ControleurHeatMyFloor controleur;
     private static SelectionService selectionService;
     private static File fichierCourant;
     private static JFrame mainFrame;
@@ -67,6 +68,7 @@ public class App {
 
         // === Contrôleur de domaine ===
         controleur = new ControleurHeatMyFloor();
+        SelectionService selectionService = new SelectionService();
         selectionService = new SelectionService();
         gestionnaireAnnulation = new GestionnaireAnnulation();
 
@@ -102,7 +104,7 @@ public class App {
         editorPanel.setCoordLabel(coordLabel);
 
         // Panneau d'outils (gauche)
-        toolPanel = new ToolPanel(editorPanel);
+        toolPanel = new ToolPanel(editorPanel,controleur);
 
         // Panneau de droite (infos de sélection)
         sidePropertiesPanel = new SidePropertiesPanel(selectionService, controleur,editorPanel,gestionnaireAnnulation);
@@ -174,9 +176,9 @@ public class App {
         // Menu "Nouveau" avec sous-menu
         JMenu newMenu = new JMenu("Nouveau");
         newMenu.setMnemonic(KeyEvent.VK_N);
-        
+
         newMenu.addSeparator();
-        
+
         JMenuItem createRegularRoomItem = new JMenuItem("Pièce rectangulaire");
         createRegularRoomItem.addActionListener(e -> handleCreateRegularRoom());
         newMenu.add(createRegularRoomItem);
@@ -184,7 +186,7 @@ public class App {
         JMenuItem createIrregularRoomItem = new JMenuItem("Pièce irrégulière");
         createIrregularRoomItem.addActionListener(e -> handleCreateIrregularRoom());
         newMenu.add(createIrregularRoomItem);
-        
+
         fileMenu.add(newMenu);
 
         fileMenu.addSeparator();
@@ -353,7 +355,6 @@ public class App {
         toolbar.add(Box.createHorizontalStrut(15));
         toolbar.addSeparator();
         toolbar.add(Box.createHorizontalStrut(10));
-
         JButton modifyVertexButton = new JButton("Modifier sommet");
         modifyVertexButton.setFocusPainted(false);
         modifyVertexButton.setPreferredSize(new Dimension(130, 35));
@@ -430,13 +431,6 @@ public class App {
         }
     }
 
-//    private static void handleDrawTool() {
-//        if (editorPanel != null) {
-//            editorPanel.setOutilActif(EditorPanel.OUTIL_FIL);
-//        }
-//    }
-
-
     private static void handleMoveTool() {
         if (editorPanel != null) {
             editorPanel.setOutilActif("move");
@@ -478,14 +472,22 @@ public class App {
     private static void handleUndo() {
         if (gestionnaireAnnulation != null && gestionnaireAnnulation.peutAnnuler()) {
             gestionnaireAnnulation.annuler();
-            if (editorPanel != null) editorPanel.repaint();
+            // Synchroniser le handler avec la pièce réelle après undo
+            if (editorPanel != null) {
+                editorPanel.synchroniserHandlerAvecPiece();
+                editorPanel.repaint();
+            }
         }
     }
 
     private static void handleRedo() {
         if (gestionnaireAnnulation != null && gestionnaireAnnulation.peutRetablir()) {
             gestionnaireAnnulation.retablir();
-            if (editorPanel != null) editorPanel.repaint();
+            // Synchroniser le handler avec la pièce réelle après redo
+            if (editorPanel != null) {
+                editorPanel.synchroniserHandlerAvecPiece();
+                editorPanel.repaint();
+            }
         }
     }
 
@@ -818,5 +820,6 @@ public class App {
                 return value;
         }
     }
+
 
 }

@@ -11,11 +11,14 @@ import org.example.domain.services.GestionnaireAnnulation;
 import org.example.domain.services.CommandeDeplacerMeuble;
 import org.example.domain.services.CommandeRedimmensionnerMeuble;
 import org.example.domain.services.CommandeSupprimerMeuble;
+import org.example.domain.services.CommandeModifierSommet;
+import org.example.domain.services.CommandeRedimensionnerPiece;
 import org.example.domain.services.OptionsApplication;
 import org.example.domain.models.piece.ConvertisseurImperial;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
 
 public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
@@ -42,6 +45,9 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     private JLabel lblThermoPresent;
     private JTextField txtThermoMur;
     private JTextField txtThermoOffset;
+    private JTextField txtMeubleLargeur;
+    // Infos thermostat (affichées dans le panneau Pièce)
+    private JTextField txtMeubleLongueur;
     private JButton btnAppliquerMeuble;
     private JButton btnSupprimerMeuble;
 
@@ -53,15 +59,20 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     private JSpinner spPieceLargeurRatio;
     private JSpinner spPieceLongueurRatio;
     private JButton btnAppliquerPiece;
-    
+
     // Mode de redimensionnement: "dimensions" ou "ratio"
     private JComboBox<String> cbModeRedimensionnement;
     private JLabel lblPieceLargeur;
     private JLabel lblPieceLongueur;
-    
+
     // Panneaux pour les champs de dimensions/ratios (pour basculer entre TextField et Spinner)
     private JPanel largeurPanel;
     private JPanel longueurPanel;
+    // Labels pour les unités ft et in
+    private JLabel lblLargeurFt;
+    private JLabel lblLargeurIn;
+    private JLabel lblLongueurFt;
+    private JLabel lblLongueurIn;
 
     private JSpinner spDrainX;
     private JSpinner spDrainY;
@@ -302,7 +313,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         c.gridx = 0; c.gridy = row; c.gridwidth = 2;
         panelMeuble.add(btnSupprimerMeuble, c);
         row++;
-        
+
         // Composant invisible pour combler l'espace vertical et égaliser la hauteur avec le panel Pièce
         c.gridx = 0;
         c.gridy = row;
@@ -345,7 +356,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         cbModeRedimensionnement.addActionListener(e -> mettreAJourInterfacePiece());
         panelPiece.add(cbModeRedimensionnement, cp);
         rowP++;
-        
+
         // Réinitialiser les contraintes pour les lignes suivantes
         cp.gridwidth = 1;
         cp.weightx = 1.0;
@@ -361,12 +372,12 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         txtPieceLongueurFt.setHorizontalAlignment(JTextField.CENTER);
         txtPieceLongueurIn = new JTextField(5);
         txtPieceLongueurIn.setHorizontalAlignment(JTextField.CENTER);
-        
+
         // Spinners pour les facteurs de redimensionnement proportionnel
         spPieceLargeurRatio = new JSpinner(new SpinnerNumberModel(1.0, 0.01, 100.0, 0.1));
         JSpinner.DefaultEditor editorLargeurRatio = (JSpinner.DefaultEditor) spPieceLargeurRatio.getEditor();
         editorLargeurRatio.getTextField().setHorizontalAlignment(JTextField.CENTER);
-        
+
         spPieceLongueurRatio = new JSpinner(new SpinnerNumberModel(1.0, 0.01, 100.0, 0.1));
         JSpinner.DefaultEditor editorLongueurRatio = (JSpinner.DefaultEditor) spPieceLongueurRatio.getEditor();
         editorLongueurRatio.getTextField().setHorizontalAlignment(JTextField.CENTER);
@@ -391,10 +402,12 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         largeurPanel.setOpaque(false);
         // Champs pieds/pouces pour mode dimensions
         largeurPanel.add(txtPieceLargeurFt);
-        largeurPanel.add(new JLabel("ft"));
+        lblLargeurFt = new JLabel("ft");
+        largeurPanel.add(lblLargeurFt);
         largeurPanel.add(Box.createHorizontalStrut(4));
         largeurPanel.add(txtPieceLargeurIn);
-        largeurPanel.add(new JLabel("in"));
+        lblLargeurIn = new JLabel("in");
+        largeurPanel.add(lblLargeurIn);
         // Spinner pour mode ratio
         largeurPanel.add(spPieceLargeurRatio);
         spPieceLargeurRatio.setVisible(false); // Caché par défaut
@@ -421,10 +434,12 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         longueurPanel.setOpaque(false);
         // Champs pieds/pouces pour mode dimensions
         longueurPanel.add(txtPieceLongueurFt);
-        longueurPanel.add(new JLabel("ft"));
+        lblLongueurFt = new JLabel("ft");
+        longueurPanel.add(lblLongueurFt);
         longueurPanel.add(Box.createHorizontalStrut(4));
         longueurPanel.add(txtPieceLongueurIn);
-        longueurPanel.add(new JLabel("in"));
+        lblLongueurIn = new JLabel("in");
+        longueurPanel.add(lblLongueurIn);
         // Spinner pour mode ratio
         longueurPanel.add(spPieceLongueurRatio);
         spPieceLongueurRatio.setVisible(false); // Caché par défaut
@@ -442,7 +457,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         cp.insets = new Insets(2, 3, 2, 3);
         panelPiece.add(btnAppliquerPiece, cp);
         rowP++;
-        
+
         // Initialiser l'interface
         mettreAJourInterfacePiece();
 // ====== INFOS THERMOSTAT (affichées dans Pièce) ======
@@ -485,7 +500,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         txtThermoOffset.setEditable(false);
         panelPiece.add(txtThermoOffset, cp);
         rowP++;
-        
+
         // Composant invisible pour combler l'espace vertical et égaliser la hauteur
         cp.gridx = 0;
         cp.gridy = rowP;
@@ -628,7 +643,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         cd.gridwidth = 2;
         panelDrain.add(btnAppliquerDrain, cd);
         rowD++;
-        
+
         // Composant invisible pour combler l'espace vertical et égaliser la hauteur
         cd.gridx = 0;
         cd.gridy = rowD;
@@ -706,7 +721,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         cpt.gridx = 0; cpt.gridy = rowPt; cpt.gridwidth = 2;
         panelPoint.add(btnAppliquerPoint, cpt);
         rowPt++;
-        
+
         // Composant invisible pour combler l'espace vertical et égaliser la hauteur
         cpt.gridx = 0;
         cpt.gridy = rowPt;
@@ -777,19 +792,42 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         if (indexPoint == null) return;
 
         try {
+            // Obtenir l'ancien point avant modification
+            java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
+            if (sommets == null || indexPoint < 0 || indexPoint >= sommets.size()) return;
+            org.example.domain.models.piece.Point ancienPoint = sommets.get(indexPoint);
+
             double xPouces = toPouces(((Number) spPointX.getValue()).doubleValue(),
                     (String) cbPointXUnit.getSelectedItem());
             double yPouces = toPouces(((Number) spPointY.getValue()).doubleValue(),
                     (String) cbPointYUnit.getSelectedItem());
 
-            // Modifier directement le sommet dans la pièce existante
-            org.example.domain.models.piece.Point nouveauPoint = 
+            // Créer le nouveau point
+            org.example.domain.models.piece.Point nouveauPoint =
                 new org.example.domain.models.piece.Point(xPouces, yPouces);
+
+            // Vérifier si le point a réellement changé
+            if (ancienPoint.getX() == nouveauPoint.getX() && ancienPoint.getY() == nouveauPoint.getY()) {
+                return; // Pas de changement, pas besoin d'enregistrer de commande
+            }
+
+            // Modifier le sommet
             controleur.modifierSommetPiece(indexPoint, nouveauPoint);
-            
+
+            // Enregistrer la commande undo/redo
+            if (gestionnaireAnnulation != null) {
+                CommandeModifierSommet cmd = new CommandeModifierSommet(
+                        controleur,
+                        indexPoint,
+                        ancienPoint,
+                        nouveauPoint
+                );
+                gestionnaireAnnulation.enregistrer(cmd);
+            }
+
             // Synchroniser le handler avec la pièce réelle après modification
             if (editorPanel.estEnModeCreationPieceIrreguliere()) {
-                java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
+                sommets = controleur.getSommetsPiece();
                 if (sommets != null && !sommets.isEmpty()) {
                     // Recharger les sommets dans le handler pour synchronisation
                     editorPanel.synchroniserHandlerAvecPiece();
@@ -798,7 +836,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
             // Mettre à jour l'affichage
             mettreÀJourPointSélectionné();
-            
+
             // Rafraîchir l'éditeur
             if (editorPanel != null) {
                 editorPanel.repaint();
@@ -822,13 +860,15 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             if (panelMeuble != null) panelMeuble.setVisible(false);
             if (panelPiece != null) panelPiece.setVisible(false);
             if (panelDrain != null) panelDrain.setVisible(false);
-        if (panelPoint != null) panelPoint.setVisible(false);
+            if (panelPoint != null) panelPoint.setVisible(false);
 
             // Par défaut, aucun drain sélectionné
             if (nouvelleSelection == null || !(nouvelleSelection instanceof ControleurHeatMyFloor.ResultatRechercheDrain)) {
                 indexMeubleDrain = -1;
                 indexDrainCourant = -1;
             }
+            // indexMeubleDrain = -1;
+            // indexDrainCourant = -1;
 
             // ====== RIEN SÉLECTIONNÉ ======
             if (nouvelleSelection == null) {
@@ -846,16 +886,16 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             if (nouvelleSelection instanceof IVueMeuble m) {
                 titreSelectionLabel.setText("Sélection : meuble");
                 typeLabel.setText("Type : " + m.getType());
-                
+
                 // Afficher la position dans l'unité du menu Options (pour affichage uniquement)
                 posLabel.setText(formaterPosition(m.getX(), m.getY()));
-                
+
                 // Afficher les dimensions dans l'unité du menu Options (pour affichage uniquement)
                 dimLabel.setText(formaterDimensions(m.getLargeur(), m.getLongueur()));
 
                 spMeubleX.setValue(m.getX());
                 spMeubleY.setValue(m.getY());
-                
+
                 // Remplir les champs pieds/pouces
                 txtMeubleLargeurIn.setText(String.format("%.1f",ConvertisseurImperial.inchesRemainder(m.getLargeur())));
                 txtMeubleLongueurFt.setText(String.valueOf(ConvertisseurImperial.inchesToFeet(m.getLongueur())));
@@ -881,7 +921,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
 
                 // NE PAS mettre à jour les champs directement ici
                 // Laisser mettreAJourInterfacePiece() gérer cela selon le mode
-                
+
 // ---- MAJ thermostat dans le panel pièce ----
                 if (controleur != null && lblThermoPresent != null && txtThermoMur != null && txtThermoOffset != null) {
                     ControleurHeatMyFloor.ThermostatDTO dto = controleur.getThermostatDTO();
@@ -906,7 +946,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 }
 
                 panelPiece.setVisible(true);
-                
+
                 // Mettre à jour l'interface selon le mode sélectionné
                 // Cette méthode gère correctement les valeurs selon le mode
                 mettreAJourInterfacePiece();
@@ -957,6 +997,43 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 txtThermoOffset.setText(String.format("%.2f", dto.distanceDepuisDebut()));
 
                 panelPiece.setVisible(true);  // ✅ on réutilise ton panelPiece
+                revalidate();
+                repaint();
+                return;
+            }
+
+            // ====== THERMOSTAT ======
+            if (nouvelleSelection instanceof ControleurHeatMyFloor.ThermostatDTO dto) {
+
+                titreSelectionLabel.setText("Sélection : thermostat");
+                typeLabel.setText("Type : thermostat");
+
+                // on peut afficher la position exacte (optionnel)
+                double[] pos = (controleur != null) ? controleur.getThermostatPositionPouces() : null;
+                if (pos != null) {
+                    posLabel.setText(String.format("Position : x=%.1f\", y=%.1f\"", pos[0], pos[1]));
+                } else {
+                    posLabel.setText("Position : -");
+                }
+
+                dimLabel.setText(String.format("Mur #%d, offset %.2f\"",
+                        dto.indexMur(), dto.distanceDepuisDebut()));
+
+
+                //  MAJ thermostat dans le panel pièce
+                lblThermoPresent.setText("Thermostat : présent");
+
+                String murTxt = switch (dto.indexMur()) {
+                    case 0 -> "Mur haut (0)";
+                    case 1 -> "Mur droit (1)";
+                    case 2 -> "Mur bas (2)";
+                    case 3 -> "Mur gauche (3)";
+                    default -> "Mur " + dto.indexMur();
+                };
+
+                txtThermoMur.setText(murTxt);
+                txtThermoOffset.setText(String.format("%.2f", dto.distanceDepuisDebut()));
+
                 revalidate();
                 repaint();
                 return;
@@ -1068,17 +1145,9 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                 int nbSegments = fil.getSegments().size();
                 posLabel.setText("Segments : " + nbSegments);
 
-                // Longueur totale - afficher dans l'unité du menu Options
+                // Longueur totale
                 double longueur = fil.getLongueurTotalePouces();
-                OptionsApplication.UniteImperiale unite = OptionsApplication.getUniteCourante();
-                if (unite == OptionsApplication.UniteImperiale.PIEDS_POUCES) {
-                    String longueurFormate = ConvertisseurImperial.formaterPiedsPouces(longueur);
-                    dimLabel.setText("Longueur totale : " + longueurFormate);
-                } else {
-                    double longueurConverti = OptionsApplication.convertirDepuisPouces(longueur, unite);
-                    String symbole = unite == OptionsApplication.UniteImperiale.POUCES ? "\"" : "ft";
-                    dimLabel.setText(String.format("Longueur totale : %.1f %s", longueurConverti, symbole));
-                }
+                dimLabel.setText(String.format("Longueur totale : %.1f\"", longueur));
 
                 revalidate();
                 repaint();
@@ -1117,7 +1186,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         try {
             double xVal = ((Number) spMeubleX.getValue()).doubleValue();
             double yVal = ((Number) spMeubleY.getValue()).doubleValue();
-            
+
             // Lire les dimensions depuis les champs pieds/pouces
             int ftLargeur = Integer.parseInt(txtMeubleLargeurFt.getText().trim().replace(',', '.'));
             double inLargeur = Double.parseDouble(txtMeubleLargeurIn.getText().trim().replace(',', '.'));
@@ -1202,10 +1271,10 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
     private void mettreAJourValeursPiece() {
         if (!(selectionCourante instanceof IVuePiece p)) return;
         if (cbModeRedimensionnement == null) return;
-        
+
         String mode = (String) cbModeRedimensionnement.getSelectedItem();
         boolean modeRatio = "Redimensionnement proportionnel".equals(mode);
-        
+
         if (!modeRatio) {
             // En mode dimensions, afficher en pieds/pouces
             txtPieceLargeurFt.setText(String.valueOf(ConvertisseurImperial.inchesToFeet(p.getLargeur())));
@@ -1214,21 +1283,21 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
             txtPieceLongueurIn.setText(String.format("%.1f",ConvertisseurImperial.inchesRemainder(p.getLongueur())));
         }
     }
-    
+
     /**
      * Met à jour l'interface selon le mode de redimensionnement sélectionné.
      */
     private void mettreAJourInterfacePiece() {
         if (cbModeRedimensionnement == null) return;
-        
+
         // S'assurer que majUIEnCours est true pour éviter les déclenchements automatiques
         boolean wasUpdating = majUIEnCours;
         majUIEnCours = true;
-        
+
         try {
             String mode = (String) cbModeRedimensionnement.getSelectedItem();
             boolean modeRatio = "Redimensionnement proportionnel".equals(mode);
-            
+
             // Mettre à jour les labels
             if (lblPieceLargeur != null && lblPieceLongueur != null) {
                 if (modeRatio) {
@@ -1239,33 +1308,41 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                     lblPieceLongueur.setText("Longueur :");
                 }
             }
-            
+
             // Mettre à jour les tooltips et basculer entre champs pieds/pouces/Spinner via visibilité
-            if (txtPieceLargeurFt != null && txtPieceLargeurIn != null && 
+            if (txtPieceLargeurFt != null && txtPieceLargeurIn != null &&
                 txtPieceLongueurFt != null && txtPieceLongueurIn != null &&
                 spPieceLargeurRatio != null && spPieceLongueurRatio != null) {
                 if (modeRatio) {
-                    // Mode ratio: afficher spinners, cacher champs pieds/pouces
+                    // Mode ratio: afficher spinners, cacher champs pieds/pouces et leurs labels
                     txtPieceLargeurFt.setVisible(false);
                     txtPieceLargeurIn.setVisible(false);
                     txtPieceLongueurFt.setVisible(false);
                     txtPieceLongueurIn.setVisible(false);
+                    if (lblLargeurFt != null) lblLargeurFt.setVisible(false);
+                    if (lblLargeurIn != null) lblLargeurIn.setVisible(false);
+                    if (lblLongueurFt != null) lblLongueurFt.setVisible(false);
+                    if (lblLongueurIn != null) lblLongueurIn.setVisible(false);
                     spPieceLargeurRatio.setVisible(true);
                     spPieceLongueurRatio.setVisible(true);
-                    
+
                     spPieceLargeurRatio.setToolTipText("Facteur de multiplication pour X (ex: 2.0 pour doubler)");
                     spPieceLongueurRatio.setToolTipText("Facteur de multiplication pour Y (ex: 1.5 pour multiplier par 1.5)");
                 } else {
-                    // Mode dimensions: afficher champs pieds/pouces, cacher spinners
+                    // Mode dimensions: afficher champs pieds/pouces et leurs labels, cacher spinners
                     txtPieceLargeurFt.setVisible(true);
                     txtPieceLargeurIn.setVisible(true);
                     txtPieceLongueurFt.setVisible(true);
                     txtPieceLongueurIn.setVisible(true);
+                    if (lblLargeurFt != null) lblLargeurFt.setVisible(true);
+                    if (lblLargeurIn != null) lblLargeurIn.setVisible(true);
+                    if (lblLongueurFt != null) lblLongueurFt.setVisible(true);
+                    if (lblLongueurIn != null) lblLongueurIn.setVisible(true);
                     spPieceLargeurRatio.setVisible(false);
                     spPieceLongueurRatio.setVisible(false);
                 }
             }
-            
+
             // Mettre à jour les valeurs affichées selon le mode
             if (selectionCourante instanceof IVuePiece p) {
                 if (modeRatio) {
@@ -1284,11 +1361,11 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         } finally {
             majUIEnCours = wasUpdating;
         }
-        
+
         revalidate();
         repaint();
     }
-    
+
     private void appliquerModifsPiece() {
         // Ne pas appliquer si on est en train de mettre à jour l'UI
         if (majUIEnCours) {
@@ -1296,27 +1373,27 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
         }
 
         try {
-            String mode = cbModeRedimensionnement != null ? 
+            String mode = cbModeRedimensionnement != null ?
                 (String) cbModeRedimensionnement.getSelectedItem() : "Dimensions absolues";
             boolean modeRatio = "Redimensionnement proportionnel".equals(mode);
-            
+
             // Obtenir les dimensions actuelles de la pièce
             IVuePiece pieceActuelle = controleur.getPiece();
             if (pieceActuelle == null) {
                 // Ne devrait jamais arriver car il y a toujours une pièce
                 return;
             }
-            
+
             double largeurActuelle = pieceActuelle.getLargeur();  // Y (vertical)
             double longueurActuelle = pieceActuelle.getLongueur(); // X (horizontal)
-            
+
             double largeurPouces, longueurPouces;
-            
+
             if (modeRatio) {
                 // Mode proportionnel : multiplier les dimensions actuelles par les facteurs
                 double facteurX = ((Number) spPieceLargeurRatio.getValue()).doubleValue();
                 double facteurY = ((Number) spPieceLongueurRatio.getValue()).doubleValue();
-                
+
                 if (facteurX <= 0 || facteurY <= 0) {
                     JOptionPane.showMessageDialog(this,
                             "Les facteurs doivent être positifs.",
@@ -1324,23 +1401,23 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                             JOptionPane.ERROR_MESSAGE);
                     return;
                 }
-                
+
                 // Calculer les nouvelles dimensions en multipliant
                 // facteurX = facteur pour X (horizontal = longueur)
                 // facteurY = facteur pour Y (vertical = largeur)
                 longueurPouces = longueurActuelle * facteurX;  // X * facteurX
                 largeurPouces = largeurActuelle * facteurY;    // Y * facteurY
-                
+
             } else {
                 // Mode dimensions absolues - lire depuis les champs pieds/pouces
                 int ftLargeur = Integer.parseInt(txtPieceLargeurFt.getText().trim().replace(',', '.'));
                 double inLargeur = Double.parseDouble(txtPieceLargeurIn.getText().trim().replace(',', '.'));
                 int ftLongueur = Integer.parseInt(txtPieceLongueurFt.getText().trim().replace(',', '.'));
                 double inLongueur = Double.parseDouble(txtPieceLongueurIn.getText().trim().replace(',', '.'));
-                
+
                 largeurPouces = ConvertisseurImperial.feetInchesToInches(ftLargeur, inLargeur);
                 longueurPouces = ConvertisseurImperial.feetInchesToInches(ftLongueur, inLongueur);
-                
+
                 if (largeurPouces <= 0 || longueurPouces <= 0) {
                     JOptionPane.showMessageDialog(this,
                             "Les dimensions doivent être positives.",
@@ -1349,18 +1426,23 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                     return;
                 }
             }
-            
+
             // Utiliser EXACTEMENT la même logique pour les deux modes
             if (editorPanel != null) {
-                // setPieceDimensionsPouces gère maintenant les pièces irrégulières
+                // setPieceDimensionsPouces gère maintenant les pièces irrégulières et undo/redo
                 editorPanel.setPieceDimensionsPouces(largeurPouces, longueurPouces);
             } else {
                 // Vérifier si c'est une pièce irrégulière
                 org.example.domain.models.piece.FormePiece forme = controleur.getFormePiece();
                 if (forme == org.example.domain.models.piece.FormePiece.IRREGULIERE) {
-                    // Pour une pièce irrégulière, calculer les facteurs de redimensionnement
+                    // Pour une pièce irrégulière, sauvegarder les anciens sommets
                     java.util.List<org.example.domain.models.piece.Point> sommets = controleur.getSommetsPiece();
                     if (sommets != null && !sommets.isEmpty()) {
+                        java.util.List<org.example.domain.models.piece.Point> anciensSommets = new ArrayList<>();
+                        for (org.example.domain.models.piece.Point p : sommets) {
+                            anciensSommets.add(new org.example.domain.models.piece.Point(p));
+                        }
+                        
                         double minX = sommets.get(0).getX();
                         double maxX = sommets.get(0).getX();
                         double minY = sommets.get(0).getY();
@@ -1378,20 +1460,45 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
                             double facteurX = longueurPouces / largeurActuelleBB;  // X / X
                             double facteurY = largeurPouces / longueurActuelleBB;  // Y / Y
                             controleur.redimensionnerPieceProportionnellement(facteurX, facteurY);
+                            
+                            // Obtenir les nouveaux sommets et enregistrer la commande undo/redo
+                            java.util.List<org.example.domain.models.piece.Point> nouveauxSommets = controleur.getSommetsPiece();
+                            if (gestionnaireAnnulation != null && nouveauxSommets != null && !nouveauxSommets.isEmpty()) {
+                                CommandeRedimensionnerPiece cmd = new CommandeRedimensionnerPiece(
+                                        controleur,
+                                        anciensSommets,
+                                        nouveauxSommets
+                                );
+                                gestionnaireAnnulation.enregistrer(cmd);
+                            }
                         }
                     }
                 } else {
+                    // Pièce rectangulaire : sauvegarder les anciennes dimensions
+                    double ancienneLongueur = longueurActuelle;
+                    double ancienneLargeur = largeurActuelle;
+                    
                     controleur.definirPiece(longueurPouces, largeurPouces);
+                    
+                    // Enregistrer la commande undo/redo
+                    if (gestionnaireAnnulation != null && (ancienneLongueur != longueurPouces || ancienneLargeur != largeurPouces)) {
+                        CommandeRedimensionnerPiece cmd = new CommandeRedimensionnerPiece(
+                                controleur,
+                                ancienneLongueur, ancienneLargeur,
+                                longueurPouces, largeurPouces
+                        );
+                        gestionnaireAnnulation.enregistrer(cmd);
+                    }
                 }
             }
 
             IVuePiece nouvelleVue = controleur.getPiece();
-            
+
             // Mettre à jour les valeurs affichées après modification
             if (nouvelleVue != null) {
                 mettreAJourValeursPiece();
             }
-            
+
             if (selectionService != null) {
                 selectionService.setSelectionCourante(nouvelleVue);
             } else {
@@ -1543,7 +1650,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
      */
     private String formaterPosition(double xPouces, double yPouces) {
         OptionsApplication.UniteImperiale unite = OptionsApplication.getUniteCourante();
-        
+
         if (unite == OptionsApplication.UniteImperiale.PIEDS_POUCES) {
             // Format impérial avec fractions : X' Y'' Z/W
             String xFormate = ConvertisseurImperial.formaterPiedsPouces(xPouces);
@@ -1562,7 +1669,7 @@ public class SidePropertiesPanel extends JPanel implements SelectionListener {
      */
     private String formaterDimensions(double largeurPouces, double longueurPouces) {
         OptionsApplication.UniteImperiale unite = OptionsApplication.getUniteCourante();
-        
+
         if (unite == OptionsApplication.UniteImperiale.PIEDS_POUCES) {
             // Format impérial avec fractions : X' Y'' Z/W
             String largeurFormate = ConvertisseurImperial.formaterPiedsPouces(largeurPouces);

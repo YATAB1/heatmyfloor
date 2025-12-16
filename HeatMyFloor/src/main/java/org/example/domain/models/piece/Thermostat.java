@@ -82,4 +82,6 @@ public class Thermostat {
 
         this.position = new Point(x, y);
     }
+
+
 }

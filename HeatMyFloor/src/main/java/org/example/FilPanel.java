@@ -34,6 +34,20 @@ public class FilPanel extends JPanel {
         // Pas de la membrane (en pouces)
         add(new JLabel("Pas (po):"));
         spinPasMembrane = new JSpinner(new SpinnerNumberModel(2, 1, 24, 1));
+        spinPasMembrane.addChangeListener(e -> {
+            if (controleur == null) return;
+
+            double pas = ((Number) spinPasMembrane.getValue()).doubleValue();
+
+            // Regen grille immédiatement (pièce rect OU irrégulière)
+            controleur.genererGrille(pas);
+
+            // Optionnel (selon votre décision) : changer le pas invalide l’ancien fil
+            // controleur.supprimerFil();
+
+            if (editorPanel != null) editorPanel.repaint();
+        });
+
         add(spinPasMembrane);
 
         // Longueur du fil (en pieds)
@@ -50,13 +64,53 @@ public class FilPanel extends JPanel {
         btnInit.addActionListener(e -> handleInit());
         add(btnInit);
 
-        // 🔽 petit label pour afficher les messages d'erreur/info
+        JButton btnAuto = new JButton("Générer automatiquement");
+        btnAuto.addActionListener(e -> handleAuto());
+        add(btnAuto);
+
+
+        //  petit label pour afficher les messages d'erreur/info
         messageLabel = new JLabel(" ");
         add(messageLabel);
 
         // Par défaut : caché, visible seulement en mode Fil
         setVisible(false);
     }
+
+//    private void handleInit() {
+//        double pas = ((Number) spinPasMembrane.getValue()).doubleValue();
+//        double longueur = ((Number) spinLongueurFil.getValue()).doubleValue();
+//        double distMin = ((Number) spinDistanceEntreFils.getValue()).doubleValue();
+//
+//        controleur.initialiserFil(pas, longueur, distMin);
+//
+//        // 🔒 Sécurité si jamais on a passé null
+//        if (filInfoLabel != null) {
+//            filInfoLabel.setText(String.format(
+//                    "Fil: pas=%.0f po, longueur=%.0f pi, dist min=%.0f po",
+//                    pas, longueur, distMin
+//            ));
+//        }
+//
+//        if (editorPanel != null) {
+//            editorPanel.repaint();
+//        }
+//    }
+//
+//    private void handleAuto() {
+//        double longueurPieds = ((Number) spinLongueurFil.getValue()).doubleValue();
+//        double longueurMaxPouces = longueurPieds * 12.0;
+//
+//        controleur.genererFilAutomatique(longueurMaxPouces);
+//        String err = controleur.getDerniereErreurFil();
+//        if (err != null) {
+//            setMessage(err);
+//        } else {
+//            setMessage("Auto: fil généré.");
+//        }
+//        if (editorPanel != null) editorPanel.repaint();
+//    }
+
 
     private void handleInit() {
         double pas = ((Number) spinPasMembrane.getValue()).doubleValue();
@@ -65,18 +119,23 @@ public class FilPanel extends JPanel {
 
         controleur.initialiserFil(pas, longueur, distMin);
 
-        // 🔒 Sécurité si jamais on a passé null
-        if (filInfoLabel != null) {
-            filInfoLabel.setText(String.format(
-                    "Fil: pas=%.0f po, longueur=%.0f pi, dist min=%.0f po",
-                    pas, longueur, distMin
-            ));
-        }
+        setMessage(controleur.getDerniereErreurFil());
 
-        if (editorPanel != null) {
-            editorPanel.repaint();
-        }
+        if (editorPanel != null) editorPanel.repaint();
     }
+
+    private void handleAuto() {
+        double longueurPieds = ((Number) spinLongueurFil.getValue()).doubleValue();
+        double distanceMaxPouces = longueurPieds * 12.0;
+
+        // distanceMinEntreFilsPouces est déjà une config interne via initialiserFil()
+        controleur.genererFilAutomatique(distanceMaxPouces);
+
+        setMessage(controleur.getDerniereErreurFil());
+
+        if (editorPanel != null) editorPanel.repaint();
+    }
+
 
     public void showPanel(boolean visible) {
         setVisible(visible);
